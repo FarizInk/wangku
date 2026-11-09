@@ -1,0 +1,6 @@
+.worktrees/
+node_modules/
+backend/data/
+backend/uploads/
+backend/public/app.css
+.superpowers/
