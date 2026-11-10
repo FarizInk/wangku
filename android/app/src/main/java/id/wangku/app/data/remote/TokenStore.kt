@@ -1,0 +1,46 @@
+package id.wangku.app.data.remote
+
+import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+
+/** Token + app settings in EncryptedSharedPreferences (alias wangku_secure). */
+class TokenStore(context: Context) {
+
+    private val prefs = EncryptedSharedPreferences.create(
+        context,
+        "wangku_secure",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+
+    var token: String?
+        get() = prefs.getString(KEY_TOKEN, null)
+        set(value) {
+            prefs.edit().putString(KEY_TOKEN, value).apply()
+        }
+
+    var username: String?
+        get() = prefs.getString(KEY_USERNAME, null)
+        set(value) {
+            prefs.edit().putString(KEY_USERNAME, value).apply()
+        }
+
+    /** Server URL override; null = use the gradle-provided default. */
+    var baseUrl: String?
+        get() = prefs.getString(KEY_BASE_URL, null)
+        set(value) {
+            prefs.edit().putString(KEY_BASE_URL, value).apply()
+        }
+
+    fun clearSession() {
+        prefs.edit().remove(KEY_TOKEN).remove(KEY_USERNAME).apply()
+    }
+
+    private companion object {
+        const val KEY_TOKEN = "token"
+        const val KEY_USERNAME = "username"
+        const val KEY_BASE_URL = "base_url"
+    }
+}
