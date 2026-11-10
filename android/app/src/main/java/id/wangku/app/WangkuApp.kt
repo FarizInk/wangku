@@ -16,6 +16,7 @@ import id.wangku.app.data.remote.TxJson
 import id.wangku.app.data.sync.SyncEngine
 import id.wangku.app.data.sync.SyncWorkerRunner
 import id.wangku.app.ui.theme.ThemeController
+import kotlin.system.exitProcess
 
 /** Application graph root — manual DI (no framework; see plan architecture). */
 class WangkuApp : Application() {
@@ -36,6 +37,9 @@ class WangkuApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Robolectric unit tests cannot touch AndroidKeyStore/EncryptedPrefs —
+        // the graph stays dormant there (photo/mapper tests never touch it).
+        if (isUnderRobolectric()) return
         tokenStore = TokenStore(this)
         db = Room.databaseBuilder(this, WangkuDb::class.java, "wangku.db")
             .fallbackToDestructiveMigration() // no production installs yet — see plan Task 8
@@ -53,5 +57,12 @@ class WangkuApp : Application() {
             adapterFactory = { ApiClient.moshi.adapter(TxJson::class.java) },
         )
         SyncWorkerRunner.schedulePeriodic(this)
+    }
+
+    private fun isUnderRobolectric(): Boolean = try {
+        Class.forName("org.robolectric.Robolectric")
+        true
+    } catch (_: ClassNotFoundException) {
+        false
     }
 }
