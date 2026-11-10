@@ -91,10 +91,48 @@ log in; their data stays safe on the server.").
 
 ## Navigation (top level)
 
-Web: persistent header (logo left; Home, Recap, Scan right; theme + logout).
-Android: bottom navigation, 3 destinations (Home, Recap, Scan); theme +
-settings under the profile/menu entry. Same words and icons in both: `home`,
-`chart-pie`, `scan-line`.
+**"Ledger rail"** — the shell adapts by viewport, same items and words:
+
+- **Desktop (≥ lg, 1024px+):** a fixed left rail, 232px, `surface` fill and
+  `halo` right edge. Top: brand (wallet glyph + wordmark, brand color).
+  Middle: Home, Recap, Scan receipt — active item = `halo` pill with `brand`
+  text (quiet authority, not a loud pill). Bottom: Admin panel (admin
+  only), theme toggle, Log out. The rail is the character of the web shell —
+  a ledger's spine, not a generic sidebar; on dark theme it reads as the
+  night edge of the page. Content column next to it is left-aligned with a
+  generous max width, never centered under the rail.
+- **Mobile (< lg):** the rail folds into a bottom navigation bar — 3
+  destinations (Home, Recap, Scan) + FAB center. Theme and Log out live in a
+  slim top bar with the brand. Same icons and words as the rail.
+- Android matches the mobile branch: bottom navigation, 3 destinations;
+  theme + settings under a menu entry (this is where the shell platforms
+  genuinely differ — phone chrome vs window chrome).
+
+Both: tappable items ≥ 44; active state always paired with the icon.
+
+## Desktop content density (responsive targets)
+
+The app is desktop-oriented but every page stays one column on phones.
+Breakpoint plan (Tailwind `lg` = 1024px as the main switch, `md` tablets get
+half-steps):
+
+- **Home:** hero summary spans full width; below it, tx list takes ~7/12 and
+  a sticky "this month at a glance" column (Recap-lite: totals, top 3
+  categories) takes ~5/12 on desktop. Mobile: stacked, glance column hidden.
+- **Transaction form:** 2-col grid on desktop (direction toggle + amount
+  row; category/store row; wallet/title row; note full; details full). The
+  Save button anchors right on desktop, full-width on mobile.
+- **Recap:** two-column dashboard — expenses-by-category left (dominant),
+  income + trend right rail on desktop; mobile stacked.
+- **Scan:** two-pane — upload pane left, result form right once a draft
+  exists (htmx retargets `#hasil` inside the right pane).
+- **Admin:** shell unchanged (pill sub-nav), but grids get desktop columns:
+  overview quick-links 2×2, metrics stay one strip; forms max-w stays quiet.
+- **Landing:** already desktop-first (hero 2-col); unchanged.
+
+Rule: a desktop layout may only re-*arrange* the mobile layout — never
+re-structure it into different components. The list row, inputs, buttons
+stay identical tokens.
 
 ## Vocabulary table (the same words everywhere)
 

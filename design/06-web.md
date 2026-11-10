@@ -45,6 +45,20 @@ What the backend ships today, as the reference implementation of the tokens.
 - Theme transition: 0.3s on background/color/border for body+header only,
   killed under `prefers-reduced-motion`.
 
+## Shell (ledger rail)
+
+Implemented in `layout.tsx` per `design/04-patterns.md` "Navigation":
+
+- Desktop: `<aside class="w-rail">` fixed left 232px (Tailwind `w-58`); body
+  content gets `md:pl-58` + `max-w` container left-aligned next to the rail.
+  Rail visible when `user` is present; landing/login keep full-width pages.
+- Rail items: `flex items-center gap-3 px-4 py-2.5 rounded-xl` — active
+  `bg-w-halo text-w-brand font-semibold`, idle `text-w-soft hover:bg-w-halo`.
+  Active detection by pathname prefix.
+- Mobile (< lg): rail hidden (`hidden lg:flex`), slim top bar + bottom nav
+  (`lg:hidden`). Bottom nav is safe-area padded (`pb-[env(safe-area-inset-bottom)]`).
+- Rail bottom cluster: Admin (admin only), divider, theme toggle + Log out.
+
 ## Input field (web recipe — replaces the compact style)
 
 ```html
@@ -85,7 +99,7 @@ What the backend ships today, as the reference implementation of the tokens.
 | `sunken` fill | exists in spec | not yet in CSS vars | add `--w-sunken` + `bg-w-sunken` token |
 | `danger` | alias of expense | not named | keep using `w-expense` classes |
 | Shadows in dark | darker shadow color | single value | acceptable; revisit only with evidence |
-| `lang` | `en` | `id` | flip with full-English switch |
+| Shell layout | ledger rail desktop / bottom nav mobile | slim top bar only | landed 2026-11-10 |
 
 ## Build mechanics
 
