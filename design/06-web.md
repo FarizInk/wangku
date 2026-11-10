@@ -1,0 +1,93 @@
+# 06 — Web mapping (CSS vars + Tailwind `w-*`)
+
+What the backend ships today, as the reference implementation of the tokens.
+
+## Where things live
+
+| Token group | Implementation |
+|---|---|
+| theme colors | CSS vars `--w-*` on `:root` and `:root.dark` in `backend/src/styles.css` |
+| nebula | Tailwind `colors.nebula` in `backend/tailwind.config.js` (fixed scale) |
+| `w-*` classes | Tailwind `colors.w` mapped to the vars — **classes never hardcode hex** |
+| type scale | same Tailwind config `fontSize` + `fontFamily` (Plus Jakarta Sans via Google Fonts) |
+| motion | keyframes + `.w-fade/.w-stagger/.w-icon-pop/.w-motion-sm` in `styles.css` |
+| radius | `rounded-lg (12) / rounded-xl (16) / rounded-2xl (20+)` — used **only** with the token meanings |
+
+## Token table (current values, kept in sync with 02-tokens.md)
+
+```css
+:root { color-scheme: light;
+  --w-ink:#241B3C; --w-soft:#6E6584; --w-faint:#9C94B0;
+  --w-void:#F7F5FC; --w-surface:#FFFFFF; --w-sunken:#F1EEFA; --w-halo:#EDE7F8;
+  --w-brand:#6D3FD4; --w-brand-strong:#5B32B4;
+  --w-expense-fg:#C13A63; --w-expense-bg:#FBEBF0;
+  --w-income-fg:#1E7A6C;  --w-income-bg:#E3F4F1;
+}
+:root.dark { color-scheme: dark;
+  --w-ink:#EDE9F7; --w-soft:#A79FC0; --w-faint:#70678C;
+  --w-void:#14101F; --w-surface:#1F1932; --w-sunken:#171226; --w-halo:#2C2446;
+  --w-brand:#8B5CF6; --w-brand-strong:#9D74F8;
+  --w-expense-fg:#F093B1; --w-expense-bg:#3B1C2B;
+  --w-income-fg:#57C7B4;  --w-income-bg:#14332E;
+}
+```
+
+(`--w-sunken` and `--w-danger` are being adopted; see "Drift" below.)
+
+## Theming mechanics
+
+- Boot script in `layout.tsx` runs **before paint**: reads
+  `localStorage("w-theme")`, falls back to `prefers-color-scheme`, sets
+  `html.dark` + `color-scheme`. Toggle persists the explicit choice.
+- `darkMode: "class"` in Tailwind. Any `dark:` variant is allowed only when a
+  token cannot express the difference (e.g. category hues) — prefer token
+  flips.
+- Theme transition: 0.3s on background/color/border for body+header only,
+  killed under `prefers-reduced-motion`.
+
+## Input field (web recipe — replaces the compact style)
+
+```html
+<label class="block">
+  <span class="text-xs font-medium text-w-soft">Label</span>
+  <input class="mt-1 w-full bg-w-sunken ... px-4 py-3 rounded-xl
+                border border-w-halo text-[14px] text-w-ink
+                focus:border-w-brand focus:ring-2 focus:ring-w-brand/20
+                outline-none placeholder:text-w-faint" />
+  <span class="mt-1 block text-xs text-w-faint">Helper text</span>
+</label>
+```
+
+- Standard height: `py-3` (48px with body text). Dense inline rows
+  (admin edit) floor at `py-2` + `text-sm` (44px) and must keep the row's
+  avatar/label context.
+- When migrating existing compact inputs: `px-2.5/py-1.5 text-xs` classes are
+  the anti-pattern this section retires.
+- Select: same box + `appearance-none` + chevron icon absolute right.
+- File input: `file:` pill classes (see scan page) on a `bg-w-sunken` zone.
+
+## Classes already in place (reference)
+
+- Buttons: `bg-w-brand text-white rounded-xl py-2.5 font-semibold
+  hover:bg-w-brand-strong active:scale-[.99] transition`
+- Card: `bg-w-surface rounded-2xl border border-w-halo shadow-sm`
+- List divide: `divide-y divide-w-halo`, row hover `hover:bg-w-halo/60`
+- Direction badge: `bg-w-expense-bg text-w-expense` /
+  `bg-w-income-bg text-w-income` at `text-[11px] font-semibold px-2 py-1`
+- Hero: `bg-nebula-950 bg-[radial-gradient(120%_140%_at_20%_0%,#4A2595_0%,#241649_60%)]`
+- Banner/icon buttons follow 03-components (`.w-motion-sm` transitions).
+
+## Known drift (to reconcile)
+
+| Drift | Spec | Web today | Action |
+|---|---|---|---|
+| Input density | 48 standard / 44 dense | some 36 (`py-1.5`) | adopt sunken+py-3 recipe (client-requested) |
+| `sunken` fill | exists in spec | not yet in CSS vars | add `--w-sunken` + `bg-w-sunken` token |
+| `danger` | alias of expense | not named | keep using `w-expense` classes |
+| Shadows in dark | darker shadow color | single value | acceptable; revisit only with evidence |
+| `lang` | `en` | `id` | flip with full-English switch |
+
+## Build mechanics
+
+`app.css` is gitignored → deploy step runs `bun run css` (README documents
+it). Safelist exists for dynamic category-hue classes (KAT_COLORS).

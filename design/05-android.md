@@ -1,0 +1,84 @@
+# 05 — Android mapping (Jetpack Compose)
+
+How the Galaxy tokens land in `WangkuTheme` (Plan 2). This is a recipe sheet,
+not a copy-paste library — real code appears in the Android repo and follows
+these names.
+
+## Theme skeleton
+
+```kotlin
+// design token: single source in 02-tokens.md
+data class GalaxyColors(
+  val void: Color, val surface: Color, val sunken: Color,
+  val ink: Color, val soft: Color, val faint: Color, val halo: Color,
+  val brand: Color, val brandStrong: Color,
+  val expense: Color, val expenseBg: Color,
+  val income: Color, val incomeBg: Color,
+  val nebula: List<Color>, // fixed scale, both themes
+)
+val LocalGalaxy = staticCompositionLocalOf<GalaxyColors> { error("GalaxyColors not provided") }
+```
+
+- Two `GalaxyColors` constants: `GalaxyLight`, `GalaxyDark` (hex values copied
+  verbatim from 02-tokens.md — no "close enough" substitutions).
+- Switch via `AppCompatDelegate.setDefaultNightMode()` + user pref in
+  DataStore ("system" default — mirrors web localStorage fallback logic;
+  anti-flash = `android:windowBackground` set to `void` in the theme XML so
+  cold start never flashes).
+- `MaterialTheme(colors = ..., typography = GalaxyTypography)` — every
+  Composable reads `LocalGalaxy.current`; **no raw `Color(0x…)` literals
+  outside the theme file**.
+
+## Typography
+
+Ship Plus Jakarta Sans as resource fonts (Regular 400 → ExtraBold 800). Map:
+
+| Token style | Compose `TextStyle` |
+|---|---|
+| display-md | 30sp / ExtraBold / `platformStyle` tabular numerals |
+| title-lg | 20sp / Bold |
+| title-sm | 14sp / Bold |
+| body | 14sp / Medium |
+| body-strong | 16sp / SemiBold + tabular |
+| caption | 12sp / Medium |
+| overline | 11sp / SemiBold / letterSpacing 0.05em |
+
+Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
+`body-strong`/`display-md`.
+
+## Component recipes
+
+- **Input field** → custom `GalaxyTextField` on `OutlinedTextField` defaults:
+  height 48dp via `Modifier.height`, shape `RoundedCornerShape(16.dp)`,
+  container `sunken`, border `halo` 1dp → focused `brand` 2dp, label pinned
+  outside (not floating) via plain `Text` above.
+- **Buttons** → `GalaxyButton(primary/secondary/ghost)` height 44dp,
+  `RoundedCornerShape(16.dp)`; press feedback: `scale(.99f)` animated with
+  Galaxy ease. No default Material ripples on pill/ghost.
+- **FAB** → `FloatingActionButton(shape = RoundedCornerShape(20.dp))`,
+  containerColor brand, glow via `shadow(elevation, shape, ambientColor =
+  nebula600, spotColor = nebula600)`.
+- **Cards/rows** → `surface` + `RoundedCornerShape(16.dp)` +
+  `border(1.dp, halo)`; rows separated by `HorizontalDivider(halo)`.
+- **Pill nav** → HorizontalRow in a `surface` container; active pill =
+  `brand` + `RoundedCornerShape(12.dp)`.
+- **Bottom sheet** → ModalBottomSheet with `RoundedCornerShape(topStart =
+  topEnd = 20.dp)`.
+
+## Motion recipes
+
+| Token | Android recipe |
+|---|---|
+| ease / speed-rise | `tween(450, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))` |
+| stagger | `AnimatedVisibility` in `LazyColumn` with `remember(index) { delay = index * 35 }`, cap 7 |
+| spring-pop | `spring(dampingRatio = 0.6f, stiffness = MediumLow)` on icon scale |
+| bar-wipe | `animateFloatAsState(700ms, galaxyEase)` on bar width fraction |
+| reduced motion | `LocalAccessibilityManager`/`Settings.Global.ANIMATOR_DURATION_SCALE == 0` → skip animations |
+
+## What Android gets that web doesn't pretend to
+
+- Biometric unlock gate (design: keep the ledger behind one tap — same
+  `void` background, centered wallet icon `w-icon-pop`).
+- Offline-first sync affordances: small "syncing…" caption under the month
+  header; conflict resolution stays LWW silently (no UI for it in v1).
+- Bottom nav + hardware back — no header duplication.
