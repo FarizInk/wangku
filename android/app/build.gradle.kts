@@ -1,5 +1,10 @@
 import java.util.Properties
 
+val releaseProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -29,11 +34,23 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        create("release") {
+            val storeFile = releaseProps.getProperty("WANGKU_STORE_FILE")
+            if (storeFile != null) {
+                this.storeFile = file(storeFile)
+                storePassword = releaseProps.getProperty("WANGKU_STORE_PASSWORD")
+                keyAlias = releaseProps.getProperty("WANGKU_KEY_ALIAS")
+                keyPassword = releaseProps.getProperty("WANGKU_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
