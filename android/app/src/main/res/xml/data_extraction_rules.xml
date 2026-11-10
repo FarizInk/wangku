@@ -1,0 +1,5 @@
+<resources>
+    <data-extraction>
+        <exclude domain="sharedpref" />
+    </data-extraction>
+</resources>
