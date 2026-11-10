@@ -6,6 +6,12 @@ package id.wangku.app.core
  */
 object Rupiah {
 
+    /** Strict form-field parse: digits only (amount input never holds dots). */
+    fun parseExact(input: String): Long? {
+        val cleaned = input.trim()
+        return cleaned.toLongOrNull()?.takeIf { it >= 0 }
+    }
+
     fun format(amount: Long): String {
         val grouped = amount.toString().reversed().chunked(3).joinToString(".").reversed()
         // avoid a leading dot for amounts like 999 (reversed chunking can't, but be safe)
