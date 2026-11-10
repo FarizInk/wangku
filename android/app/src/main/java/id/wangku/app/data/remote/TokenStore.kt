@@ -5,7 +5,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 /** Token + app settings in EncryptedSharedPreferences (alias wangku_secure). */
-class TokenStore(context: Context) {
+class TokenStore(context: Context) : TokenStoreLike {
 
     private val prefs = EncryptedSharedPreferences.create(
         context,
@@ -15,26 +15,26 @@ class TokenStore(context: Context) {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
     )
 
-    var token: String?
+    override var token: String?
         get() = prefs.getString(KEY_TOKEN, null)
         set(value) {
             prefs.edit().putString(KEY_TOKEN, value).apply()
         }
 
-    var username: String?
+    override var username: String?
         get() = prefs.getString(KEY_USERNAME, null)
         set(value) {
             prefs.edit().putString(KEY_USERNAME, value).apply()
         }
 
     /** Server URL override; null = use the gradle-provided default. */
-    var baseUrl: String?
+    override var baseUrl: String?
         get() = prefs.getString(KEY_BASE_URL, null)
         set(value) {
             prefs.edit().putString(KEY_BASE_URL, value).apply()
         }
 
-    fun clearSession() {
+    override fun clearSession() {
         prefs.edit().remove(KEY_TOKEN).remove(KEY_USERNAME).apply()
     }
 
