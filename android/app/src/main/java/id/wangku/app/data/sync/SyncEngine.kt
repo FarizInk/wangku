@@ -81,6 +81,7 @@ class SyncEngine(
             _state.value = state
             state
         } catch (e: Exception) {
+            android.util.Log.w("WangkuSync", "sync error", e)
             val state = SyncState.Error(e.message ?: "sync failed")
             _state.value = state
             state

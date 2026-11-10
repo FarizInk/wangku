@@ -51,7 +51,13 @@ class MainActivity : ComponentActivity() {
                             baseUrl = app.tokenStore.baseUrl ?: BuildConfig.BASE_URL,
                         )
 
-                        is SessionState.SignedIn -> AppScaffold(session = session, app = app)
+                        is SessionState.SignedIn -> {
+                            // pull on every app open (spec §10: simple pull)
+                            androidx.compose.runtime.LaunchedEffect(Unit) {
+                                id.wangku.app.data.sync.SyncWorkerRunner.enqueueNow(this@MainActivity)
+                            }
+                            AppScaffold(session = session, app = app)
+                        }
                     }
                 }
             }

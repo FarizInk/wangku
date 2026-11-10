@@ -55,6 +55,10 @@ object ApiClient {
     /** Moshi shared instance — PushOp union via its factory. */
     val moshi: Moshi = Moshi.Builder().add(PushOpAdapter.FACTORY).build()
 
+    /** TX adapter that ALWAYS writes nulls (server zod needs every field). */
+    val txAdapter: com.squareup.moshi.JsonAdapter<TxJson> =
+        Moshi.Builder().build().adapter(TxJson::class.java).serializeNulls()
+
     fun okHttp(tokenProvider: () -> String?): OkHttpClient =
         OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(tokenProvider))

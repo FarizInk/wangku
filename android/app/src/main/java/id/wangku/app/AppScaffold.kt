@@ -89,12 +89,15 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { nav.navigate("editor/new") },
-                containerColor = galaxy.brand,
-                contentColor = androidx.compose.ui.graphics.Color.White,
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Add transaction")
+            // FAB only on Home — the editor owns the bottom edge with its Save button
+            if (currentRoute == "home") {
+                ExtendedFloatingActionButton(
+                    onClick = { nav.navigate("editor/new") },
+                    containerColor = galaxy.brand,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add transaction")
+                }
             }
         },
         topBar = {

@@ -146,7 +146,7 @@ class EditorViewModel(
             try {
                 val finalized = current.copy(amount = amount)
                 val wire = TxFactory.buildTxInput(finalized) // stamps updatedAt = now
-                val outboxJson = ApiClient.moshi.adapter(TxJson::class.java).toJson(wire)
+                val outboxJson = ApiClient.txAdapter.toJson(wire)
                 val record = finalized.copy(
                     updatedAt = wire.updatedAt,
                     needsPush = true,

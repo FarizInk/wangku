@@ -54,7 +54,7 @@ class WangkuApp : Application() {
             txs = db.transactionDao(),
             outbox = db.outboxDao(),
             syncDao = db.syncDao(),
-            adapterFactory = { ApiClient.moshi.adapter(TxJson::class.java) },
+            adapterFactory = { ApiClient.txAdapter },
         )
         SyncWorkerRunner.schedulePeriodic(this)
     }
