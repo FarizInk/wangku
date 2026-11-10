@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.wangku.app.data.SessionManager
 import id.wangku.app.data.SessionState
+import id.wangku.app.data.local.replace
 import id.wangku.app.ui.login.LoginScreen
 import id.wangku.app.ui.login.LoginViewModel
 import id.wangku.app.ui.theme.LocalGalaxy
@@ -40,26 +41,50 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> buildDarkDefault()
             }
+            id.wangku.app.ui.motion.ProvideReducedMotion {
             WangkuTheme(dark = dark) {
                 val galaxy = LocalGalaxy.current
                 Surface(modifier = Modifier.fillMaxSize(), color = galaxy.void) {
                     when (sessionState) {
                         is SessionState.Loading -> {}
 
-                        is SessionState.SignedOut -> LoginScreen(
-                            viewModel = LoginViewModel(session),
-                            baseUrl = app.tokenStore.baseUrl ?: BuildConfig.BASE_URL,
-                        )
+                        is SessionState.SignedOut -> {
+                            val loginVm: id.wangku.app.ui.login.LoginViewModel =
+                                androidx.lifecycle.viewmodel.compose.viewModel(
+                                    key = "login",
+                                    initializer = { id.wangku.app.ui.login.LoginViewModel(session) },
+                                )
+                            LoginScreen(
+                                viewModel = loginVm,
+                                baseUrl = app.tokenStore.baseUrl ?: BuildConfig.BASE_URL,
+                            )
+                        }
 
                         is SessionState.SignedIn -> {
-                            // pull on every app open (spec §10: simple pull)
+                            // pull on every app open (spec §10: simple pull) + category refresh
                             androidx.compose.runtime.LaunchedEffect(Unit) {
                                 id.wangku.app.data.sync.SyncWorkerRunner.enqueueNow(this@MainActivity)
+                                try {
+                                    val cats = mutableListOf<id.wangku.app.domain.CategoryRecord>()
+                                    for (arah in listOf("out", "in")) {
+                                        app.api.categories(arah).categories.forEach {
+                                            cats.add(
+                                                id.wangku.app.domain.CategoryRecord(
+                                                    id = it.id, arah = it.arah, nama = it.nama, mine = it.mine,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    app.db.categoryDao().replace(cats)
+                                } catch (_: Exception) {
+                                    // offline: picker falls back to whatever Room already has
+                                }
                             }
                             AppScaffold(session = session, app = app)
                         }
                     }
                 }
+            }
             }
         }
     }

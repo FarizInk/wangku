@@ -33,7 +33,7 @@ data class TransactionEntity(
 
 @Entity(
     tableName = "items",
-    primaryKeys = ["transactionId", "nama"],
+    primaryKeys = ["transactionId", "sort"],
     indices = [Index("transactionId")],
 )
 data class ItemEntity(

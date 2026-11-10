@@ -7,3 +7,4 @@ app/keystore/
 *.keystore
 .DS_Store
 wangku-release.jks
+.kotlin/

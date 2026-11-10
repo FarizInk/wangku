@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -234,18 +235,26 @@ private fun CategoryRow(
             )
         }
         if (newCat == "+") {
+            var typed by remember { mutableStateOf("") }
             GalaxyTextField(
-                value = "",
-                onValueChange = { typed ->
+                value = typed,
+                onValueChange = { typed = it },
+                label = "New category name",
+                hint = "Add",
+                trailingContent = {
                     if (typed.isNotBlank()) {
-                        viewModel.addCategory(viewModel.record()?.arah ?: "out", typed)
-                        newCat = ""
-                    } else {
-                        newCat = typed
+                        IconButton(
+                            onClick = {
+                                viewModel.addCategory(viewModel.record()?.arah ?: "out", typed)
+                                typed = ""
+                                newCat = ""
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "Add category", tint = galaxy.brand)
+                        }
                     }
                 },
-                label = "New category name",
-                hint = "type and press enter",
             )
         }
     }

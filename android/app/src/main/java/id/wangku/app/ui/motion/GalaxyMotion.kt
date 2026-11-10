@@ -4,6 +4,7 @@ import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
 
 /**
@@ -35,4 +36,16 @@ object GalaxyMotion {
         )
         return reducedMotion(scale)
     }
+}
+
+val LocalReducedMotion = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Supplies LocalReducedMotion from the system animator scale (design/02 floor). */
+@Composable
+fun ProvideReducedMotion(content: @Composable () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduced = androidx.compose.runtime.remember {
+        runCatching { GalaxyMotion.reducedMotion(context) }.getOrDefault(false)
+    }
+    CompositionLocalProvider(LocalReducedMotion provides reduced, content = content)
 }

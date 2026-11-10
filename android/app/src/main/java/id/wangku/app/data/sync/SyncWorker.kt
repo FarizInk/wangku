@@ -21,7 +21,11 @@ object SyncWorkerRunner {
             )
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueue(request)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "wangku-sync-now",
+            androidx.work.ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 
     fun schedulePeriodic(context: Context) {

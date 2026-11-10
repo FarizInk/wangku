@@ -14,6 +14,8 @@ data class ScanDraft(
     val merchant: String?,
     val metodeBayar: String?,
     val items: List<ItemRecord>,
+    /** Server photo id from /api/scan; saved straight onto the record. */
+    val photoId: String? = null,
 )
 
 /**

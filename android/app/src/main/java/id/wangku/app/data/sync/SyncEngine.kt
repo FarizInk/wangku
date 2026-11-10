@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 private const val EPOCH_SINCE = "1970-01-01T00:00:00.000Z"
+private const val PULL_PAGE = 500
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -53,30 +54,23 @@ class SyncEngine(
         _state.value = SyncState.Syncing
         return try {
             pushOutbox()
-            val since = syncDao.getServerTime() ?: EPOCH_SINCE
-            val response = api().pull(since = since)
+            val adapter = adapterFactory()
+            var since = syncDao.getServerTime() ?: EPOCH_SINCE
             var applied = 0
-            for (serverTx in response.transactions) {
-                val localRow = txs.getById(serverTx.id)
-                val local = localRow?.let {
-                    SimulationRow(it.id, it.updatedAt, it.needsPush, it.deleted, it.amount)
+            var serverTime: String? = null
+            // the API caps one pull at 500 rows — keep pulling until the page
+            // comes back short, then persist the latest cursor
+            while (true) {
+                val response = api().pull(since = since)
+                for (serverTx in response.transactions) {
+                    if (applyPulled(serverTx)) applied++
                 }
-                val server = SimulationRow(serverTx.id, serverTx.updatedAt, false, serverTx.deleted, serverTx.amount)
-                val decision = decide(local, server, isQueued = local?.needsPush == true, serverDeleted = serverTx.deleted)
-                when (decision) {
-                    SyncAction.ApplyServer -> {
-                        txs.putWithItems(toEntity(serverTx), serverTx.items.map {
-                            id.wangku.app.domain.ItemRecord(it.nama, it.qty, it.unitPrice, it.lineTotal)
-                        })
-                        txs.markSynced(serverTx.id, serverTx.updatedAt)
-                        // the server owns this record now — any queued op for it is obsolete
-                        if (local?.needsPush == true) outbox.clearForTx(serverTx.id)
-                        applied++
-                    }
-                    SyncAction.KeepLocal -> Unit
-                }
+                val more = response.transactions.size >= PULL_PAGE
+                serverTime = response.serverTime
+                if (!more) break
+                since = response.transactions.last().updatedAt
             }
-            syncDao.setServerTime(response.serverTime)
+            syncDao.setServerTime(serverTime ?: since)
             val state = SyncState.Done(applied)
             _state.value = state
             state
@@ -85,6 +79,28 @@ class SyncEngine(
             val state = SyncState.Error(e.message ?: "sync failed")
             _state.value = state
             state
+        }
+    }
+
+    /** Applies one pulled row under the LWW rule; true when the row was applied. */
+    private suspend fun applyPulled(serverTx: TxJson): Boolean {
+        val localRow = txs.getById(serverTx.id)
+        val local = localRow?.let {
+            SimulationRow(it.id, it.updatedAt, it.needsPush, it.deleted, it.amount)
+        }
+        val server = SimulationRow(serverTx.id, serverTx.updatedAt, false, serverTx.deleted, serverTx.amount)
+        val decision = decide(local, server, isQueued = local?.needsPush == true, serverDeleted = serverTx.deleted)
+        return when (decision) {
+            SyncAction.ApplyServer -> {
+                txs.putWithItems(toEntity(serverTx), serverTx.items.map {
+                    id.wangku.app.domain.ItemRecord(it.nama, it.qty, it.unitPrice, it.lineTotal)
+                })
+                txs.markSynced(serverTx.id, serverTx.updatedAt)
+                // the server owns this record now — any queued op for it is obsolete
+                if (local?.needsPush == true) outbox.clearForTx(serverTx.id)
+                true
+            }
+            SyncAction.KeepLocal -> false
         }
     }
 
@@ -104,16 +120,24 @@ class SyncEngine(
             }
         }
         val results = api().push(PushRequest(ops)).results
-        val badIds = results.filter { it.status != "applied" }.map { it.id }.toSet()
-        val keep = list.filter { entry ->
+        // "error" ops are dropped: retrying a structurally-rejected record
+        // (e.g. an offline-created category id) would poison the outbox
+        // forever. LWW loses the record — acceptable at this scale, logged.
+        // "stale" ops are requeued only until the following pull decides;
+        // the next syncNow() merge applies the server copy and drops them.
+        val errorIds = results.filter { it.status == "error" }.map { it.id }.toSet()
+        outbox.clear(list.map { it.rowId })
+        list.forEach { entry ->
             val opId = when (entry.op) {
                 "upsert" -> adapter.fromJson(entry.payload)!!.id
                 else -> entry.txId
             }
-            opId in badIds
+            if (opId in errorIds) {
+                android.util.Log.w("WangkuSync", "dropped rejected op for $opId")
+            } else {
+                outbox.put(entry) // stale: keep until the next pull resolves
+            }
         }
-        outbox.clear(list.map { it.rowId })
-        keep.forEach { outbox.put(it) } // requeue only failures (stale/error)
     }
 
     private fun toEntity(tx: TxJson) = TransactionEntity(

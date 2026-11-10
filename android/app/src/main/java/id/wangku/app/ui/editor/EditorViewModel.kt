@@ -29,7 +29,11 @@ import kotlinx.coroutines.launch
 sealed interface EditorMode {
     data class Edit(val txId: String) : EditorMode
     data object New : EditorMode
-    data class ReviewScan(val draft: ScanDraft, val photoLocalPath: String?) : EditorMode
+    data class ReviewScan(
+        val draft: ScanDraft,
+        val photoLocalPath: String?,
+        val photoId: String? = null,
+    ) : EditorMode
 }
 
 data class EditorUiState(
@@ -81,7 +85,10 @@ class EditorViewModel(
         is EditorMode.New -> EditorUiState(record = TxFactory.newTx())
         is EditorMode.Edit -> EditorUiState()
         is EditorMode.ReviewScan ->
-            EditorUiState(record = TxFactory.fromScanDraft(mode.draft, photoId = null).copy(localPhotoPath = mode.photoLocalPath))
+            EditorUiState(
+                record = TxFactory.fromScanDraft(mode.draft, photoId = mode.photoId)
+                    .copy(localPhotoPath = mode.photoLocalPath),
+            )
     }
 
     fun record(): TransactionRecord? = _state.value.record
@@ -135,6 +142,10 @@ class EditorViewModel(
         val amount = Rupiah.parseExact(_state.value.amountText.ifBlank { current.amount.toString() })
         if (amount == null) {
             _state.value = _state.value.copy(errorMessage = "Amount must be a number ≥ 0")
+            return
+        }
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(current.tanggal)) {
+            _state.value = _state.value.copy(errorMessage = "Date must be YYYY-MM-DD")
             return
         }
         if (current.items.any { it.nama.isBlank() || it.qty <= 0 }) {

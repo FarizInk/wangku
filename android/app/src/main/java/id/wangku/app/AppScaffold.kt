@@ -59,6 +59,23 @@ import id.wangku.app.domain.toDomain
 fun AppScaffold(session: SessionManager, app: WangkuApp) {
     val nav = rememberNavController()
     val galaxy = LocalGalaxy.current
+    // sync failures surface as a small caption under the top bar (design/05)
+    val syncState by app.syncEngine.state.collectAsStateWithLifecycle()
+    val syncCaption = when (val st = syncState) {
+        is id.wangku.app.data.sync.SyncState.Syncing -> "Syncing…"
+        is id.wangku.app.data.sync.SyncState.Error -> "Sync failed — will retry"
+        else -> null
+    }
+    // 401 (expired token) → sign out instead of failing silently
+    androidx.compose.runtime.LaunchedEffect(syncState) {
+        val st = syncState
+        if (st is id.wangku.app.data.sync.SyncState.Error) {
+            val message = st.message
+            if (message != null && (message.contains("401") || message.contains("unauthorized", ignoreCase = true))) {
+                session.logout()
+            }
+        }
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
 
@@ -115,7 +132,7 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             NavHost(nav, startDestination = "home") {
-                composable("home") { HomeRoute(nav, app) }
+                composable("home") { HomeRoute(nav, app, syncCaption) }
                 composable("recap") { RecapRoute(app) }
                 composable("scan") { ScanRoute(app, nav) }
                 composable("settings") { SettingsRoute(session, app) }
@@ -131,7 +148,7 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
 }
 
 @Composable
-fun HomeRoute(nav: NavHostController, app: WangkuApp) {
+fun HomeRoute(nav: NavHostController, app: WangkuApp, syncCaption: String? = null) {
     val dao = app.db.transactionDao()
     val categoryDao = app.db.categoryDao()
     // manual graph wiring — no DI framework (plan architecture)
@@ -142,10 +159,16 @@ fun HomeRoute(nav: NavHostController, app: WangkuApp) {
             categoryNames = categoryDao.observeAll().map { list -> list.associate { it.id to it.nama } },
         )
     }
+    val deleteCase = remember { id.wangku.app.data.sync.SoftDeleteUseCase(dao, app.db.outboxDao()) }
     HomeScreen(
         viewModel = model,
+        syncCaption = syncCaption,
         onEdit = { id -> nav.navigate("editor/$id") },
-        onDelete = { },
+        onDelete = { rec ->
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                deleteCase(rec)
+            }
+        },
         onAdd = { nav.navigate("editor/new") },
     )
 }
@@ -186,7 +209,7 @@ fun ScanRoute(app: WangkuApp, nav: NavHostController) {
     id.wangku.app.ui.scan.ScanScreen(
         state = state,
         onCapture = { file -> viewModel.onCaptured(file) },
-        onFallback = { photoPath -> nav.navigate("editor/scan?" + photoPath) },
+        onFallback = { photoPath -> nav.navigate("editor/scan-fallback/" + java.net.URLEncoder.encode(photoPath, "UTF-8")) },
     )
     // navigate to the editor once a scan result lands
     androidx.compose.runtime.LaunchedEffect(state) {
@@ -228,6 +251,14 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
     val mode = remember(modeArg) {
         when {
             modeArg == "new" -> EditorMode.New
+            modeArg.startsWith("scan-fallback/") -> EditorMode.ReviewScan(
+                draft = id.wangku.app.domain.ScanDraft(
+                    arah = "out", tanggal = null, total = null, merchant = null,
+                    metodeBayar = null, items = emptyList(),
+                ),
+                photoId = null,
+                photoLocalPath = java.net.URLDecoder.decode(modeArg.removePrefix("scan-fallback/"), "UTF-8"),
+            )
             modeArg.startsWith("scan-") -> {
                 val json = java.net.URLDecoder.decode(modeArg.removePrefix("scan-"), "UTF-8")
                 val parsed = Json.moshi
@@ -247,24 +278,27 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
         }
     }
     val categoryDao = app.db.categoryDao()
-    val model = remember(mode) {
-        EditorViewModel(
-            mode = mode,
-            txs = app.db.transactionDao(),
-            categories = categoryDao,
-            outbox = app.db.outboxDao(),
-            sessionToken = { app.tokenStore.token },
-            createCategoryRemote = { arah, nama ->
-                try {
-                    app.api.createCategory(
-                        id.wangku.app.data.remote.NewCategoryRequest(arah, nama),
-                    ).body()?.id
-                } catch (_: Exception) {
-                    null
-                }
-            },
-        )
-    }
+    val model: EditorViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        key = "editor-$modeArg",
+        initializer = {
+            EditorViewModel(
+                mode = mode,
+                txs = app.db.transactionDao(),
+                categories = categoryDao,
+                outbox = app.db.outboxDao(),
+                sessionToken = { app.tokenStore.token },
+                createCategoryRemote = { arah, nama ->
+                    try {
+                        app.api.createCategory(
+                            id.wangku.app.data.remote.NewCategoryRequest(arah, nama),
+                        ).body()?.id
+                    } catch (_: Exception) {
+                        null
+                    }
+                },
+            )
+        },
+    )
     EditorScreen(
         viewModel = model,
         title = when (mode) {

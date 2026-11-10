@@ -34,6 +34,7 @@ class LoginViewModel(
     }
 
     fun onSubmit() {
+        android.util.Log.d("WangkuLogin", "submit called, user=" + _state.value.username)
         val current = _state.value
         if (current.busy) return
         if (current.username.isBlank() || current.password.isBlank()) {
@@ -43,6 +44,7 @@ class LoginViewModel(
         _state.value = current.copy(busy = true, errorMessage = null)
         scope.launch {
             val result = session.login(current.username.trim(), current.password)
+            android.util.Log.d("WangkuLogin", "login result " + result)
             result.fold(
                 onSuccess = {
                     _state.value = LoginUiState() // signed in — SessionManager switches screens

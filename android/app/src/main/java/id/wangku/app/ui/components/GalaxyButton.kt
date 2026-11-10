@@ -43,9 +43,11 @@ fun GalaxyButton(
     val galaxy = LocalGalaxy.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val reduced = id.wangku.app.ui.motion.LocalReducedMotion.current
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.99f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 120, easing = GalaxyMotion.Easing),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else
+            androidx.compose.animation.core.tween(durationMillis = 120, easing = GalaxyMotion.Easing),
         label = "press-scale",
     )
     val (bg, fg) = when (variant) {

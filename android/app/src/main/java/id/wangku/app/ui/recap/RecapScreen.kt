@@ -113,11 +113,13 @@ private fun CategoryBars(
                             color = galaxy.faint,
                         )
                     }
+                    val reduced = id.wangku.app.ui.motion.LocalReducedMotion.current
                     val fraction = androidx.compose.animation.core.animateFloatAsState(
                         targetValue = if (total <= 0) 0f else (amount.toFloat() / total).coerceIn(0.02f, 1f),
-                        animationSpec = androidx.compose.animation.core.tween(
-                            GalaxyMotion.WIPE_MS, easing = GalaxyMotion.Easing,
-                        ),
+                        animationSpec = if (reduced) androidx.compose.animation.core.snap() else
+                            androidx.compose.animation.core.tween(
+                                GalaxyMotion.WIPE_MS, easing = GalaxyMotion.Easing,
+                            ),
                         label = "bar",
                     )
                     Box(
