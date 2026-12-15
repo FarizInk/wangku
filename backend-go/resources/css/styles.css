@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* -----------------------------------------------
-   Token tema Wangku — "Galaxy"
-   Default: light. `:root.dark` mengganti semua var sekaligus,
-   sehingga seluruh UI ber-theme lewat kelas w-* saja.
+   Wangku theme tokens — "Galaxy"
+   Default: light. `:root.dark` swaps every var at once,
+   so the whole UI is themed through w-* classes alone.
    ----------------------------------------------- */
 
 :root {
@@ -54,7 +54,7 @@
   .w-fade, .w-fade *, .w-stagger, .w-stagger *, .w-icon-pop { animation: none !important; transition-duration: 0s !important; }
 }
 
-/* Momen utama: konten utama masuk sekali halaman dibuka (fade + naik) */
+/* Key moment: the main content enters once when the page opens (fade + rise) */
 @keyframes w-rise {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -87,12 +87,12 @@ button, [role="button"], a, summary, select { cursor: pointer; }
   animation: w-icon-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
 }
 
-/* Transisi theme: warna permukaan melembut saat toggle (kecuali reduced-motion) */
+/* Theme transition: surface colors ease when toggled (unless reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
   body, header, .w-theme-fade {
     transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
   }
 }
 
-/* htmx: baris baru setelah baris dihapus — fade in alih-alih lompat */
+/* htmx: the row that replaces a deleted one fades in instead of jumping */
 .htmx-swapping { opacity: 0; transform: translateY(4px); transition: all 0.2s ease; }

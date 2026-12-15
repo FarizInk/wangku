@@ -27,12 +27,13 @@ import (
 
 	"app/models"
 	"app/tests"
+	"app/tests/fixtures"
 )
 
 func TestGateReadsBunSchemaWithStringKeysAndTimestamps(t *testing.T) {
-	url := tests.BunDatabase(t)
-	schemaBefore := schemaOf(t, url)
-	client := tests.OnDatabase(t, url)
+	path := fixtures.BunDB(t)
+	schemaBefore := schemaOf(t, path)
+	client := tests.OnDatabase(t, path)
 	ctx := client.Context()
 	seedUser(t, ctx, "u1")
 	if _, err := db.Exec(ctx, `INSERT INTO transactions
@@ -70,7 +71,7 @@ func TestGateReadsBunSchemaWithStringKeysAndTimestamps(t *testing.T) {
 		t.Errorf("stored %+v", row)
 	}
 
-	if after := schemaOf(t, url); after != schemaBefore {
+	if after := schemaOf(t, path); after != schemaBefore {
 		t.Errorf("schema changed\nbefore:\n%s\nafter:\n%s", schemaBefore, after)
 	}
 }
@@ -123,7 +124,7 @@ func TestGateViewRendersAndStaticServed(t *testing.T) {
 // copy of the Bun schema. Debug is off, as in production, so views come from
 // the Views option (the binary) instead of resources/views on disk.
 func gateClient(t *testing.T) *laraveltest.Client {
-	return tests.OnDatabase(t, tests.BunDatabase(t), laraveltest.Env(map[string]string{"APP_DEBUG": "false"}), laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
+	return tests.OnDatabase(t, fixtures.BunDB(t), laraveltest.Env(map[string]string{"APP_DEBUG": "false"}), laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
 		appWeb, appAPI := o.Routes.Web, o.Routes.API
 		o.Routes.API = func(route *routing.Router, cfg *config.Config) {
 			route.Middleware(auth.Via(bearerUser)).Get("/gate/me", me)
@@ -220,9 +221,9 @@ func seedSession(t *testing.T, ctx context.Context, userID, sessionID string) {
 
 // schemaOf returns every table's and index's SQL plus the transactions
 // columns, read straight from the file with its own connection.
-func schemaOf(t *testing.T, url string) string {
+func schemaOf(t *testing.T, path string) string {
 	t.Helper()
-	conn, err := db.Open(db.Config{URL: url}, sqlite.Driver)
+	conn, err := db.Open(db.Config{URL: "sqlite://" + path}, sqlite.Driver)
 	if err != nil {
 		t.Fatal(err)
 	}

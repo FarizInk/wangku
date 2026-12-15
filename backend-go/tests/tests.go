@@ -1,12 +1,8 @@
 package tests
 
 import (
-	_ "embed"
-	"path/filepath"
 	"testing"
 
-	"go.laravel.com/db"
-	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
@@ -34,35 +30,11 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	return laraveltest.New(t, bootstrap.Options(), with...)
 }
 
-// OnDatabase returns a client that uses the SQLite file at databaseURL as is:
-// no migrations, no rollback. Use it with BunDatabase to test against a
+// OnDatabase returns a client that uses the SQLite file at path as is: no
+// migrations, no rollback. Use it with fixtures.BunDB to test against a
 // database the Bun backend created.
-func OnDatabase(t testing.TB, databaseURL string, with ...laraveltest.Option) *laraveltest.Client {
-	with = append([]laraveltest.Option{laraveltest.Env(env), laraveltest.Env(map[string]string{"DATABASE_URL": databaseURL})}, with...)
+func OnDatabase(t testing.TB, path string, with ...laraveltest.Option) *laraveltest.Client {
+	with = append([]laraveltest.Option{laraveltest.Env(env), laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite://" + path})}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
-}
-
-// bunSchema is a verbatim copy of backend/src/db/schema.sql, the schema the
-// production database was created with.
-//
-//go:embed fixtures/bun-schema.sql
-var bunSchema string
-
-// BunDatabase creates a fresh SQLite file in a temp directory from the Bun
-// schema and returns its sqlite: URL.
-func BunDatabase(t testing.TB) string {
-	t.Helper()
-
-	url := "sqlite://" + filepath.Join(t.TempDir(), "wangku.sqlite")
-	conn, err := db.Open(db.Config{URL: url}, sqlite.Driver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if _, err := conn.Unprepared(t.Context(), bunSchema); err != nil {
-		t.Fatalf("tests: creating the Bun schema: %v", err)
-	}
-
-	return url
 }
