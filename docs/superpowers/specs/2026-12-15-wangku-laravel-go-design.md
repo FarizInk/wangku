@@ -1,6 +1,6 @@
 # Wangku backend → Laravel Go — design
 
-Date: 2026-12-15 · Status: draft for approval
+Date: 2026-12-15 · Status: approved 2026-12-15
 
 ## Intent
 
@@ -116,10 +116,10 @@ that gates the rest.
 - Web stays **server-rendered `html/template` + htmx**, same markup and
   Tailwind classes, same `tailwind.config.js` and `styles.css` (my call — it
   is the only way to keep the UI identical without Inertia).
-- **Keep Wangku's own auth** on the existing `sessions` table rather than
-  Laravel Go's session/auth system, unless Laravel Go can be pointed at that
-  table and token format unchanged (my call — otherwise every user is logged
-  out and the APK's stored token dies). Verify existing argon2id PHC hashes
+- **Auth = Laravel Go middleware over the existing `sessions` table**
+  (Fariz): written as Laravel Go middleware + models, reading the current
+  tokens, so nobody is logged out and the APK's stored token keeps working.
+  Laravel Go's built-in auth is not used for login/session storage. Verify existing argon2id PHC hashes
   with `golang.org/x/crypto/argon2`; new hashes in the same format.
 - Use the existing `schema.sql` as the first migration (`IF NOT EXISTS`), so a
   fresh DB and the production DB end up identical. Framework bookkeeping
@@ -148,8 +148,11 @@ Before porting anything, prove on a minimal Laravel Go app that:
 5. the test helper (`tests.New(t)`) can hit routes with an injected clock;
 6. a release build's RSS under the 200-request measurement is recorded.
 
-If any of 1–5 is impossible in Laravel Go, **stop and bring it back to
-Fariz** — don't silently fall back to plain Go or another framework.
+**Laravel Go is non-negotiable (Fariz, "garis keras").** There is no
+fallback to plain Go, another framework, or staying on Bun. If any of 1–5
+doesn't work out of the box, solve it *inside* Laravel Go (its middleware,
+model, response and test extension points); only if even that is impossible,
+stop and bring the specific blocker to Fariz — with Laravel Go-based options.
 
 Item 6 is **not** a stop condition (Fariz): ≤ 50 MB is a target. As long as
 Laravel Go is lighter than Bun (~140 MB), continue with Laravel Go; if it
