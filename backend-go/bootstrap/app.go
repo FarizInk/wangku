@@ -33,9 +33,9 @@ func Options() laravel.Options {
 			// Bun issued wangku_session as a plain session ID; browsers still
 			// hold those cookies, so it must stay unencrypted.
 			m.Replace(middleware.EncryptCookies{Except: []string{"wangku_session"}})
-			// Bun never trimmed credentials; " admin" must stay a different
-			// username, and passwords keep their exact bytes.
-			m.Replace(middleware.TrimStrings{Except: []string{"username", "password", "oldPassword", "newPassword"}})
+			// Bun never trims or nulls JSON input (handlers trim explicitly where
+			// it mattered), so drop both global input transforms.
+			m.Remove(middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
 		},
 		Views: resources.Views,
 

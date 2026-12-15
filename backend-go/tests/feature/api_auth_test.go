@@ -5,8 +5,12 @@ import (
 	"net/http"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"app/passwords"
@@ -150,4 +154,41 @@ func TestCredentialsAreNotTrimmed(t *testing.T) {
 	// A new password of 8 spaces is 8 chars to zod; it must not be trimmed to empty.
 	client.WithToken(token).PostJSON("/api/auth/change-password", map[string]string{"oldPassword": "  spaced pw  ", "newPassword": "        "}).AssertStatus(http.StatusNoContent)
 	login(t, client, "admin", "        ")
+}
+
+func TestMalformedBodies(t *testing.T) {
+	client := tests.New(t)
+	makeUser(t, client.Context(), "caca", "pw123456")
+	token := login(t, client, "caca", "pw123456")
+
+	assertError(t, client.PostBody("/api/auth/login", "application/json", []byte("{bad")), http.StatusUnauthorized, "invalid")
+	assertError(t, client.WithToken(token).PostBody("/api/auth/change-password", "application/json", []byte("{bad")),
+		http.StatusBadRequest, "oldPassword/newPassword invalid (new must be ≥ 8 chars)")
+}
+
+// JSON input reaches handlers byte-for-byte: no trimming, "" stays "".
+func TestInputIsNotTrimmedOrNulled(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
+		api := o.Routes.API
+		o.Routes.API = func(route *routing.Router, cfg *config.Config) {
+			route.Post("/echo", func(r *web.Request) *web.Response {
+				in, err := r.Bind[struct {
+					A string  `json:"a"`
+					B *string `json:"b"`
+					C *string `json:"c"`
+				}]()
+				if err != nil {
+					return web.Fail(err)
+				}
+
+				return web.JSON(in)
+			})
+			api(route, cfg)
+		}
+	}))
+
+	res := client.PostJSON("/api/echo", map[string]any{"a": "  x ", "b": "", "c": nil}).AssertOK()
+	if want := `{"a":"  x ","b":"","c":null}`; res.Body != want {
+		t.Errorf("body = %s, want %s", res.Body, want)
+	}
 }
