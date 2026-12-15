@@ -1,0 +1,30 @@
+# Development: source bind-mounted, every Go/Node/Laravel CLI command runs here.
+#   docker compose run --rm app go test ./...
+#   docker compose up            # serves on http://localhost:3000 with reload
+# On Linux hosts set HOST_UID/HOST_GID (id -u / id -g) so files stay yours.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+    image: wangku-go-dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /app
+    command: ["go", "run", "github.com/air-verse/air@v1.67.4"]
+    environment:
+      DATA_DIR: /data
+      DATABASE_URL: sqlite:///data/wangku.sqlite
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "3000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - ./data:/data
+      - gomod:/gocache/mod
+      - gobuild:/gocache/build
+
+volumes:
+  gomod:
+  gobuild:

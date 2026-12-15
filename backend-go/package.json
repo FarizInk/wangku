@@ -1,0 +1,11 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "css": "tailwindcss -c tailwind.config.js -i resources/css/styles.css -o public/app.css --minify",
+        "css:watch": "tailwindcss -c tailwind.config.js -i resources/css/styles.css -o public/app.css --watch"
+    },
+    "devDependencies": {
+        "tailwindcss": "^3"
+    }
+}

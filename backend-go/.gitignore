@@ -1,0 +1,14 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+/.idea
+/.vscode
+/app
+/wangku
+/data
+/node_modules
+/public/app.css
+/storage/framework/air
+/storage/framework/air-queue

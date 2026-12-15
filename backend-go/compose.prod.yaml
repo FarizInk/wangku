@@ -1,0 +1,24 @@
+# Production: the minimal runtime image; data lives in the wangku-data volume.
+#   docker compose -f compose.prod.yaml up -d --build
+# Secrets (APP_KEY, ...) come from .env.production, which is never committed.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: prod
+    image: wangku-go
+    restart: unless-stopped
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      DATA_DIR: /data
+      DATABASE_URL: sqlite:///data/wangku.sqlite
+    ports:
+      - "3000:3000"
+    volumes:
+      - wangku-data:/data
+
+volumes:
+  wangku-data:
