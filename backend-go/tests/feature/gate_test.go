@@ -26,6 +26,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/sessions"
 	"app/tests"
 	"app/tests/fixtures"
 )
@@ -123,50 +124,33 @@ func TestGateViewRendersAndStaticServed(t *testing.T) {
 // gateClient runs the application, plus the gate routes and view, on a fresh
 // copy of the Bun schema. Debug is off, as in production, so views come from
 // the Views option (the binary) instead of resources/views on disk.
-func gateClient(t *testing.T) *laraveltest.Client {
-	return tests.OnDatabase(t, fixtures.BunDB(t), laraveltest.Env(map[string]string{"APP_DEBUG": "false"}), laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
+func gateClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
+	opts := append([]laraveltest.Option{laraveltest.Env(map[string]string{"APP_DEBUG": "false"}), laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
 		appWeb, appAPI := o.Routes.Web, o.Routes.API
 		o.Routes.API = func(route *routing.Router, cfg *config.Config) {
-			route.Middleware(auth.Via(bearerUser)).Get("/gate/me", me)
+			route.Middleware(auth.Via(sessions.Bearer)).Get("/gate/me", me)
+			route.Middleware(auth.Via(sessions.BearerOrCookie)).Get("/gate/either", me)
 			route.Get("/gate/null", nullAndISO)
 			appAPI(route, cfg)
 		}
 		o.Routes.Web = func(route *routing.Router, cfg *config.Config) {
-			route.Middleware(auth.Via(cookieUser)).Get("/gate/web-me", me)
+			route.Middleware(auth.Via(sessions.Cookie)).Get("/gate/web-me", me)
+			route.Middleware(auth.Via(sessions.BearerOrCookie)).Get("/gate/either", me)
+			route.Get("/gate/login", func(r *web.Request) *web.Response {
+				return sessions.SetCookie(web.Text("ok"), r, "tok")
+			})
+			route.Get("/gate/logout", func(r *web.Request) *web.Response {
+				return sessions.ClearCookie(web.Text("bye"), r)
+			})
 			route.Get("/gate/view", func(r *web.Request) *web.Response {
 				return web.View("gate", map[string]string{"Name": "Halo", "Amount": "Rp 25.000"})
 			})
 			appWeb(route, cfg)
 		}
 		o.Views = withGateView(t, o.Views)
-	}))
-}
+	})}, extra...)
 
-func bearerUser(r *web.Request) (*models.User, error) {
-	token := r.BearerToken()
-	if token == "" {
-		return nil, nil
-	}
-
-	return sessionUser(r, token)
-}
-
-func cookieUser(r *web.Request) (*models.User, error) {
-	c, err := r.Cookie("wangku_session")
-	if err != nil {
-		return nil, nil
-	}
-
-	return sessionUser(r, c.Value)
-}
-
-func sessionUser(r *web.Request, id string) (*models.User, error) {
-	session, err := auth.Found(ptr(model.Find[models.Session](r, id)))
-	if session == nil || err != nil {
-		return nil, err
-	}
-
-	return auth.Found(ptr(model.Find[models.User](r, session.UserID)))
+	return tests.OnDatabase(t, fixtures.BunDB(t), opts...)
 }
 
 func me(r *web.Request) *web.Response {
@@ -181,8 +165,6 @@ func nullAndISO(r *web.Request) *web.Response {
 		ServerTime string  `json:"serverTime"`
 	}{nil, date.Now(r).UTC().Format("2006-01-02T15:04:05.000Z")})
 }
-
-func ptr[T any](v T, err error) (*T, error) { return &v, err }
 
 func withGateView(t testing.TB, views fs.FS) fs.FS {
 	layered := fstest.MapFS{"gate.html": {Data: []byte(`<p>{{.Name}}, {{.Amount}}</p>`)}}
