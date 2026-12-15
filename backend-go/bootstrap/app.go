@@ -6,7 +6,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/middleware"
+	"go.laravel.com/web"
 
+	"app/apierr"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -25,10 +27,15 @@ func Options() laravel.Options {
 			API:    routes.API,
 			Health: "/up",
 		},
+		// Guests on any /api route get Bun's {"error":"unauthorized"}.
+		Errors: web.Errors{Render: apierr.Render},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Bun issued wangku_session as a plain session ID; browsers still
 			// hold those cookies, so it must stay unencrypted.
 			m.Replace(middleware.EncryptCookies{Except: []string{"wangku_session"}})
+			// Bun never trimmed credentials; " admin" must stay a different
+			// username, and passwords keep their exact bytes.
+			m.Replace(middleware.TrimStrings{Except: []string{"username", "password", "oldPassword", "newPassword"}})
 		},
 		Views: resources.Views,
 
