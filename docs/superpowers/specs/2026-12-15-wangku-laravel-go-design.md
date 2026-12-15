@@ -85,6 +85,10 @@ runs on a small VPS for ≤ 20 users, so memory is the resource that matters.
   as bearer token and as `wangku_session` cookie), passwords hashed
   **argon2id** in PHC string format (`Bun.password`). IDs are UUID strings.
 - Data layout: `DATA_DIR/wangku.sqlite` (WAL), `DATA_DIR/uploads/`.
+- **Docker Compose for both development and production** (Fariz,
+  2026-12-16). Go, Node (Tailwind) and the Laravel CLI live in images, not on
+  the host; `DATA_DIR` is a volume/bind mount so the existing production
+  data directory is mounted as-is. Tests run in the dev container.
 - Behaviour to keep: scan rate limit 20/hour/user (in-memory, hourly
   window); 9Router call with 25 s timeout and the exact `SCAN_PROMPT`;
   LWW (server wins on tie), tombstones, upsert-newer resurrects deleted;
@@ -164,7 +168,8 @@ lighter than Bun, stop and ask.
 
 1. Parity harness green, all ported tests green, light + dark UI checked.
 2. Back up production `DATA_DIR` (`scripts/backup.sh`).
-3. Stop Bun, start the Go binary on the same `DATA_DIR` and port.
+3. Stop Bun, `docker compose up -d` (prod) with the same `DATA_DIR` mounted
+   and the same port.
 4. Smoke test from the real Android APK: login with an existing session,
    pull, push, scan, photo.
 5. Keep the Bun build runnable for rollback until Fariz confirms.
@@ -174,6 +179,7 @@ lighter than Bun, stop and ask.
 - Package/folder layout inside `backend-go/`, Go libraries for argon2 and
   UUID, how Laravel Go's router/validation are used.
 - Whether `public/` assets are embedded in the binary.
-- Process supervision on the VPS (systemd unit) and the deploy script.
+- Image layout (multi-stage, final image minimal), compose file split for
+  dev vs prod, and the deploy script.
 - Exact normalisation rules in the parity diff.
 - Task order after the capability gate.

@@ -26,7 +26,8 @@
 - `CACHE_STORE=memory` (rate limiter state is in-memory, as today).
 - Data: `DATA_DIR` (default `./data`) → `DATA_DIR/wangku.sqlite` (WAL) and `DATA_DIR/uploads/`.
 - English codebase; UI markup/classes copied from `backend/src/views/*` so `design/` stays the source of truth; Galaxy `w-*` tokens only; light + dark checked.
-- TDD; `go test ./...` from `backend-go/` green before every commit; small imperative commits, no AI attribution; never `git push` without Fariz's approval.
+- Docker Compose for dev and prod (Fariz): `backend-go/compose.yaml` (dev: source bind-mounted, `laravel dev`/`go run`, `./data` → `/data`), `backend-go/compose.prod.yaml` (built image, `DATA_DIR` volume, `restart: unless-stopped`). Every Go/Node/Laravel CLI command in this plan runs as `docker compose run --rm app <cmd>` from `backend-go/`; nothing is installed on the host.
+- TDD; `docker compose run --rm app go test ./...` from `backend-go/` green before every commit; small imperative commits, no AI attribution; never `git push` without Fariz's approval.
 
 ## Review Focus
 
@@ -63,7 +64,7 @@ database/seeders/                admin bootstrap + seed categories (= seed.ts)
 services/services.go             Services{AI scan.Extractor; UploadDir string}
 tests/tests.go, tests/feature/*  feature tests (ported), tests/fixtures/bun.sqlite builder
 parity/                          differential harness (Task 8)
-deploy/wangku.service, scripts   systemd unit, build/deploy
+docker/Dockerfile, compose.yaml, compose.prod.yaml   dev + prod via Docker Compose
 ```
 
 ---
@@ -78,16 +79,16 @@ deploy/wangku.service, scripts   systemd unit, build/deploy
 **Interfaces:**
 - Produces: a booting app with `sqlite.Driver`, no Inertia/React/Vite, `tests.New(t)` helper; `scripts/rss.sh <port>` printing RSS in KB after 200 `GET /login`.
 
-- [ ] **Step 1: Install toolchain.** `brew install go` (must report ≥ 1.27), `curl -fsSL https://laravel.com/install.sh | sh`. Herd-lite's `laravel` 5.32.0 is earlier on PATH — run the new CLI by absolute path or reorder PATH; verify with `laravel new --help | grep -- --go`.
-- [ ] **Step 2: Scaffold** `laravel new backend-go --go` in the repo root. Replace `postgres.Driver` with `sqlite.Driver`; `DATABASE_URL=sqlite:` + absolute `DATA_DIR/wangku.sqlite`. Remove Inertia middleware, React pages, `resources/js`, Vite; delete the skeleton's `users`/`sessions`/`cache`/`jobs` migrations (they collide with Wangku tables). Set `.env`: `SESSION_DRIVER=cookie`, `SESSION_COOKIE=wangku_web`, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`.
+- [ ] **Step 1: Dev image.** `backend-go/docker/Dockerfile` with a `dev` stage: `golang:1.27` (or newer 1.27.x) + Node LTS + Laravel CLI (`curl -fsSL https://laravel.com/install.sh | sh`) + git; `backend-go/compose.yaml` service `app` (bind mount `.:/app`, `./data:/data`, `DATA_DIR=/data`, port `3000:3000`, Go module/build caches as named volumes). Verify `docker compose run --rm app go version` ≥ 1.27 and `laravel new --help` lists `--go`.
+- [ ] **Step 2: Scaffold** `laravel new backend-go --go` inside a throwaway container with the repo root mounted (files owned by the host user), then add the Docker files from Step 1 into it. Replace `postgres.Driver` with `sqlite.Driver`; `DATABASE_URL=sqlite:` + absolute `DATA_DIR/wangku.sqlite`. Remove Inertia middleware, React pages, `resources/js`, Vite; delete the skeleton's `users`/`sessions`/`cache`/`jobs` migrations (they collide with Wangku tables). Set `.env`: `SESSION_DRIVER=cookie`, `SESSION_COOKIE=wangku_web`, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`.
 - [ ] **Step 3: Write gate tests** in `gate_test.go`, each against a temp copy of a DB built from `backend/src/db/schema.sql`:
   - `TestGateReadsBunSchemaWithStringKeysAndTimestamps` — a `models.Transaction` with `ID string`, `UpdatedAt string`, `Title *string` reads a row inserted by raw SQL and `model.Create` writes one; `updated_at` stored exactly `"2026-01-01T00:00:00Z"`; `PRAGMA table_info(transactions)` unchanged.
   - `TestGateBearerGuardFromSessionsTable` — route behind `auth.Via(guard)`; `client.WithToken(<sessions.id>).GetJSON(...)` → 200, unknown token → 401.
   - `TestGatePlainCookieGuard` — `client.WithCookie("wangku_session", <id>)` on a web route reads the raw value.
   - `TestGateNullKeysAndISO` — handler returns `{"title":null,"serverTime":"2026-12-15T01:02:03.004Z"}` after `client.Travel` to that instant; asserted on raw body.
   - `TestGateViewRendersAndStaticServed` — `web.View("gate", ...)` renders; `GET /app.css` 200.
-- [ ] **Step 4: Run** `cd backend-go && go test ./tests/feature -run Gate -v`. Expected: all PASS. If one cannot pass using Laravel Go features, **stop and report to Fariz** with Laravel Go-based options (no other framework).
-- [ ] **Step 5: Measure** `go build -o app . && ./app` + `scripts/rss.sh`; record the number. Not a gate unless it is ≥ Bun's ~140 MB (then stop and ask).
+- [ ] **Step 4: Run** `cd backend-go && docker compose run --rm app go test ./tests/feature -run Gate -v`. Expected: all PASS. If one cannot pass using Laravel Go features, **stop and report to Fariz** with Laravel Go-based options (no other framework).
+- [ ] **Step 5: Measure** a `prod` stage image (multi-stage: build binary + `npm run css` → minimal runtime image) via `compose.prod.yaml`; `scripts/rss.sh` drives 200 requests and reads the container's memory from `docker stats --no-stream`; record the number. Not a gate unless it is ≥ Bun's ~140 MB (then stop and ask).
 - [ ] **Step 6: Write the gate notes** (versions, RSS, any API differences from this plan) and commit:
   `git add backend-go docs/superpowers/notes && git commit -m "feat(go): Laravel Go scaffold + capability gate"`
 
@@ -101,9 +102,9 @@ deploy/wangku.service, scripts   systemd unit, build/deploy
 - `fixtures.BunDB(t) string` → path of a temp SQLite built with `backend/src/db/schema.sql` + sample rows.
 
 - [ ] **Step 1: Failing tests:** `TestISOHasThreeMsDigits` (`ISO` at `…01.5s` → `"…01.500Z"`), `TestIsISOZ` (accepts `…00Z`, `…00.123Z`, `…00.123456Z`; rejects `…00+07:00`, `2026-01-01`), `TestMigrateFreshDBMatchesBunSchema` (table_info for all 7 tables equals Bun's), `TestMigrateKeepsExistingBunDatabase` (Review Focus 1), port `backend/tests/db.test.ts`.
-- [ ] **Step 2: Run** `go test ./...` → FAIL (undefined).
+- [ ] **Step 2: Run** tests → FAIL (undefined).
 - [ ] **Step 3: Implement** migration as raw `schema.sql` statements executed in order (`IF NOT EXISTS` kept), models, clock.
-- [ ] **Step 4: Run** `go test ./...` → PASS.
+- [ ] **Step 4: Run** tests → PASS.
 - [ ] **Step 5: Commit** `feat(go): Wangku schema migration, models, ISO clock`
 
 ### Task 3: Passwords, sessions, guards, seeding
@@ -183,7 +184,7 @@ deploy/wangku.service, scripts   systemd unit, build/deploy
 **Files:** `parity/parity_test.go`, `parity/scenario.go`, `parity/normalize.go`
 
 **Interfaces:**
-- Build tag `parity`; `go test -tags parity ./parity` starts Bun (`bun run src/index.tsx` in `../backend`) and the Go binary on two copies of `fixtures.BunDB` with ports from env, logs in on both, runs one scenario, diffs.
+- Build tag `parity`; `docker compose run --rm app go test -tags parity ./parity` starts Bun (`oven/bun` container on `../backend`, defined as a `parity` profile service in `compose.yaml`) and the Go app on two copies of `fixtures.BunDB` with ports from env, logs in on both, runs one scenario, diffs.
 - Scenario: login (ok/bad), change-password, categories list/create/duplicate, transaction POST with nulls/items/big amount, GET, list month, DELETE, push 3 ops (applied/stale/error), pull since, push 501 ops, unauthorized calls, scan with AI disabled (null-config path).
 - `normalize.go`: replace generated UUIDs and server timestamps with placeholders by position; everything else (keys, key presence, types, status codes, error strings) must be equal.
 
@@ -234,10 +235,10 @@ deploy/wangku.service, scripts   systemd unit, build/deploy
 
 ### Task 13: Memory, deploy, docs
 
-**Files:** `deploy/wangku.service`, `scripts/backup.sh` (paths), `backend-go/README.md`, root `README.md`, `CLAUDE.md` (backend working rules → Go: `cd backend-go && go test ./...`, `npm run css`, `laravel dev`), `design/06-web.md` (implementation mapping: JSX → `html/template`), notes file from Task 1
+**Files:** `backend-go/compose.prod.yaml`, `backend-go/docker/Dockerfile` (`prod` stage), `scripts/backup.sh` (paths), `backend-go/README.md`, root `README.md`, `CLAUDE.md` (backend working rules → `cd backend-go && docker compose run --rm app go test ./...`, `docker compose up` for dev, CSS build), `design/06-web.md` (implementation mapping: JSX → `html/template`), notes file from Task 1
 
-- [ ] **Step 1:** Release build; `scripts/rss.sh` (200 `GET /login`) and separately 20 `POST /api/auth/login`; record both. If > 50 MB, try `GOMEMLIMIT` / `GOGC` in the unit file and re-measure; record final numbers (target, not gate).
-- [ ] **Step 2:** systemd unit (`WorkingDirectory` = app dir, `DATA_DIR`, `APP_ENV=production`, `Restart=always`); backup script points at the same `DATA_DIR`.
+- [ ] **Step 1:** Prod image; `scripts/rss.sh` (200 `GET /login`) and separately 20 `POST /api/auth/login`, memory from `docker stats`; record both, plus image size. If > 50 MB, try `GOMEMLIMIT` / `GOGC` as compose env and re-measure; record final numbers (target, not gate).
+- [ ] **Step 2:** `compose.prod.yaml`: `APP_ENV=production`, `DATA_DIR=/data` on a bind mount of the host data dir, `restart: unless-stopped`, healthcheck on `/healthz`, non-root user that can write the mounted data; backup script points at the same host data dir.
 - [ ] **Step 3:** Update docs listed above; `go test ./...` and `go test -tags parity ./parity` green.
 - [ ] **Step 4: Commit** `docs(go): deploy unit, memory numbers, working rules`
 
@@ -246,7 +247,7 @@ deploy/wangku.service, scripts   systemd unit, build/deploy
 Production steps need Fariz present; nothing here runs unattended.
 
 - [ ] **Step 1:** Fariz backs up production `DATA_DIR` (`scripts/backup.sh`).
-- [ ] **Step 2:** Stop Bun; start the Go binary on the same `DATA_DIR` and port.
+- [ ] **Step 2:** Stop Bun; `docker compose -f compose.prod.yaml up -d` with the same data dir mounted and the same port.
 - [ ] **Step 3:** Smoke from the real APK: already-logged-in app pulls, pushes, scans, opens a photo; web: existing browser session still logged in.
-- [ ] **Step 4:** After Fariz confirms: `git rm -r backend`, `git mv backend-go backend`, fix paths in docs/scripts/parity (parity harness retired), `go test ./...` from `backend/`.
+- [ ] **Step 4:** After Fariz confirms: `git rm -r backend`, `git mv backend-go backend`, fix paths in docs/scripts/parity (parity harness retired), `docker compose run --rm app go test ./...` from `backend/`.
 - [ ] **Step 5: Commit** `chore: Laravel Go backend replaces Bun`
