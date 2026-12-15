@@ -126,38 +126,63 @@ func TestSessionCreateFindDelete(t *testing.T) {
 func TestSessionCookieAttributes(t *testing.T) {
 	client := gateClient(t)
 
-	login := client.Get("/gate/login").AssertOK()
-	c := joinHeader(login.Header.Values("Set-Cookie"))
-	for _, want := range []string{"wangku_session=tok", "HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=2592000"} {
-		if !strings.Contains(c, want) {
-			t.Errorf("Set-Cookie %q lacks %q", c, want)
-		}
-	}
-	if strings.Contains(c, "Secure") {
-		t.Errorf("testing env must not be Secure: %q", c)
+	c := sessionCookie(t, client.Get("/gate/login").AssertOK().Header)
+	if c.Value != "tok" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.MaxAge != 2592000 || c.Secure {
+		t.Errorf("login cookie = %+v", c)
 	}
 
-	out := joinHeader(client.Get("/gate/logout").AssertOK().Header.Values("Set-Cookie"))
-	if !strings.Contains(out, "wangku_session=;") && !strings.Contains(out, "Max-Age=0") {
-		t.Errorf("logout cookie %q", out)
+	out := sessionCookie(t, client.Get("/gate/logout").AssertOK().Header)
+	if out.Value != "" || out.MaxAge >= 0 || out.Path != "/" || !out.HttpOnly || out.SameSite != http.SameSiteLaxMode {
+		t.Errorf("logout cookie = %+v", out)
 	}
 }
 
 func TestSessionCookieSecureInProduction(t *testing.T) {
 	client := gateClient(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com"}))
 
-	c := joinHeader(client.Get("/gate/login").AssertOK().Header.Values("Set-Cookie"))
-	if !strings.Contains(c, "Secure") {
-		t.Errorf("production cookie must be Secure: %q", c)
+	if c := sessionCookie(t, client.Get("/gate/login").AssertOK().Header); !c.Secure {
+		t.Errorf("production cookie must be Secure: %+v", c)
+	}
+	if c := sessionCookie(t, client.Get("/gate/logout").AssertOK().Header); !c.Secure {
+		t.Errorf("production clear cookie must be Secure: %+v", c)
 	}
 }
 
-func joinHeader(values []string) string { return strings.Join(values, "\n") }
+func TestInvalidBearerFallsThroughToCookie(t *testing.T) {
+	client := gateClient(t)
+	seedUser(t, client.Context(), "u1")
+	insertSession(t, client, "u1", bunToken, bunExpires)
+
+	browser := client.NewBrowser()
+	browser.SetCookie("wangku_session", bunToken)
+	browser.WithToken("not-a-token").GetJSON("/gate/either").AssertOK().AssertJSON(map[string]string{"id": "u1", "username": "u1-name"})
+}
+
+// sessionCookie returns the wangku_session Set-Cookie alone, ignoring the
+// framework's XSRF-TOKEN and wangku_web cookies.
+func sessionCookie(t *testing.T, h http.Header) *http.Cookie {
+	t.Helper()
+	for _, line := range h.Values("Set-Cookie") {
+		if !strings.HasPrefix(line, "wangku_session=") {
+			continue
+		}
+		c, err := http.ParseSetCookie(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return c
+	}
+	t.Fatalf("no wangku_session Set-Cookie in %v", h.Values("Set-Cookie"))
+
+	return nil
+}
 
 func TestPasswordsUsedByTheSeederVerify(t *testing.T) {
 	var out strings.Builder
+	prev := seeders.Out
 	seeders.Out = &out
-	t.Cleanup(func() { seeders.Out = nil })
+	t.Cleanup(func() { seeders.Out = prev })
 
 	client := tests.OnDatabase(t, fixtures.BunDB(t))
 	ctx := client.Context()
@@ -189,8 +214,9 @@ func TestPasswordsUsedByTheSeederVerify(t *testing.T) {
 
 func TestSeederIsIdempotentAndSeedsCategories(t *testing.T) {
 	var out strings.Builder
+	prev := seeders.Out
 	seeders.Out = &out
-	t.Cleanup(func() { seeders.Out = nil })
+	t.Cleanup(func() { seeders.Out = prev })
 
 	client := tests.OnDatabase(t, fixtures.BunDB(t))
 	ctx := client.Context()

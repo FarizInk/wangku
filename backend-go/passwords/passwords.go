@@ -55,7 +55,8 @@ func Verify(plain, phc string) (bool, error) {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &parallelism); err != nil {
 		return false, ErrInvalidHash
 	}
-	if memory == 0 || iterations == 0 || parallelism == 0 {
+	// Bounds keep a corrupt or hostile hash from exhausting memory or CPU.
+	if memory == 0 || memory > 1<<20 || iterations == 0 || iterations > 16 || parallelism == 0 {
 		return false, ErrInvalidHash
 	}
 	salt, err := b64.DecodeString(parts[4])
