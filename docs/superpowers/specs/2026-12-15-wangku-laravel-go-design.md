@@ -1,46 +1,62 @@
 # Wangku backend → Laravel Go — design
 
-Date: 2026-12-15 · Status: approved 2026-12-15
+Date: 2026-12-15 · Status: approved 2026-12-15 · **Revised 2026-12-16**
+(fresh start, see "Revision")
+
+## Revision 2026-12-16 — fresh start
+
+Fariz: Wangku is **not deployed anywhere** yet; it only runs here in
+development. There is no production database, no logged-in user and no
+installed base to migrate — "full fresh, change and improve anything".
+Decisions taken with Fariz on 2026-12-16:
+
+- **The Android JSON API keeps its exact shape** (routes, field names,
+  status codes, error bodies, timestamp format, bearer token): the APK and its
+  Kotlin tests stay unchanged. Everything *behind* the API is free.
+- **Internals go native Laravel Go**: built-in session auth for the web,
+  bcrypt via `hash`, schema-builder migrations, idiomatic models. The
+  Bun-compatibility layer from Tasks 1–4 (own `sessions` table, argon2id,
+  raw `schema.sql`, Bun DB fixtures) is replaced.
+- The Bun-vs-Go **parity harness is dropped**; the API contract is pinned by
+  golden JSON recorded once from Bun. The "cutover" becomes "retire Bun".
+
+Everything below describes the revised design.
 
 ## Intent
 
 Rewrite the Wangku backend (today: Bun + Hono + hono/jsx + htmx + SQLite,
 ~3,000 lines, 102 tests) on **Laravel Go** (Laravel's full-stack framework
-for Go, beta v0.1.0, released 2026-12-02), and replace the Bun backend
+for Go; pinned `go.laravel.com v0.3.0`), and replace the Bun backend
 completely.
 
 **Why:** Fariz wants a lighter server — and wants to learn Laravel Go
 through a real project (as Android taught Kotlin). Both reasons count: the
-framework choice is fixed even if the memory target is missed.
+framework choice is fixed even if the memory target is missed. Because the
+codebase is also a learning project, idiomatic Laravel Go wins over
+compatibility tricks wherever the API contract allows.
 
-Measured today: the Bun server sits at
-**~140 MB RSS** after 200 requests to `/login` on an empty database. A Go
-server ships as one binary and typically idles at a fraction of that. Wangku
-runs on a small VPS for ≤ 20 users, so memory is the resource that matters.
+Measured: Bun ~140 MB RSS after 200 `GET /login`; the Laravel Go prod
+image ~8.3 MiB in the Task 1 gate.
 
 ## Goals
 
 1. Full functional parity with the current backend: REST API for Android,
    web app (htmx), admin, receipt scan via 9Router, photo storage, APK
    download, sync.
-2. **The installed Android APK keeps working unchanged** — no client rebuild.
-3. The existing production SQLite database is opened as-is: no data
-   migration, no logout of existing sessions, existing passwords still work.
-4. Deploys as a single binary (plus `public/` assets if not embedded).
-5. Memory: under the same 200-request `/login` measurement, RSS is
-   **≤ 50 MB** (Bun baseline: ~140 MB). The measurement is 200 sequential
-   `GET /login` on an empty DB, release build — the same thing measured on
-   Bun (my call). Real `POST` logins are measured and reported separately:
-   argon2id allocates ~64 MiB per check by design, so they spike temporarily
-   on any stack; new/reset hashes keep the current argon2id parameters (my
-   call — no security downgrade to win a benchmark).
+2. **The Android APK keeps working unchanged** — no client rebuild, Kotlin
+   tests untouched.
+3. Idiomatic Laravel Go inside: framework auth, hashing, migrations, models,
+   validation, test helpers.
+4. Deploys via Docker Compose as one small image.
+5. Memory: ≤ 50 MB RSS under the 200 × `GET /login` measurement (target,
+   not gate).
 6. Test coverage at least equivalent to the current 102 tests.
 
 ## Non-goals
 
 - No new features, no UI redesign, no copy changes.
-- No schema changes beyond additive bookkeeping tables the framework needs.
 - No Android changes.
+- No data migration from Bun (there is no data to migrate).
 - No Inertia/React/Vue — the web stays server-rendered + htmx.
 - No Postgres/MySQL; SQLite stays.
 
@@ -49,137 +65,122 @@ runs on a small VPS for ≤ 20 users, so memory is the resource that matters.
 - Android sync silently diverges (wrong `updated_at` format, missing `null`
   keys, different status codes) — LWW compares `updated_at` as strings, so a
   format drift corrupts sync without any error.
-- Users get logged out or their passwords stop working after cutover.
 - The web UI drifts from `design/` (Galaxy tokens, motion, ≥ 44px targets).
+- Compatibility shims kept "just in case" where a native feature exists.
 - Memory doesn't actually drop meaningfully.
 
 ## Constraints
 
-- **Laravel Go is pre-1.0 beta.** APIs may break; docs at
-  `laravel.com/go/docs/*` (could not be fetched automatically — 403; read in a
-  browser). Pin the exact version in `go.mod`.
-- Toolchain on this Mac: Go is **not installed**; the `laravel` binary on PATH
-  is Herd-lite's installer 5.32.0, which may not know `--go`. Needs Go ≥ 1.27
-  and the Laravel CLI from `laravel.com/install.sh` (check `which laravel`).
-- Unknown whether Laravel Go provides **API-token (bearer) auth** and **rate
-  limiting**. Where it doesn't, write them as plain `net/http` middleware.
-- Contract (the Bun code under `backend/src/routes` + `services` is the
-  source of truth; README has no complete API section):
+- **Laravel Go is pre-1.0 beta**; pin the exact version in `go.mod`. The
+  framework's docs ship in the module (`go.laravel.com@<ver>/docs`); never
+  guess the API from Laravel PHP.
+- Toolchain: nothing on the host — Go, Node (Tailwind) and the Laravel CLI
+  live in the Docker images. **Docker Compose for dev and prod** (Fariz).
+- **API contract** (the Bun code under `backend/src/routes` + `services` is
+  the source of truth for it):
   - Indonesian field names: `nama`, `arah`, `tanggal`, `pihak`, `dompet`,
-    `kategori_id`, `catatan`, `metode_bayar`…
-  - Timestamps exactly like JS `toISOString()`: `YYYY-MM-DDTHH:mm:ss.sssZ`
-    (UTC, 3-digit ms, `Z`). `serverTime` too. Server rejects non-ISO-Z
-    `updated_at` as today.
-  - Every nullable field is present as `null` in responses; requests that send
-    explicit `null` are accepted.
-  - Same status codes, same error body shape, same English error messages.
+    `kategori_id`, `catatan`, `metode_bayar`, `serverTime`…
+  - Timestamps the server emits look exactly like JS `toISOString()`:
+    `YYYY-MM-DDTHH:mm:ss.sssZ`. Client-sent transaction `updated_at` /
+    `created_at` are stored and echoed **byte-for-byte**; LWW compares them
+    as strings, server wins on tie. Non-ISO-Z `updated_at` is rejected.
+  - Every nullable field is present as `null` in responses; explicit `null`
+    in requests is accepted.
+  - Same status codes, same `{"error": "<message>"}` bodies, same English
+    messages, guest → `401 {"error":"unauthorized"}`.
+  - Login response `{"token", "user": {"id","username","role"}}`; the token
+    is an opaque string the APK sends as `Authorization: Bearer`. IDs in JSON
+    are strings.
   - Routes: `/api/auth/login`, `/api/auth/change-password`,
     `/api/transactions` (GET/POST), `/api/transactions/:id` (GET/DELETE),
     `/api/categories` (GET/POST), `/api/dompet`, `/api/sync/pull`,
-    `/api/sync/push`, `/api/scan`, `/photo/:id`, `/healthz`; web: `/`,
-    `/login`, `/logout`, `/baru`, `/trx`, `/trx/:id`, `/trx/:id/edit`,
-    `/trx/:id/delete`, `/scan`, `/scan-upload`, `/rekap`, `/unduh`,
-    `/unduh/apk`; admin: `/admin`, `/admin/users*`, `/admin/kategori*`,
-    `/admin/settings`, `/admin/apk`.
-- Auth data in place today: `sessions` table (token = `sessions.id`, used both
-  as bearer token and as `wangku_session` cookie), passwords hashed
-  **argon2id** in PHC string format (`Bun.password`). IDs are UUID strings.
+    `/api/sync/push`, `/api/scan`, `/photo/:id` (bearer **or** web login),
+    `/healthz`.
+- Web routes and copy stay as today: `/`, `/login`, `/logout`, `/baru`,
+  `/trx`, `/trx/:id`, `/trx/:id/edit`, `/trx/:id/delete`, `/scan`,
+  `/scan-upload`, `/rekap`, `/unduh`, `/unduh/apk`; admin `/admin`,
+  `/admin/users*`, `/admin/kategori*`, `/admin/settings`, `/admin/apk`.
 - Data layout: `DATA_DIR/wangku.sqlite` (WAL), `DATA_DIR/uploads/`.
-- **Docker Compose for both development and production** (Fariz,
-  2026-12-16). Go, Node (Tailwind) and the Laravel CLI live in images, not on
-  the host; `DATA_DIR` is a volume/bind mount so the existing production
-  data directory is mounted as-is. Tests run in the dev container.
-- Behaviour to keep: scan rate limit 20/hour/user (in-memory, hourly
-  window); 9Router call with 25 s timeout and the exact `SCAN_PROMPT`;
-  LWW (server wins on tie), tombstones, upsert-newer resurrects deleted;
-  photo endpoint accepts bearer **or** cookie; secure cookie in production.
+- Behaviour to keep: scan rate limit 20/hour/user; 9Router call with 25 s
+  timeout and the exact `SCAN_PROMPT`; LWW + tombstones + upsert-newer
+  resurrects deleted; secure cookies in production; deactivated users lose
+  access immediately (web and API).
 - Project rules from `CLAUDE.md` still apply: English codebase, `design/` is
   the source of truth for UI, Galaxy `w-*` tokens only, TDD, small commits.
-  `CLAUDE.md` / README "working rules" must be rewritten for the Go backend.
 
 ## Approaches considered
 
 | | Approach | Trade-off |
 |---|---|---|
-| **A** ✅ chosen | Full rewrite on Laravel Go, replace Bun entirely | Biggest job, depends on a beta framework — but the only option that actually delivers one light process |
-| B | Only the Android API on Laravel Go; web/admin stay on Bun | Smaller job, but two processes → *more* RAM, defeats the purpose |
-| C | Throwaway spike (tx API + sync) first, then decide | Cheapest way to de-risk the beta; Fariz chose to go straight to A |
-
-Since C was skipped, the plan's **first task is a capability check** (below)
-that gates the rest.
+| **A** ✅ chosen | Full rewrite on Laravel Go, replace Bun entirely | Biggest job, beta framework — the only option that delivers one light process |
+| B | Only the Android API on Laravel Go; web/admin stay on Bun | Two processes → more RAM |
+| C | Throwaway spike first | Fariz chose to go straight to A |
 
 ## Decided
 
-- **Approach A**, full replacement (Fariz).
-- **Reasons: lightweight + learning Laravel Go** (Fariz). Memory ≤ 50 MB
-  is a target, not a gate; Laravel Go stays as long as it beats Bun.
-- Code should read as idiomatic Laravel Go (its router, validation, models,
-  test helpers) wherever it can meet the contract, since the codebase is
-  also Fariz's way to learn the framework; hand-rolled `net/http` only where
-  the framework lacks something (my call, follows from the learning goal).
+- **Approach A**, full replacement; reasons lightweight + learning (Fariz).
+  Memory ≤ 50 MB is a target, not a gate.
+- **Laravel Go is non-negotiable (Fariz, "garis keras").** No fallback to
+  plain Go, another framework, or Bun. Missing features are written *inside*
+  Laravel Go (middleware, guards, services); a true blocker goes to Fariz
+  with Laravel Go-based options.
+- **Web auth = Laravel Go built-in session auth** (Fariz chose "Laravel Go
+  middleware"; with the fresh start that is now the framework's own):
+  `auth.Session[models.User]{Username: "username"}`, `SESSION_DRIVER=database`
+  (framework `sessions` table), `auth.Validate` + active check +
+  `auth.Login`, `auth.Logout`, `auth.Authenticate` with a `login` route.
+  Session lifetime 30 days (like Bun's cookie). Inactive users are excluded by
+  a custom `auth.ModelUsers` type, so a deactivated user is logged out on
+  their next request.
+- **API auth = request guard over an `api_tokens` table** (the documented
+  Laravel Go pattern for stateless clients): login creates a random token,
+  stores only its SHA-256 hash with `expires_at` (+180 days), returns the
+  plain token once. `auth.Via(apitokens.User)`; inactive users and expired
+  tokens fail. Improvement over Bun: change-password revokes the user's other
+  API tokens, an admin password reset or deactivation revokes all of them.
+- **Passwords: bcrypt via `hash.Make` / `hash.Check`**; length ≤ bcrypt's
+  limit enforced with `hash.Password` where validation runs.
+- **Schema: Laravel Go schema-builder migrations**, one per table, designed
+  for Wangku (not a copy of Bun's SQL). Keys: UUID v7 strings
+  (`string` + `db:",uuid"`) for server-created rows; transactions keep the
+  client-supplied UUID. Model timestamps are `time.Time` and
+  framework-managed — **except** transaction `created_at`/`updated_at`, which
+  are client-owned contract strings (TEXT, never reformatted). Any timestamp
+  that appears in API JSON is formatted by one helper, `clock.ISO`.
+- **API input is never trimmed or nulled** (global `TrimStrings` /
+  `ConvertEmptyStrings` removed, Task 4); web handlers trim explicitly, as
+  `web.tsx` does.
 - Web stays **server-rendered `html/template` + htmx**, same markup and
-  Tailwind classes, same `tailwind.config.js` and `styles.css` (my call — it
-  is the only way to keep the UI identical without Inertia).
-- **Auth = Laravel Go middleware over the existing `sessions` table**
-  (Fariz): written as Laravel Go middleware + models, reading the current
-  tokens, so nobody is logged out and the APK's stored token keeps working.
-  Laravel Go's built-in auth is not used for login/session storage. Verify existing argon2id PHC hashes
-  with `golang.org/x/crypto/argon2`; new hashes in the same format.
-- Use the existing `schema.sql` as the first migration (`IF NOT EXISTS`), so a
-  fresh DB and the production DB end up identical. Framework bookkeeping
-  tables are allowed; no changes to existing tables (my call).
-- **Parity harness** (my call): besides porting the 102 tests to `go test`, a
-  differential test runs a scripted scenario (login, CRUD, sync push/pull with
-  nulls and tombstones, categories, errors) against both the Bun and the Go
-  server on copies of the same fixture DB and diffs the JSON responses
-  (ignoring generated IDs/timestamps by rule). It runs until cutover; Bun is
-  deleted only after it is green.
-- Injectable clock and AI client, like `mkApp({ clock, ai })` today.
-- Development happens in `backend-go/` next to `backend/`; at cutover
-  `backend/` is removed and `backend-go/` renamed to `backend/` (my call —
-  keeps the parity harness able to run both).
+  Tailwind classes, same `tailwind.config.js` and `styles.css`.
+- **API contract pinned by golden files**: one scripted scenario is recorded
+  once from the Bun server (in a container) into `testdata/contract/*.json`
+  (status + body, generated IDs/timestamps normalised); the Go suite replays
+  it and must match key sets, `null`s, types, status codes and error strings.
+  No live dual-server harness.
+- Injectable clock (`date.Now(r)` / `client.Travel`) and AI client
+  (`services.Services`).
+- Development in `backend-go/`; when everything is green, `backend/` is
+  deleted and `backend-go/` renamed to `backend/`.
 
-## First task: capability gate
+## Capability gate (Task 1 — done 2026-12-16)
 
-Before porting anything, prove on a minimal Laravel Go app that:
+Passed: SQLite with string keys, bearer and cookie guards, `null` keys +
+ISO timestamps, `html/template` views + static files, `tests.New(t)` with
+time travel; prod RSS ~8.3 MiB (Bun ~140 MB). Notes:
+`docs/superpowers/notes/2026-12-15-laravel-go-gate.md`.
 
-1. it opens an **existing** SQLite file with TEXT UUID primary keys and our
-   column names, reads/writes without altering the schema;
-2. a custom middleware can authenticate from `Authorization: Bearer` and from
-   the `wangku_session` cookie against our `sessions` table;
-3. JSON responses can emit `null` keys and our exact timestamp format;
-4. `html/template` views render and static `public/` files are served;
-5. the test helper (`tests.New(t)`) can hit routes with an injected clock;
-6. a release build's RSS under the 200-request measurement is recorded.
+## Retiring Bun (replaces "Cutover")
 
-**Laravel Go is non-negotiable (Fariz, "garis keras").** There is no
-fallback to plain Go, another framework, or staying on Bun. If any of 1–5
-doesn't work out of the box, solve it *inside* Laravel Go (its middleware,
-model, response and test extension points); only if even that is impossible,
-stop and bring the specific blocker to Fariz — with Laravel Go-based options.
-
-Item 6 is **not** a stop condition (Fariz): ≤ 50 MB is a target. As long as
-Laravel Go is lighter than Bun (~140 MB), continue with Laravel Go; if it
-misses 50 MB, try cheap tuning (`GOMEMLIMIT`, GC settings, unused framework
-features off) at the end and report the final number. Only if it is *not*
-lighter than Bun, stop and ask.
-
-## Cutover
-
-1. Parity harness green, all ported tests green, light + dark UI checked.
-2. Back up production `DATA_DIR` (`scripts/backup.sh`).
-3. Stop Bun, `docker compose up -d` (prod) with the same `DATA_DIR` mounted
-   and the same port.
-4. Smoke test from the real Android APK: login with an existing session,
-   pull, push, scan, photo.
-5. Keep the Bun build runnable for rollback until Fariz confirms.
+1. All Go tests and the contract replay green; light + dark UI checked
+   against the Bun server side by side.
+2. Smoke test with the real APK (emulator or device) against the Go server
+   in Docker: login, pull, push, scan, photo.
+3. With Fariz: delete `backend/`, rename `backend-go/` → `backend/`, update
+   `CLAUDE.md`, README and scripts.
 
 ## Left to the builder
 
-- Package/folder layout inside `backend-go/`, Go libraries for argon2 and
-  UUID, how Laravel Go's router/validation are used.
+- Package/folder layout inside `backend-go/`.
 - Whether `public/` assets are embedded in the binary.
-- Image layout (multi-stage, final image minimal), compose file split for
-  dev vs prod, and the deploy script.
-- Exact normalisation rules in the parity diff.
-- Task order after the capability gate.
+- Image layout, compose split, entrypoint (migrate + seed).
+- Normalisation rules for the golden contract files.
