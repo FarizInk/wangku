@@ -31,8 +31,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 }
 
 // OnDatabase returns a client that uses the SQLite file at path as is: no
-// migrations, no rollback. Use it with fixtures.BunDB to test against a
-// database the Bun backend created.
+// migrations, no rollback.
 func OnDatabase(t testing.TB, path string, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{laraveltest.Env(env), laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite://" + path})}, with...)
 

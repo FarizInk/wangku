@@ -1,15 +1,12 @@
 package feature_test
 
-// Capability gate: proves Laravel Go can serve Wangku's existing database and
-// clients before any feature is ported. The routes and the "gate" view live
-// here, not in the application.
+// Capability gate: proves Laravel Go serves what Wangku's clients need. The
+// routes and the "gate" view live here, not in the application.
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"net/http"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -18,8 +15,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
-	"go.laravel.com/db"
-	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -28,74 +23,27 @@ import (
 	"app/models"
 	"app/sessions"
 	"app/tests"
-	"app/tests/fixtures"
 )
-
-func TestGateReadsBunSchemaWithStringKeysAndTimestamps(t *testing.T) {
-	path := fixtures.BunDB(t)
-	schemaBefore := schemaOf(t, path)
-	client := tests.OnDatabase(t, path)
-	ctx := client.Context()
-	seedUser(t, ctx, "u1")
-	if _, err := db.Exec(ctx, `INSERT INTO transactions
-		(id, user_id, arah, tanggal, amount, title, source, created_at, updated_at)
-		VALUES ('t1', 'u1', 'out', '2026-01-01', 3000000000, NULL, 'manual', '2025-12-31T23:59:59.123456Z', '2026-01-01T00:00:00Z')`); err != nil {
-		t.Fatal(err)
-	}
-
-	read, err := model.Find[models.Transaction](ctx, "t1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if read.Title != nil || read.Amount != 3000000000 || read.UpdatedAt != "2026-01-01T00:00:00Z" || read.CreatedAt != "2025-12-31T23:59:59.123456Z" {
-		t.Errorf("read %+v", read)
-	}
-
-	title := "Kopi Susu Gula Aren — 2×"
-	written := models.Transaction{
-		ID: "t2", UserID: "u1", Arah: "out", Tanggal: "2026-01-01", Amount: 25000,
-		Title: &title, Source: "manual",
-		CreatedAt: "2026-01-01T00:00:00Z", UpdatedAt: "2026-01-01T00:00:00Z",
-	}
-	if err := model.Create(ctx, &written); err != nil {
-		t.Fatal(err)
-	}
-	row, err := db.SelectOne[struct {
-		Title     string
-		CreatedAt string
-		UpdatedAt string
-	}](ctx, "SELECT title, created_at, updated_at FROM transactions WHERE id = 't2'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if row.Title != title || row.CreatedAt != "2026-01-01T00:00:00Z" || row.UpdatedAt != "2026-01-01T00:00:00Z" {
-		t.Errorf("stored %+v", row)
-	}
-
-	if after := schemaOf(t, path); after != schemaBefore {
-		t.Errorf("schema changed\nbefore:\n%s\nafter:\n%s", schemaBefore, after)
-	}
-}
 
 func TestGateBearerGuardFromSessionsTable(t *testing.T) {
 	client := gateClient(t)
-	seedSession(t, client.Context(), "u1", "tok-123")
+	token := seedSession(t, client.Context(), "u1")
 
-	client.WithToken("tok-123").GetJSON("/api/gate/me").AssertOK().AssertJSON(map[string]string{"id": "u1", "username": "u1-name"})
+	client.WithToken(token).GetJSON("/api/gate/me").AssertOK().AssertJSON(map[string]string{"id": "u1", "username": "u1-name"})
 	client.WithToken("nope").GetJSON("/api/gate/me").AssertStatus(http.StatusUnauthorized)
 	client.GetJSON("/api/gate/me").AssertStatus(http.StatusUnauthorized)
 }
 
 func TestGatePlainCookieGuard(t *testing.T) {
 	client := gateClient(t)
-	seedSession(t, client.Context(), "u1", "sess-abc")
+	token := seedSession(t, client.Context(), "u1")
 
-	client.WithCookie("wangku_session", "sess-abc").GetJSON("/gate/web-me").AssertOK().AssertJSON(map[string]string{"id": "u1"})
+	client.WithCookie("wangku_session", token).GetJSON("/gate/web-me").AssertOK().AssertJSON(map[string]string{"id": "u1"})
 
 	// WithCookie skips the cookie middleware; SetCookie goes through it the
-	// way a browser still holding Bun's plain (unencrypted) cookie does.
+	// way a browser does.
 	browser := client.NewBrowser()
-	browser.SetCookie("wangku_session", "sess-abc")
+	browser.SetCookie("wangku_session", token)
 	browser.GetJSON("/gate/web-me").AssertOK().AssertJSON(map[string]string{"id": "u1"})
 
 	stranger := client.NewBrowser()
@@ -121,8 +69,8 @@ func TestGateViewRendersAndStaticServed(t *testing.T) {
 	client.Get("/login").AssertOK().AssertSee("/app.css")
 }
 
-// gateClient runs the application, plus the gate routes and view, on a fresh
-// copy of the Bun schema. Debug is off, as in production, so views come from
+// gateClient runs the application, plus the gate routes and view, on a
+// migrated in-memory database. Debug is off, as in production, so views come from
 // the Views option (the binary) instead of resources/views on disk.
 func gateClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
 	opts := append([]laraveltest.Option{laraveltest.Env(map[string]string{"APP_DEBUG": "false"}), laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
@@ -150,7 +98,7 @@ func gateClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
 		o.Views = withGateView(t, o.Views)
 	})}, extra...)
 
-	return tests.OnDatabase(t, fixtures.BunDB(t), opts...)
+	return tests.New(t, opts...)
 }
 
 func me(r *web.Request) *web.Response {
@@ -186,57 +134,19 @@ func withGateView(t testing.TB, views fs.FS) fs.FS {
 
 func seedUser(t *testing.T, ctx context.Context, id string) {
 	t.Helper()
-	if _, err := db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role, created_at, updated_at)
-		VALUES (?, ?, 'x', 'user', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`, id, id+"-name"); err != nil {
+	if err := model.Create(ctx, &models.User{ID: id, Username: id + "-name", Password: "x", Role: "user", Active: true}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func seedSession(t *testing.T, ctx context.Context, userID, sessionID string) {
+// seedSession creates userID and a token for it, and returns the token.
+func seedSession(t *testing.T, ctx context.Context, userID string) string {
 	t.Helper()
 	seedUser(t, ctx, userID)
-	if _, err := db.Exec(ctx, `INSERT INTO sessions (id, user_id, created_at, expires_at)
-		VALUES (?, ?, '2026-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')`, sessionID, userID); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// schemaOf returns every table's and index's SQL plus the transactions
-// columns, read straight from the file with its own connection.
-func schemaOf(t *testing.T, path string) string {
-	t.Helper()
-	conn, err := db.Open(db.Config{URL: "sqlite://" + path}, sqlite.Driver)
+	token, err := sessions.Create(ctx, userID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
 
-	var out strings.Builder
-	for _, query := range []string{
-		"SELECT type, name, sql FROM sqlite_master ORDER BY name",
-		"SELECT cid, name, type, \"notnull\", dflt_value, pk FROM pragma_table_info('transactions')",
-	} {
-		rows, err := conn.Pool().QueryContext(t.Context(), query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cols, _ := rows.Columns()
-		for rows.Next() {
-			values := make([]any, len(cols))
-			pointers := make([]any, len(cols))
-			for i := range values {
-				pointers[i] = &values[i]
-			}
-			if err := rows.Scan(pointers...); err != nil {
-				t.Fatal(err)
-			}
-			for _, v := range values {
-				fmt.Fprintf(&out, "%v | ", v)
-			}
-			out.WriteString("\n")
-		}
-		rows.Close()
-	}
-
-	return out.String()
+	return token
 }

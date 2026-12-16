@@ -1,8 +1,8 @@
 package models
 
-// Item is a line of a scanned receipt, a row of items.
+// Item is a line of a scanned receipt.
 type Item struct {
-	ID            string  `json:"id"`
+	ID            string  `json:"id" db:",uuid"`
 	TransactionID string  `json:"transaction_id"`
 	Nama          string  `json:"nama"`
 	Qty           float64 `json:"qty"`

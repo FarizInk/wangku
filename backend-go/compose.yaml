@@ -22,9 +22,6 @@ services:
     volumes:
       - .:/app
       - ./data:/data
-      # Lets TestVendoredBunSchemaMatchesBackend compare against the Bun schema.
-      # Remove this line when backend/ is deleted at cutover (the test then skips).
-      - ../backend/src/db:/backend/src/db:ro
       - gomod:/gocache/mod
       - gobuild:/gocache/build
 

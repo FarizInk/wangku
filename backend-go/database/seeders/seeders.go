@@ -10,8 +10,9 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
-	"app/clock"
+	"app/models"
 	"app/passwords"
 )
 
@@ -40,9 +41,7 @@ func Bootstrap(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		now := clock.ISO(ctx)
-		if _, err := db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role, active, created_at, updated_at)
-			VALUES (?, 'admin', ?, 'admin', 1, ?, ?)`, newID(), hash, now, now); err != nil {
+		if err := model.Create(ctx, &models.User{Username: "admin", Password: hash, Role: "admin", Active: true}); err != nil {
 			return err
 		}
 		fmt.Fprintf(Out, "Admin created. username: admin  password: %s  (shown once)\n", password)
@@ -53,14 +52,12 @@ func Bootstrap(ctx context.Context) error {
 		return err
 	}
 	if categories == 0 {
-		now := clock.ISO(ctx)
 		for arah, names := range map[string][]string{
 			"out": {"Food", "Transport", "Bills", "Shopping", "Entertainment", "Health", "Other"},
 			"in":  {"Salary", "Freelance", "Gifts", "Other"},
 		} {
 			for _, nama := range names {
-				if _, err := db.Exec(ctx, "INSERT INTO categories (id, user_id, arah, nama, icon, created_at) VALUES (?, NULL, ?, ?, NULL, ?)",
-					newID(), arah, nama, now); err != nil {
+				if err := model.Create(ctx, &models.Category{Arah: arah, Nama: nama}); err != nil {
 					return err
 				}
 			}
@@ -68,14 +65,4 @@ func Bootstrap(ctx context.Context) error {
 	}
 
 	return nil
-}
-
-// newID returns a random UUIDv4 string.
-func newID() string {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }

@@ -14,7 +14,7 @@ Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx
 - `listeners/` — Application event listeners.
 - `database/` — Migrations, seeders, and factories.
 - `resources/views/` — `html/template` views; `resources/css/styles.css` + `tailwind.config.js` build `public/app.css`.
-- `tests/feature/` — Feature tests using `tests.New(t)` (migrated in-memory DB) or `tests.OnDatabase(t, tests.BunDatabase(t))` (a file built from the Bun schema).
+- `tests/feature/` — Feature tests using `tests.New(t)` (migrated in-memory DB) or `tests.OnDatabase(t, path)` (an existing SQLite file); models come from `database/factories`.
 
 ## Commands
 

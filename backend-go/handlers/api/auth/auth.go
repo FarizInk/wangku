@@ -8,10 +8,10 @@ import (
 	"net/http"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/apierr"
-	"app/clock"
 	"app/models"
 	"app/passwords"
 	"app/sessions"
@@ -34,10 +34,10 @@ func Login(r *web.Request) *web.Response {
 	if err != nil && !missing {
 		return web.Fail(err)
 	}
-	if missing || user.Active != 1 {
+	if missing || !user.Active {
 		return apierr.JSON(http.StatusUnauthorized, "invalid")
 	}
-	if ok, err := passwords.Verify(in.Password, user.PasswordHash); err != nil || !ok {
+	if ok, err := passwords.Verify(in.Password, user.Password); err != nil || !ok {
 		return apierr.JSON(http.StatusUnauthorized, "invalid")
 	}
 
@@ -68,14 +68,14 @@ func ChangePassword(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	if ok, err := passwords.Verify(in.OldPassword, user.PasswordHash); err != nil || !ok {
+	if ok, err := passwords.Verify(in.OldPassword, user.Password); err != nil || !ok {
 		return apierr.JSON(http.StatusBadRequest, "incorrect current password")
 	}
 	hash, err := passwords.Hash(in.NewPassword)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := db.Exec(r, "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", hash, clock.ISO(r), user.ID); err != nil {
+	if err := model.Update(r, user, db.Values{"password": hash}); err != nil {
 		return web.Fail(err)
 	}
 

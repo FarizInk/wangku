@@ -1,24 +1,23 @@
 package feature_test
 
 import (
-	"bytes"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
+	"app/database/factories"
 	"app/database/migrations"
 	"app/models"
 	"app/tests"
-	"app/tests/fixtures"
 )
 
-var wangkuTables = []string{"users", "sessions", "categories", "transactions", "items", "photos", "settings"}
+var wangkuTables = []string{"users", "sessions", "api_tokens", "categories", "photos", "transactions", "items", "settings"}
 
 // openFile opens the SQLite file at path the way the application does.
 func openFile(t *testing.T, path string) *db.DB {
@@ -42,7 +41,7 @@ func migrate(t *testing.T, conn *db.DB) int {
 	return ran
 }
 
-// dump returns every row of query, one line per row.
+// dump returns every row of query, one line per row, columns joined by " | ".
 func dump(t *testing.T, conn *db.DB, query string) string {
 	t.Helper()
 	rows, err := conn.Pool().QueryContext(t.Context(), query)
@@ -61,8 +60,18 @@ func dump(t *testing.T, conn *db.DB, query string) string {
 		if err := rows.Scan(pointers...); err != nil {
 			t.Fatal(err)
 		}
-		for _, v := range values {
-			out.WriteString(strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(toString(v), "\n", " "), "  ", " ")) + " | ")
+		for i, v := range values {
+			if i > 0 {
+				out.WriteString(" | ")
+			}
+			switch v := v.(type) {
+			case nil:
+				out.WriteString("NULL")
+			case []byte:
+				out.Write(v)
+			default:
+				fmt.Fprint(&out, v)
+			}
 		}
 		out.WriteString("\n")
 	}
@@ -73,82 +82,77 @@ func dump(t *testing.T, conn *db.DB, query string) string {
 	return out.String()
 }
 
-func toString(v any) string {
-	switch v := v.(type) {
-	case nil:
-		return "NULL"
-	case []byte:
-		return string(v)
-	default:
-		return fmt.Sprint(v)
+// indexColumns returns "<unique> <col,col>" for each index of table.
+func indexColumns(t *testing.T, conn *db.DB, table string) []string {
+	t.Helper()
+	var out []string
+	for _, line := range strings.Split(strings.TrimSpace(dump(t, conn, `SELECT name, "unique" FROM pragma_index_list('`+table+`')`)), "\n") {
+		if line == "" {
+			continue
+		}
+		name, unique, _ := strings.Cut(line, " | ")
+		cols := strings.ReplaceAll(strings.TrimSpace(dump(t, conn, `SELECT name FROM pragma_index_info('`+name+`') ORDER BY seqno`)), "\n", ",")
+		out = append(out, unique+" "+cols)
 	}
+
+	return out
 }
 
-func tableInfo(t *testing.T, conn *db.DB, table string) string {
-	return dump(t, conn, `SELECT cid, name, type, "notnull", dflt_value, pk FROM pragma_table_info('`+table+`')`)
-}
-
-func TestMigrateFreshDBMatchesBunSchema(t *testing.T) {
-	bun := openFile(t, fixtures.BunDB(t))
-	fresh := openFile(t, filepath.Join(t.TempDir(), "fresh.sqlite"))
-
-	if ran := migrate(t, fresh); ran != 1 {
-		t.Errorf("migrations applied = %d, want 1", ran)
-	}
+func TestFreshMigrateCreatesWangkuTables(t *testing.T) {
+	conn := openFile(t, filepath.Join(t.TempDir(), "fresh.sqlite"))
+	migrate(t, conn)
 
 	for _, table := range wangkuTables {
-		want, got := tableInfo(t, bun, table), tableInfo(t, fresh, table)
-		if want == "" {
-			t.Fatalf("Bun schema has no table %s", table)
-		}
-		if got != want {
-			t.Errorf("table_info(%s) differs\nbun:\n%s\nmigrated:\n%s", table, want, got)
+		if dump(t, conn, `SELECT name FROM sqlite_master WHERE type = 'table' AND name = '`+table+`'`) == "" {
+			t.Errorf("table %s missing", table)
 		}
 	}
-	const schemaQuery = `SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('migrations', 'sqlite_sequence') ORDER BY name`
-	if want, got := dump(t, bun, schemaQuery), dump(t, fresh, schemaQuery); got != want {
-		t.Errorf("sqlite_master differs\nbun:\n%s\nmigrated:\n%s", want, got)
+
+	indexes := map[string][]string{
+		"users":        {"1 username"},
+		"api_tokens":   {"1 token_hash"},
+		"categories":   {"1 user_id,arah,nama"},
+		"transactions": {"0 user_id,tanggal", "0 user_id,updated_at"},
 	}
-	// Foreign keys and indexes too.
-	for _, table := range wangkuTables {
-		for _, q := range []string{
-			`SELECT "table", "from", "to", on_delete FROM pragma_foreign_key_list('` + table + `') ORDER BY id`,
-			`SELECT name, "unique" FROM pragma_index_list('` + table + `') ORDER BY name`,
-		} {
-			if want, got := dump(t, bun, q), dump(t, fresh, q); got != want {
-				t.Errorf("%s differs\nbun:\n%s\nmigrated:\n%s", q, want, got)
+	for table, want := range indexes {
+		got := indexColumns(t, conn, table)
+		for _, w := range want {
+			found := false
+			for _, g := range got {
+				found = found || g == w
+			}
+			if !found {
+				t.Errorf("%s: no index %q in %v", table, w, got)
 			}
 		}
 	}
-}
 
-func TestMigrateKeepsExistingBunDatabase(t *testing.T) {
-	path := fixtures.BunDBWithSamples(t)
-	conn := openFile(t, path)
-	const rowsQuery = `SELECT * FROM %s ORDER BY 1`
-	before := map[string]string{}
-	for _, table := range wangkuTables {
-		before[table] = dump(t, conn, strings.Replace(rowsQuery, "%s", table, 1)) + tableInfo(t, conn, table)
+	foreignKeys := map[string][]string{
+		"api_tokens":   {"users | user_id | id | CASCADE"},
+		"categories":   {"users | user_id | id | NO ACTION"},
+		"photos":       {"users | user_id | id | NO ACTION"},
+		"transactions": {"users | user_id | id | NO ACTION", "categories | kategori_id | id | NO ACTION", "photos | photo | id | NO ACTION"},
+		"items":        {"transactions | transaction_id | id | CASCADE"},
 	}
-	const schemaQuery = `SELECT type, name, sql FROM sqlite_master WHERE name NOT IN ('migrations', 'sqlite_sequence') ORDER BY name`
-	schemaBefore := dump(t, conn, schemaQuery)
-	if before["transactions"] == "" || !strings.Contains(before["transactions"], "3000000000") {
-		t.Fatalf("sample rows missing: %q", before["transactions"])
-	}
-
-	migrate(t, conn)
-	if ran := migrate(t, conn); ran != 0 {
-		t.Errorf("second migrate applied %d migrations, want 0", ran)
-	}
-
-	for _, table := range wangkuTables {
-		if after := dump(t, conn, strings.Replace(rowsQuery, "%s", table, 1)) + tableInfo(t, conn, table); after != before[table] {
-			t.Errorf("table %s changed\nbefore:\n%s\nafter:\n%s", table, before[table], after)
+	for table, want := range foreignKeys {
+		got := dump(t, conn, `SELECT "table", "from", "to", on_delete FROM pragma_foreign_key_list('`+table+`')`)
+		for _, w := range want {
+			if !strings.Contains(got, w+"\n") {
+				t.Errorf("%s: no foreign key %q in\n%s", table, w, got)
+			}
 		}
 	}
-	// Only the framework's migrations bookkeeping (excluded above) is added.
-	if got := dump(t, conn, schemaQuery); got != schemaBefore {
-		t.Errorf("schema changed\nbefore:\n%s\nafter:\n%s", schemaBefore, got)
+
+	// The framework's session table, with UUID user ids.
+	if got := dump(t, conn, `SELECT name FROM pragma_table_info('sessions') ORDER BY cid`); got != "id\nuser_id\nip_address\nuser_agent\npayload\nlast_activity\n" {
+		t.Errorf("sessions columns:\n%s", got)
+	}
+	if got := dump(t, conn, `SELECT type FROM pragma_table_info('sessions') WHERE name = 'user_id'`); strings.Contains(strings.ToLower(got), "int") {
+		t.Errorf("sessions.user_id type = %q, want a UUID column", got)
+	}
+
+	if got := dump(t, conn, `SELECT name FROM pragma_table_info('transactions') ORDER BY cid`); got != "id\nuser_id\narah\ntanggal\namount\ntitle\npihak\ndompet\ncatatan\nkategori_id\nphoto\nsource\ndeleted\ncreated_at\nupdated_at\n" {
+		t.Errorf("transactions columns:\n%s", got)
 	}
 }
 
@@ -165,7 +169,7 @@ func TestFreshDatabaseUsesWAL(t *testing.T) {
 	conn := openFile(t, filepath.Join(t.TempDir(), "wal.sqlite"))
 	migrate(t, conn)
 
-	if got := dump(t, conn, "PRAGMA journal_mode"); got != "wal | \n" {
+	if got := dump(t, conn, "PRAGMA journal_mode"); got != "wal\n" {
 		t.Errorf("journal_mode = %q, want wal", got)
 	}
 }
@@ -174,64 +178,104 @@ func TestMigrateTestClientHasAllTables(t *testing.T) {
 	ctx := tests.New(t).Context()
 
 	for _, table := range wangkuTables {
-		if _, err := db.SelectOne[struct{ N int64 }](ctx, "SELECT COUNT(*) AS n FROM "+table); err != nil {
+		if _, err := db.SelectOne[int64](ctx, "SELECT COUNT(*) FROM "+table); err != nil {
 			t.Errorf("table %s: %v", table, err)
 		}
 	}
 }
 
-func TestModelsMapToTheirTables(t *testing.T) {
-	client := tests.OnDatabase(t, fixtures.BunDBWithSamples(t))
+func TestTransactionTimestampsStoredVerbatim(t *testing.T) {
+	client := tests.New(t)
 	ctx := client.Context()
+	user := client.Create(factories.User)
 
-	user, err := model.Find[models.User](ctx, "sample-user")
-	if err != nil || user.Username != "sample" || user.Role != "user" || user.Active != 1 {
-		t.Errorf("user = %+v, err %v", user, err)
-	}
-	if _, err := model.Find[models.Session](ctx, "sample-session"); err != nil {
-		t.Errorf("session: %v", err)
-	}
-	global, err := model.Find[models.Category](ctx, "sample-cat-global")
-	if err != nil || global.UserID != nil || global.Icon != nil || global.Arah != "out" {
-		t.Errorf("global category = %+v, err %v", global, err)
-	}
-	own, err := model.Find[models.Category](ctx, "sample-cat-own")
-	if err != nil || own.UserID == nil || *own.UserID != "sample-user" || own.Icon == nil {
-		t.Errorf("own category = %+v, err %v", own, err)
-	}
-	tx, err := model.Find[models.Transaction](ctx, "sample-tx")
-	if err != nil || tx.Amount != 3000000000 || tx.Title != nil || tx.Deleted != 0 {
-		t.Errorf("transaction = %+v, err %v", tx, err)
-	}
-	item, err := model.Find[models.Item](ctx, "sample-item")
-	if err != nil || item.Qty != 1.5 || item.LineTotal != nil || item.TransactionID != "sample-tx" {
-		t.Errorf("item = %+v, err %v", item, err)
-	}
-	photo, err := model.Find[models.Photo](ctx, "sample-photo")
-	if err != nil || photo.Temp != 1 || photo.Filename != "sample.jpg" {
-		t.Errorf("photo = %+v, err %v", photo, err)
-	}
-	setting, err := model.Find[models.Setting](ctx, "sample-key")
-	if err != nil || setting.ID != "sample-key" || setting.Value != "sample-value" {
-		t.Errorf("setting = %+v, err %v", setting, err)
-	}
-}
-
-func TestVendoredBunSchemaMatchesBackend(t *testing.T) {
-	backend, err := os.ReadFile("../../../backend/src/db/schema.sql")
-	if os.IsNotExist(err) {
-		t.Skip("backend/src/db/schema.sql is absent (the Bun backend was removed at cutover); nothing to compare")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range []string{"../fixtures/bun-schema.sql", "../../database/migrations/0001_wangku_schema.sql"} {
-		got, err := os.ReadFile(path)
+	for id, stamps := range map[string][2]string{
+		"tx-seconds": {"2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"},
+		"tx-micros":  {"2025-12-31T23:59:59.123456Z", "2026-01-01T00:00:00.123456Z"},
+	} {
+		tx := models.Transaction{
+			ID: id, UserID: user.ID, Arah: "out", Tanggal: "2026-01-01", Amount: 25000, Source: "manual",
+			CreatedAt: stamps[0], UpdatedAt: stamps[1],
+		}
+		if err := model.Create(ctx, &tx); err != nil {
+			t.Fatal(err)
+		}
+		read, err := model.Find[models.Transaction](ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(got, backend) {
-			t.Errorf("%s differs from backend/src/db/schema.sql; re-copy it", path)
+		if read.CreatedAt != stamps[0] || read.UpdatedAt != stamps[1] {
+			t.Errorf("%s read back %q / %q, want %q / %q", id, read.CreatedAt, read.UpdatedAt, stamps[0], stamps[1])
 		}
+		raw, err := db.SelectOne[string](ctx, "SELECT created_at || '|' || updated_at FROM transactions WHERE id = ?", id)
+		if err != nil || raw != stamps[0]+"|"+stamps[1] {
+			t.Errorf("%s stored %q, %v", id, raw, err)
+		}
+	}
+}
+
+func TestBigAmountColumn(t *testing.T) {
+	client := tests.New(t)
+	tx := client.Create(factories.Transaction, func(tx *models.Transaction) { tx.Amount = 3_000_000_000 })
+
+	read, err := model.Find[models.Transaction](client.Context(), tx.ID)
+	if err != nil || read.Amount != 3_000_000_000 {
+		t.Errorf("amount = %d, %v", read.Amount, err)
+	}
+	item := models.Item{TransactionID: tx.ID, Nama: "Kopi", Qty: 1.5, UnitPrice: 3_000_000_000}
+	if err := model.Create(client.Context(), &item); err != nil {
+		t.Fatal(err)
+	}
+	readItem, err := model.Find[models.Item](client.Context(), item.ID)
+	if err != nil || readItem.UnitPrice != 3_000_000_000 || readItem.Qty != 1.5 || readItem.LineTotal != nil {
+		t.Errorf("item = %+v, %v", readItem, err)
+	}
+}
+
+func TestFactoriesCreateValidRows(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+
+	user := client.Create(factories.User)
+	if len(user.ID) != 36 || user.Username == "" || user.Role != "user" || !user.Active || user.CreatedAt.IsZero() {
+		t.Errorf("user = %+v", user)
+	}
+	if !hash.Check("password", user.Password) {
+		t.Error(`user password is not "password"`)
+	}
+	if admin := client.Create(factories.Admin); admin.Role != "admin" || !admin.Active {
+		t.Errorf("admin = %+v", admin)
+	}
+
+	category := client.Create(factories.Category)
+	if len(category.ID) != 36 || category.UserID != nil || (category.Arah != "in" && category.Arah != "out") || category.Nama == "" {
+		t.Errorf("category = %+v", category)
+	}
+
+	tx := client.Create(factories.Transaction)
+	if tx.ID == "" || tx.UserID == "" || tx.Deleted || tx.Source != "manual" || tx.Amount <= 0 || len(tx.Tanggal) != 10 {
+		t.Errorf("transaction = %+v", tx)
+	}
+	if !strings.HasSuffix(tx.CreatedAt, "Z") || tx.UpdatedAt != tx.CreatedAt {
+		t.Errorf("transaction timestamps %q / %q", tx.CreatedAt, tx.UpdatedAt)
+	}
+	if _, err := model.Find[models.User](ctx, tx.UserID); err != nil {
+		t.Errorf("transaction's user: %v", err)
+	}
+
+	// Server-created rows get their defaults from the database.
+	photo := models.Photo{UserID: user.ID, Filename: "a.jpg"}
+	if err := model.Create(ctx, &photo); err != nil {
+		t.Fatal(err)
+	}
+	if len(photo.ID) != 36 || !photo.Temp {
+		t.Errorf("photo = %+v", photo)
+	}
+	setting := models.Setting{ID: "k", Value: "v"}
+	if err := model.Create(ctx, &setting); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := model.Find[models.Setting](ctx, "k"); err != nil || got.Value != "v" {
+		t.Errorf("setting = %+v, %v", got, err)
 	}
 }

@@ -9,10 +9,12 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
+	"app/models"
 	"app/passwords"
 	"app/tests"
 )
@@ -24,13 +26,12 @@ func makeUser(t *testing.T, ctx context.Context, username, plain string) string 
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := "id-" + username
-	if _, err := db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role, created_at, updated_at)
-		VALUES (?, ?, ?, 'user', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`, id, username, hash); err != nil {
+	user := models.User{Username: username, Password: hash, Role: "user", Active: true}
+	if err := model.Create(ctx, &user); err != nil {
 		t.Fatal(err)
 	}
 
-	return id
+	return user.ID
 }
 
 func login(t *testing.T, client *laraveltest.Client, username, password string) string {
