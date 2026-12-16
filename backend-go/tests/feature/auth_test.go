@@ -2,124 +2,99 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
-	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
+	"app/apitokens"
+	"app/database/factories"
 	"app/database/seeders"
 	"app/models"
-	"app/passwords"
-	"app/sessions"
 	"app/tests"
 )
 
-func TestBearerTakesPrecedenceOverCookie(t *testing.T) {
-	client := gateClient(t)
-	token := seedSession(t, client.Context(), "u1")
+// authClient adds test-only routes: GET /api/test/me behind the bearer
+// guard, and a web login (POST /test/login, auth.Attempt) with GET
+// /test/me-web behind auth.Authenticate. The real login page is Task 9.
+func authClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
+	opts := append([]laraveltest.Option{laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
+		appWeb, appAPI := o.Routes.Web, o.Routes.API
+		o.Routes.API = func(route *routing.Router, cfg *config.Config) {
+			route.Middleware(auth.Via(apitokens.User)).Get("/test/me", me)
+			appAPI(route, cfg)
+		}
+		o.Routes.Web = func(route *routing.Router, cfg *config.Config) {
+			route.Post("/test/login", func(r *web.Request) *web.Response {
+				if err := auth.Attempt(r, r.FormValue("username"), r.FormValue("password"), false); err != nil {
+					return web.Fail(err)
+				}
 
-	browser := client.NewBrowser()
-	browser.SetCookie("wangku_session", "garbage")
-	browser.WithToken(token).GetJSON("/gate/either").AssertOK()
-	browser.GetJSON("/gate/either").AssertStatus(http.StatusUnauthorized)
+				return web.NoContent()
+			})
+			route.Middleware(auth.Authenticate{}).Get("/test/me-web", me)
+			appWeb(route, cfg)
+		}
+	})}, extra...)
+
+	return tests.New(t, opts...)
 }
 
-func TestExpiredAndInactiveRejected(t *testing.T) {
-	client := gateClient(t)
-	ctx := client.Context()
-
-	seedUser(t, ctx, "u1")
-	token, err := sessions.Create(ctx, "u1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(token) != 64 {
-		t.Errorf("token %q is not 64 chars", token)
-	}
-	client.WithToken(token).GetJSON("/api/gate/me").AssertOK()
-
-	// Inside 180 days still valid; past it, rejected.
-	client.Travel(179 * 24 * time.Hour).WithToken(token).GetJSON("/api/gate/me").AssertOK()
-	client.TravelBack()
-	client.Travel(181 * 24 * time.Hour).WithToken(token).GetJSON("/api/gate/me").AssertStatus(http.StatusUnauthorized)
-	client.TravelBack()
-
-	// Deactivated user.
-	if _, err := db.Exec(ctx, "UPDATE users SET active = 0 WHERE id = 'u1'"); err != nil {
-		t.Fatal(err)
-	}
-	client.WithToken(token).GetJSON("/api/gate/me").AssertStatus(http.StatusUnauthorized)
-	browser := client.NewBrowser()
-	browser.SetCookie("wangku_session", token)
-	browser.GetJSON("/gate/web-me").AssertStatus(http.StatusUnauthorized)
+func me(r *web.Request) *web.Response {
+	return web.JSON(map[string]string{"id": models.CurrentUser(r).ID})
 }
 
-func TestSessionCreateFindDelete(t *testing.T) {
-	client := gateClient(t)
-	ctx := client.Context()
-	seedUser(t, ctx, "u1")
-
-	token, err := sessions.Create(ctx, "u1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	user, err := sessions.Find(ctx, token)
-	if err != nil || user.ID != "u1" {
-		t.Fatalf("Find = %+v, %v", user, err)
-	}
-	if n, err := db.SelectOne[int64](ctx, "SELECT COUNT(*) FROM api_tokens WHERE token_hash = ?", token); err != nil || n != 0 {
-		t.Errorf("plain token stored: %d, %v", n, err)
-	}
-	if err := sessions.Delete(ctx, token); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sessions.Find(ctx, token); err == nil {
-		t.Error("deleted session still found")
-	}
-	if err := sessions.Delete(ctx, "nope"); err != nil {
-		t.Errorf("deleting unknown token: %v", err)
-	}
+func webLogin(client *laraveltest.Client, username, password string) *webtest.Response {
+	return client.Post("/test/login", url.Values{"username": {username}, "password": {password}})
 }
 
-func TestSessionCookieAttributes(t *testing.T) {
-	client := gateClient(t)
+func TestWebSessionLoginAndInactiveUserLoggedOut(t *testing.T) {
+	client := authClient(t)
+	user := client.Create(factories.User)
 
-	c := sessionCookie(t, client.Get("/gate/login").AssertOK().Header)
-	if c.Value != "tok" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.MaxAge != 2592000 || c.Secure {
-		t.Errorf("login cookie = %+v", c)
+	res := webLogin(client, user.Username, "password").AssertStatus(http.StatusNoContent).AssertAuthenticatedAs(&user)
+	c := sessionCookie(t, res.Header)
+	if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/" {
+		t.Errorf("session cookie = %+v", c)
 	}
+	if c.Value == "" || strings.Contains(c.Value, user.ID) {
+		t.Errorf("session cookie value %q is not an encrypted session ID", c.Value)
+	}
+	client.GetJSON("/test/me-web").AssertOK().AssertJSON(map[string]string{"id": user.ID})
 
-	out := sessionCookie(t, client.Get("/gate/logout").AssertOK().Header)
-	if out.Value != "" || out.MaxAge >= 0 || out.Path != "/" || !out.HttpOnly || out.SameSite != http.SameSiteLaxMode {
-		t.Errorf("logout cookie = %+v", out)
+	deactivate(t, client, &user)
+	client.GetJSON("/test/me-web").AssertStatus(http.StatusUnauthorized)
+	// A browser visit is sent to the login page.
+	client.Get("/test/me-web").AssertRedirect("/login")
+
+	// An inactive user cannot log in.
+	client.NewBrowser().Post("/test/login", url.Values{"username": {user.Username}, "password": {"password"}}).AssertGuest()
+	inactive := client.Create(factories.User.State(factories.Inactive))
+	webLogin(client.NewBrowser(), inactive.Username, "password").AssertGuest()
+}
+
+func TestWebSessionsUseTheDatabaseDriver(t *testing.T) {
+	client := authClient(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
+	user := client.Create(factories.User)
+
+	webLogin(client, user.Username, "password").AssertStatus(http.StatusNoContent)
+	client.GetJSON("/test/me-web").AssertOK()
+	if n, err := db.SelectOne[int64](client.Context(), "SELECT COUNT(*) FROM sessions WHERE user_id = ?", user.ID); err != nil || n != 1 {
+		t.Errorf("sessions rows for user = %d, %v", n, err)
 	}
 }
 
-func TestSessionCookieSecureInProduction(t *testing.T) {
-	client := gateClient(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com"}))
-
-	if c := sessionCookie(t, client.Get("/gate/login").AssertOK().Header); !c.Secure {
-		t.Errorf("production cookie must be Secure: %+v", c)
-	}
-	if c := sessionCookie(t, client.Get("/gate/logout").AssertOK().Header); !c.Secure {
-		t.Errorf("production clear cookie must be Secure: %+v", c)
-	}
-}
-
-func TestInvalidBearerFallsThroughToCookie(t *testing.T) {
-	client := gateClient(t)
-	token := seedSession(t, client.Context(), "u1")
-
-	browser := client.NewBrowser()
-	browser.SetCookie("wangku_session", token)
-	browser.WithToken("not-a-token").GetJSON("/gate/either").AssertOK().AssertJSON(map[string]string{"id": "u1", "username": "u1-name"})
-}
-
-// sessionCookie returns the wangku_session Set-Cookie alone, ignoring the
-// framework's XSRF-TOKEN and wangku_web cookies.
+// sessionCookie returns the wangku_session Set-Cookie.
 func sessionCookie(t *testing.T, h http.Header) *http.Cookie {
 	t.Helper()
 	for _, line := range h.Values("Set-Cookie") {
@@ -138,6 +113,20 @@ func sessionCookie(t *testing.T, h http.Header) *http.Cookie {
 	return nil
 }
 
+func TestUserActiveDefaultsToTrue(t *testing.T) {
+	client := tests.New(t)
+	user := models.User{Username: "plain", Password: "x", Role: "user"}
+	if err := model.Create(client.Context(), &user); err != nil {
+		t.Fatal(err)
+	}
+	if !user.IsActive() {
+		t.Errorf("user created without Active is inactive: %+v", user)
+	}
+	if inactive := client.Create(factories.User.State(factories.Inactive)); inactive.IsActive() {
+		t.Error("Inactive factory state made an active user")
+	}
+}
+
 func TestPasswordsUsedByTheSeederVerify(t *testing.T) {
 	var out strings.Builder
 	prev := seeders.Out
@@ -150,7 +139,7 @@ func TestPasswordsUsedByTheSeederVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	row, err := model.Query[models.User]().WhereEq("username", "admin").First(ctx)
-	if err != nil || row.Role != "admin" || !row.Active {
+	if err != nil || row.Role != "admin" || !row.IsActive() {
 		t.Fatalf("admin = %+v, %v", row, err)
 	}
 	printed := out.String()
@@ -164,8 +153,8 @@ func TestPasswordsUsedByTheSeederVerify(t *testing.T) {
 	if len(password) != 8 {
 		t.Fatalf("printed %q, password %q", printed, password)
 	}
-	if ok, err := passwords.Verify(password, row.Password); !ok || err != nil {
-		t.Error("printed password does not verify")
+	if !strings.HasPrefix(row.Password, "$2") || !hash.Check(password, row.Password) {
+		t.Errorf("printed password does not verify against bcrypt hash %q", row.Password)
 	}
 }
 

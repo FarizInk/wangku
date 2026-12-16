@@ -12,13 +12,14 @@ import (
 var env = map[string]string{
 	"APP_ENV":           "testing",
 	"APP_DEBUG":         "true",
+	"BCRYPT_ROUNDS":     "4",
 	"CACHE_STORE":       "memory",
 	"FEATURE_STORE":     "memory",
 	"MAIL_MAILER":       "log",
 	"OTEL_SDK_DISABLED": "true",
 	"QUEUE_CONNECTION":  "sync",
-	"SESSION_DRIVER":    "cookie",
-	"SESSION_COOKIE":    "wangku_web",
+	"SESSION_DRIVER":    "memory",
+	"SESSION_COOKIE":    "wangku_session",
 	"WORKFLOW_STORE":    "memory",
 }
 

@@ -237,13 +237,13 @@ func TestFactoriesCreateValidRows(t *testing.T) {
 	ctx := client.Context()
 
 	user := client.Create(factories.User)
-	if len(user.ID) != 36 || user.Username == "" || user.Role != "user" || !user.Active || user.CreatedAt.IsZero() {
+	if len(user.ID) != 36 || user.Username == "" || user.Role != "user" || !user.IsActive() || user.CreatedAt.IsZero() {
 		t.Errorf("user = %+v", user)
 	}
 	if !hash.Check("password", user.Password) {
 		t.Error(`user password is not "password"`)
 	}
-	if admin := client.Create(factories.Admin); admin.Role != "admin" || !admin.Active {
+	if admin := client.Create(factories.Admin); admin.Role != "admin" || !admin.IsActive() {
 		t.Errorf("admin = %+v", admin)
 	}
 

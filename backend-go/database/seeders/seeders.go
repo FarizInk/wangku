@@ -10,10 +10,10 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"app/models"
-	"app/passwords"
 )
 
 var All = []laravel.Seeder{
@@ -37,11 +37,11 @@ func Bootstrap(ctx context.Context) error {
 			return err
 		}
 		password := hex.EncodeToString(raw)
-		hash, err := passwords.Hash(password)
+		hashed, err := hash.Make(ctx, password)
 		if err != nil {
 			return err
 		}
-		if err := model.Create(ctx, &models.User{Username: "admin", Password: hash, Role: "admin", Active: true}); err != nil {
+		if err := model.Create(ctx, &models.User{Username: "admin", Password: hashed, Role: "admin"}); err != nil {
 			return err
 		}
 		fmt.Fprintf(Out, "Admin created. username: admin  password: %s  (shown once)\n", password)

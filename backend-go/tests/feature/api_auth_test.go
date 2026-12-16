@@ -1,37 +1,48 @@
 package feature_test
 
 import (
-	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
+	"app/apitokens"
+	"app/database/factories"
 	"app/models"
-	"app/passwords"
 	"app/tests"
 )
 
-// makeUser inserts an active user whose password is plain.
-func makeUser(t *testing.T, ctx context.Context, username, plain string) string {
+// makeUser creates an active user whose password is plain.
+func makeUser(t *testing.T, client *laraveltest.Client, username, plain string) models.User {
 	t.Helper()
-	hash, err := passwords.Hash(plain)
+	hashed, err := hash.Make(client.Context(), plain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	user := models.User{Username: username, Password: hash, Role: "user", Active: true}
-	if err := model.Create(ctx, &user); err != nil {
+
+	return client.Create(factories.User, func(u *models.User) {
+		u.Username = username
+		u.Password = hashed
+	})
+}
+
+func deactivate(t *testing.T, client *laraveltest.Client, user *models.User) {
+	t.Helper()
+	if err := model.Update(client.Context(), user, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
 	}
-
-	return user.ID
 }
 
 func login(t *testing.T, client *laraveltest.Client, username, password string) string {
@@ -51,32 +62,162 @@ func assertError(t *testing.T, res *webtest.Response, status int, message string
 	}
 }
 
-func TestLoginCorrectReturnsTokenAndUser(t *testing.T) {
-	client := tests.New(t)
-	id := makeUser(t, client.Context(), "admin", "rahasia123")
+func sha256Hex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+
+	return hex.EncodeToString(sum[:])
+}
+
+func TestLoginIssuesTokenThatAuthenticates(t *testing.T) {
+	client := authClient(t)
+	user := makeUser(t, client, "admin", "rahasia123")
 
 	res := client.PostJSON("/api/auth/login", map[string]string{"username": "admin", "password": "rahasia123"}).AssertOK()
 	body := res.JSON[struct {
 		Token string            `json:"token"`
 		User  map[string]string `json:"user"`
 	}]()
-	if len(body.Token) <= 20 {
-		t.Errorf("token %q too short", body.Token)
+	if len(body.Token) < 43 {
+		t.Errorf("token %q too short for 32 random bytes", body.Token)
 	}
-	if body.User["id"] != id || body.User["username"] != "admin" || body.User["role"] != "user" || len(body.User) != 3 {
+	if body.User["id"] != user.ID || body.User["username"] != "admin" || body.User["role"] != "user" || len(body.User) != 3 {
 		t.Errorf("user = %v", body.User)
 	}
-	// The returned token is a real session the bearer guard accepts.
-	client.WithToken(body.Token).PostJSON("/api/auth/change-password", map[string]string{"oldPassword": "rahasia123", "newPassword": "baru12345"}).AssertStatus(http.StatusNoContent)
+	client.WithToken(body.Token).GetJSON("/api/test/me").AssertOK().AssertJSON(map[string]string{"id": user.ID})
+	// Logging in on /api starts no session.
+	for _, line := range res.Header.Values("Set-Cookie") {
+		if strings.HasPrefix(line, "wangku_session=") {
+			t.Errorf("API login set a session cookie: %s", line)
+		}
+	}
+}
+
+func TestTokenStoredHashedOnly(t *testing.T) {
+	client := authClient(t)
+	now := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	client.TravelTo(now)
+	user := makeUser(t, client, "budi", "pw123456")
+	token := login(t, client, "budi", "pw123456")
+	ctx := client.Context()
+
+	rows, err := model.Query[models.APIToken]().Get(ctx)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("tokens = %+v, %v", rows, err)
+	}
+	row := rows[0]
+	if row.UserID != user.ID || row.TokenHash != sha256Hex(token) || row.LastUsedAt != nil {
+		t.Errorf("row = %+v", row)
+	}
+	if !row.ExpiresAt.Equal(now.Add(180 * 24 * time.Hour)) {
+		t.Errorf("expires_at = %v, want %v", row.ExpiresAt, now.Add(180*24*time.Hour))
+	}
+	if n, err := db.SelectOne[int64](ctx, "SELECT COUNT(*) FROM api_tokens WHERE id = ? OR token_hash = ?", token, token); err != nil || n != 0 {
+		t.Errorf("plain token stored: %d, %v", n, err)
+	}
+}
+
+func TestExpiredTokenRejected(t *testing.T) {
+	client := authClient(t)
+	makeUser(t, client, "budi", "pw123456")
+	token := login(t, client, "budi", "pw123456")
+
+	client.Travel(179 * 24 * time.Hour).WithToken(token).GetJSON("/api/test/me").AssertOK()
+	client.TravelBack()
+	assertError(t, client.Travel(181*24*time.Hour).WithToken(token).GetJSON("/api/test/me"), http.StatusUnauthorized, "unauthorized")
+}
+
+func TestInactiveUserTokenRejected(t *testing.T) {
+	client := authClient(t)
+	user := makeUser(t, client, "budi", "pw123456")
+	token := login(t, client, "budi", "pw123456")
+
+	client.WithToken(token).GetJSON("/api/test/me").AssertOK()
+	deactivate(t, client, &user)
+	assertError(t, client.WithToken(token).GetJSON("/api/test/me"), http.StatusUnauthorized, "unauthorized")
+}
+
+func TestTokenLastUsedAtTouchedAtMostHourly(t *testing.T) {
+	client := authClient(t)
+	t0 := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	client.TravelTo(t0)
+	makeUser(t, client, "budi", "pw123456")
+	token := login(t, client, "budi", "pw123456")
+	lastUsed := func() time.Time {
+		t.Helper()
+		row, err := model.Query[models.APIToken]().First(client.Context())
+		if err != nil || row.LastUsedAt == nil {
+			t.Fatalf("token = %+v, %v", row, err)
+		}
+
+		return *row.LastUsedAt
+	}
+
+	client.WithToken(token).GetJSON("/api/test/me").AssertOK()
+	if got := lastUsed(); !got.Equal(t0) {
+		t.Errorf("first use: last_used_at = %v, want %v", got, t0)
+	}
+	client.TravelTo(t0.Add(59 * time.Minute)).WithToken(token).GetJSON("/api/test/me").AssertOK()
+	if got := lastUsed(); !got.Equal(t0) {
+		t.Errorf("within the hour: last_used_at = %v, want %v", got, t0)
+	}
+	t1 := t0.Add(61 * time.Minute)
+	client.TravelTo(t1).WithToken(token).GetJSON("/api/test/me").AssertOK()
+	if got := lastUsed(); !got.Equal(t1) {
+		t.Errorf("after the hour: last_used_at = %v, want %v", got, t1)
+	}
+}
+
+func TestChangePasswordRevokesOtherTokensKeepsCurrent(t *testing.T) {
+	client := authClient(t)
+	makeUser(t, client, "sari", "pw123456")
+	stranger := makeUser(t, client, "joko", "pw123456")
+	phone := login(t, client, "sari", "pw123456")
+	tablet := login(t, client, "sari", "pw123456")
+	strangerToken := login(t, client, "joko", "pw123456")
+	browser := client.NewBrowser()
+	webLogin(browser, "sari", "pw123456").AssertAuthenticated()
+	browser.GetJSON("/test/me-web").AssertOK()
+
+	client.WithToken(phone).PostJSON("/api/auth/change-password", map[string]string{"oldPassword": "pw123456", "newPassword": "baru12345"}).AssertStatus(http.StatusNoContent)
+
+	client.WithToken(phone).GetJSON("/api/test/me").AssertOK()
+	assertError(t, client.WithToken(tablet).GetJSON("/api/test/me"), http.StatusUnauthorized, "unauthorized")
+	client.WithToken(strangerToken).GetJSON("/api/test/me").AssertOK().AssertJSON(map[string]string{"id": stranger.ID})
+	// The new hash logs the user's web sessions out too.
+	browser.GetJSON("/test/me-web").AssertStatus(http.StatusUnauthorized)
+	if n, err := db.SelectOne[int64](client.Context(), "SELECT COUNT(*) FROM api_tokens"); err != nil || n != 2 {
+		t.Errorf("tokens left = %d, %v", n, err)
+	}
+}
+
+func TestRevokeAllRevokesOnlyThatUser(t *testing.T) {
+	client := authClient(t)
+	user := makeUser(t, client, "sari", "pw123456")
+	other := makeUser(t, client, "joko", "pw123456")
+	ctx := client.Context()
+	a, err := apitokens.Issue(ctx, &user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := apitokens.Issue(ctx, &user)
+	c, _ := apitokens.Issue(ctx, &other)
+	if a == b {
+		t.Fatal("tokens are not random")
+	}
+
+	if err := apitokens.RevokeAll(ctx, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	client.WithToken(a).GetJSON("/api/test/me").AssertStatus(http.StatusUnauthorized)
+	client.WithToken(b).GetJSON("/api/test/me").AssertStatus(http.StatusUnauthorized)
+	client.WithToken(c).GetJSON("/api/test/me").AssertOK()
 }
 
 func TestLoginRejectsBadCredentials(t *testing.T) {
 	client := tests.New(t)
-	makeUser(t, client.Context(), "admin", "rahasia123")
-	inactive := makeUser(t, client.Context(), "gone", "rahasia123")
-	if _, err := db.Exec(client.Context(), "UPDATE users SET active = 0 WHERE id = ?", inactive); err != nil {
-		t.Fatal(err)
-	}
+	makeUser(t, client, "admin", "rahasia123")
+	gone := makeUser(t, client, "gone", "rahasia123")
+	deactivate(t, client, &gone)
 
 	for name, body := range map[string]any{
 		"wrong password": map[string]string{"username": "admin", "password": "salah"},
@@ -105,20 +246,18 @@ func TestProtectedRouteWithoutOrWithFakeTokenIs401Unauthorized(t *testing.T) {
 
 func TestTokenOfDeactivatedUserIs401(t *testing.T) {
 	client := tests.New(t)
-	id := makeUser(t, client.Context(), "budi", "pw123456")
+	user := makeUser(t, client, "budi", "pw123456")
 	token := login(t, client, "budi", "pw123456")
 	probe := map[string]string{"oldPassword": "pw123456", "newPassword": "apapun123"}
 
 	client.WithToken(token).PostJSON("/api/auth/change-password", probe).AssertStatus(http.StatusNoContent)
-	if _, err := db.Exec(client.Context(), "UPDATE users SET active = 0 WHERE id = ?", id); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, client, &user)
 	assertError(t, client.WithToken(token).PostJSON("/api/auth/change-password", probe), http.StatusUnauthorized, "unauthorized")
 }
 
 func TestChangePasswordThenLoginWithNew(t *testing.T) {
 	client := tests.New(t)
-	makeUser(t, client.Context(), "sari", "pw123456")
+	makeUser(t, client, "sari", "pw123456")
 	token := login(t, client, "sari", "pw123456")
 
 	res := client.WithToken(token).PostJSON("/api/auth/change-password", map[string]string{"oldPassword": "pw123456", "newPassword": "baru12345"}).AssertStatus(http.StatusNoContent)
@@ -129,9 +268,24 @@ func TestChangePasswordThenLoginWithNew(t *testing.T) {
 	login(t, client, "sari", "baru12345")
 }
 
+func TestChangePasswordStoresBcrypt(t *testing.T) {
+	client := tests.New(t)
+	user := makeUser(t, client, "sari", "pw123456")
+	token := login(t, client, "sari", "pw123456")
+
+	client.WithToken(token).PostJSON("/api/auth/change-password", map[string]string{"oldPassword": "pw123456", "newPassword": "baru12345"}).AssertStatus(http.StatusNoContent)
+	stored, err := model.Find[models.User](client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hash.Check("baru12345", stored.Password) || stored.Password[:2] != "$2" {
+		t.Errorf("stored hash %q is not bcrypt of the new password", stored.Password)
+	}
+}
+
 func TestChangePasswordValidation(t *testing.T) {
 	client := tests.New(t)
-	makeUser(t, client.Context(), "caca", "pw123456")
+	makeUser(t, client, "caca", "pw123456")
 	token := login(t, client, "caca", "pw123456")
 	authed := client.WithToken(token)
 
@@ -147,7 +301,7 @@ func TestChangePasswordValidation(t *testing.T) {
 
 func TestCredentialsAreNotTrimmed(t *testing.T) {
 	client := tests.New(t)
-	makeUser(t, client.Context(), "admin", "  spaced pw  ")
+	makeUser(t, client, "admin", "  spaced pw  ")
 
 	assertError(t, client.PostJSON("/api/auth/login", map[string]string{"username": " admin", "password": "  spaced pw  "}), http.StatusUnauthorized, "invalid")
 	assertError(t, client.PostJSON("/api/auth/login", map[string]string{"username": "admin", "password": "spaced pw"}), http.StatusUnauthorized, "invalid")
@@ -159,7 +313,7 @@ func TestCredentialsAreNotTrimmed(t *testing.T) {
 
 func TestMalformedBodies(t *testing.T) {
 	client := tests.New(t)
-	makeUser(t, client.Context(), "caca", "pw123456")
+	makeUser(t, client, "caca", "pw123456")
 	token := login(t, client, "caca", "pw123456")
 
 	assertError(t, client.PostBody("/api/auth/login", "application/json", []byte("{bad")), http.StatusUnauthorized, "invalid")

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
@@ -15,6 +16,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/models"
 	"app/resources"
 	"app/routes"
 	"app/services"
@@ -30,13 +32,12 @@ func Options() laravel.Options {
 		// Guests on any /api route get Bun's {"error":"unauthorized"}.
 		Errors: web.Errors{Render: apierr.Render},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			// Bun issued wangku_session as a plain session ID; browsers still
-			// hold those cookies, so it must stay unencrypted.
-			m.Replace(middleware.EncryptCookies{Except: []string{"wangku_session"}})
+			m.Web.Append(auth.Session[models.User]{Username: "username"})
 			// Bun never trims or nulls JSON input (handlers trim explicitly where
 			// it mattered), so drop both global input transforms.
 			m.Remove(middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
 		},
+		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
 
 		Drivers:    []db.Driver{sqlite.Driver},

@@ -3,18 +3,18 @@
 package auth
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/apierr"
+	"app/apitokens"
 	"app/models"
-	"app/passwords"
-	"app/sessions"
 )
 
 type loginInput struct {
@@ -22,26 +22,23 @@ type loginInput struct {
 	Password string `json:"password"`
 }
 
-// Login exchanges username + password for a bearer token.
+// Login exchanges username + password for a bearer token. /api has no
+// session, so it validates the credentials without logging anyone in.
 func Login(r *web.Request) *web.Response {
 	in, err := r.Bind[loginInput]()
 	if err != nil || in.Username == "" || in.Password == "" {
 		return apierr.JSON(http.StatusUnauthorized, "invalid")
 	}
 
-	user, err := db.SelectOne[models.User](r, "SELECT * FROM users WHERE username = ?", in.Username)
-	missing := errors.Is(err, sql.ErrNoRows)
-	if err != nil && !missing {
+	user, err := auth.Validate[models.User](r, in.Username, in.Password)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if missing || !user.Active {
-		return apierr.JSON(http.StatusUnauthorized, "invalid")
-	}
-	if ok, err := passwords.Verify(in.Password, user.Password); err != nil || !ok {
+	if user == nil {
 		return apierr.JSON(http.StatusUnauthorized, "invalid")
 	}
 
-	token, err := sessions.Create(r, user.ID)
+	token, err := apitokens.Issue(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -57,25 +54,35 @@ type changePasswordInput struct {
 	NewPassword string `json:"newPassword"`
 }
 
+const invalidChange = "oldPassword/newPassword invalid (new must be ≥ 8 chars)"
+
 // ChangePassword replaces the signed-in user's password after checking the
-// current one. Runs behind the bearer guard.
+// current one, then revokes the user's other tokens; the new hash logs their
+// web sessions out. Runs behind the bearer guard.
 func ChangePassword(r *web.Request) *web.Response {
 	in, err := r.Bind[changePasswordInput]()
 	// zod counts UTF-16 code units; Go's len counts bytes, so count runes
 	// (identical for everything outside the astral planes).
 	if err != nil || in.OldPassword == "" || len([]rune(in.NewPassword)) < 8 {
-		return apierr.JSON(http.StatusBadRequest, "oldPassword/newPassword invalid (new must be ≥ 8 chars)")
+		return apierr.JSON(http.StatusBadRequest, invalidChange)
 	}
 
 	user := models.CurrentUser(r)
-	if ok, err := passwords.Verify(in.OldPassword, user.Password); err != nil || !ok {
+	if !hash.Check(in.OldPassword, user.Password) {
 		return apierr.JSON(http.StatusBadRequest, "incorrect current password")
 	}
-	hash, err := passwords.Hash(in.NewPassword)
+	hashed, err := hash.Make(r, in.NewPassword)
+	if errors.Is(err, hash.ErrTooLong) {
+		// bcrypt reads at most 72 bytes; Bun had no upper bound.
+		return apierr.JSON(http.StatusBadRequest, invalidChange)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, user, db.Values{"password": hash}); err != nil {
+	if err := model.Update(r, user, db.Values{"password": hashed}); err != nil {
+		return web.Fail(err)
+	}
+	if err := apitokens.RevokeOthers(r, user.ID, apitokens.Current(r)); err != nil {
 		return web.Fail(err)
 	}
 

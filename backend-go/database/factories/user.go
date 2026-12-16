@@ -6,13 +6,12 @@ import (
 	"app/models"
 )
 
-// User makes an active user whose password is "password".
+// User makes an active user (the column default) whose password is "password".
 var User = factory.New(func(fake *factory.Faker) models.User {
 	return models.User{
 		Username: fake.Unique().UserName(),
 		Password: fake.Password(),
 		Role:     "user",
-		Active:   true,
 	}
 })
 
@@ -23,5 +22,6 @@ var Admin = User.State(func(_ *factory.Faker, user *models.User) {
 
 // Inactive makes a deactivated user.
 func Inactive(_ *factory.Faker, user *models.User) {
-	user.Active = false
+	inactive := false
+	user.Active = &inactive
 }
