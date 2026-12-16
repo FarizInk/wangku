@@ -11,6 +11,7 @@ import (
 	authapi "app/handlers/api/auth"
 	categoriesapi "app/handlers/api/categories"
 	dompetapi "app/handlers/api/dompet"
+	scanapi "app/handlers/api/scan"
 	syncapi "app/handlers/api/sync"
 	transactionsapi "app/handlers/api/transactions"
 )
@@ -35,6 +36,10 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Post("/categories", categoriesapi.Store)
 
 			route.Get("/dompet", dompetapi.Index)
+
+			// Photos up to 10 MB get Bun's 400 from the handler; the form
+			// limit sits above it so they reach the handler at all.
+			route.Post("/scan", scanapi.Store).Limits(web.Limits{Uploads: 32 << 20})
 
 			route.Get("/sync/pull", syncapi.Pull)
 			// A batch of 500 operations has far more than the default 1000

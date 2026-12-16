@@ -16,12 +16,13 @@ func JSON(status int, msg string) *web.Response {
 }
 
 // Render is the application's web.Errors.Render hook. A guest stopped by any
-// auth guard on a /api route answers 401 {"error":"unauthorized"} instead of
-// the framework's {"message":"Unauthenticated."} (or a login redirect), so
-// every bearer-protected API route, present and future, gets Bun's body.
-// Everything else falls through to the framework's default rendering.
+// auth guard on a /api route or on /photo/{id} answers 401
+// {"error":"unauthorized"} instead of the framework's
+// {"message":"Unauthenticated."} (or a login redirect), so every
+// bearer-protected route, present and future, gets Bun's body. Everything
+// else falls through to the framework's default rendering.
 func Render(r *web.Request, err error) *web.Response {
-	if errors.Is(err, auth.ErrUnauthenticated) && IsAPI(r) {
+	if errors.Is(err, auth.ErrUnauthenticated) && (IsAPI(r) || strings.HasPrefix(r.URL.Path, "/photo/")) {
 		return JSON(401, "unauthorized")
 	}
 

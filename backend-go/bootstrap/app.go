@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"path/filepath"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -20,6 +22,7 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/uploads"
 )
 
 func Options() laravel.Options {
@@ -37,8 +40,9 @@ func Options() laravel.Options {
 			// it mattered), so drop both global input transforms.
 			m.Remove(middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
 		},
-		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
-		Views: resources.Views,
+		Configure: configure,
+		Users:     []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		Views:     resources.Views,
 
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,
@@ -52,4 +56,10 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// configure keeps receipt photos in DATA_DIR/uploads; the local disk creates
+// the directory on first write, so a fresh DATA_DIR works.
+func configure(cfg *config.Config, env *config.Env) {
+	cfg.Filesystems.Disks[uploads.DiskName] = config.LocalDisk{Root: filepath.Join(env.String("DATA_DIR", "./data"), "uploads")}
 }

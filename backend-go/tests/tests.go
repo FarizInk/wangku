@@ -8,8 +8,8 @@ import (
 	"app/bootstrap"
 )
 
-// env is the environment every test client runs with.
-var env = map[string]string{
+// Env is the environment every test client runs with.
+var Env = map[string]string{
 	"APP_ENV":           "testing",
 	"APP_DEBUG":         "true",
 	"BCRYPT_ROUNDS":     "4",
@@ -24,9 +24,10 @@ var env = map[string]string{
 }
 
 // New returns a client whose database is built from the migrations, in memory,
-// and rolled back when the test ends.
+// and rolled back when the test ends. Receipt photos go to a fake uploads
+// disk, never DATA_DIR.
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
-	with = append([]laraveltest.Option{laraveltest.Env(env), laraveltest.RefreshDatabase}, with...)
+	with = append([]laraveltest.Option{laraveltest.Env(Env), laraveltest.RefreshDatabase, laraveltest.FakeDisk("uploads")}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
 }
@@ -34,7 +35,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 // OnDatabase returns a client that uses the SQLite file at path as is: no
 // migrations, no rollback.
 func OnDatabase(t testing.TB, path string, with ...laraveltest.Option) *laraveltest.Client {
-	with = append([]laraveltest.Option{laraveltest.Env(env), laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite://" + path})}, with...)
+	with = append([]laraveltest.Option{laraveltest.Env(Env), laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite://" + path})}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
 }

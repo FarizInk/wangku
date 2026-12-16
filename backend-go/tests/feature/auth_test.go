@@ -28,7 +28,12 @@ import (
 // guard, and a web login (POST /test/login, auth.Attempt) with GET
 // /test/me-web behind auth.Authenticate. The real login page is Task 9.
 func authClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
-	opts := append([]laraveltest.Option{laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
+	return tests.New(t, append([]laraveltest.Option{authOption()}, extra...)...)
+}
+
+// authOption adds authClient's test-only routes to any client.
+func authOption() laraveltest.Option {
+	return laraveltest.OptionFunc(func(t testing.TB, o *laravel.Options) {
 		appWeb, appAPI := o.Routes.Web, o.Routes.API
 		o.Routes.API = func(route *routing.Router, cfg *config.Config) {
 			route.Middleware(auth.Via(apitokens.User)).Get("/test/me", me)
@@ -45,9 +50,7 @@ func authClient(t *testing.T, extra ...laraveltest.Option) *laraveltest.Client {
 			route.Middleware(auth.Authenticate{}).Get("/test/me-web", me)
 			appWeb(route, cfg)
 		}
-	})}, extra...)
-
-	return tests.New(t, opts...)
+	})
 }
 
 func me(r *web.Request) *web.Response {

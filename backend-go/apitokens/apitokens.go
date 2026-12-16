@@ -67,6 +67,19 @@ func User(r *web.Request) (*models.User, error) {
 	return user, nil
 }
 
+// UserOrSession is the guard for routes both clients use (GET /photo/{id}):
+// the bearer token's user, else the web session's user, as Bun's photoAuth
+// did. It belongs on the web group, where auth.Session has already loaded
+// the session's user.
+func UserOrSession(r *web.Request) (*models.User, error) {
+	user, err := User(r)
+	if user != nil || err != nil {
+		return user, err
+	}
+
+	return auth.User[models.User](r), nil
+}
+
 // Current returns the plain bearer token of the request, or "".
 func Current(r *web.Request) string {
 	return r.BearerToken()
