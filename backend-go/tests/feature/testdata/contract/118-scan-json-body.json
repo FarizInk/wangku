@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/scan",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"photo\":\"x\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "photo: photo field is required"
+  }
+}

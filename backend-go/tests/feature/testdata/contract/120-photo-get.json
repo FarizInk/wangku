@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/photo/{{photo}}",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "image/jpeg",
+  "body": {
+    "$base64": "/9j/4AAQSkZJRgABAQAAAf/Z"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/transactions/tx-contract-j",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"updated_at\":\"zzz\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "stale": false
+  }
+}

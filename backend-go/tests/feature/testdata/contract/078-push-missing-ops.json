@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/sync/push",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "ops: Invalid input: expected array, received undefined"
+  }
+}

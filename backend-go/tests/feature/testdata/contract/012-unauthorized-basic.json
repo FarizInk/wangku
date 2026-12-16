@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/dompet",
+    "headers": {
+      "Authorization": "Basic YWxpY2U6YWxpY2UtcGFzcy0x"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 401,
+  "contentType": "application/json",
+  "body": {
+    "error": "unauthorized"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/categories",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"arah\":\"out\",\"nama\":\"Kopi\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 401,
+  "contentType": "application/json",
+  "body": {
+    "error": "unauthorized"
+  }
+}

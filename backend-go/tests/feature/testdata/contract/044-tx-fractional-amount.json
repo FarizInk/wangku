@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/transactions",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"tx-contract-x\",\"arah\":\"out\",\"tanggal\":\"2025-03-14\",\"amount\":10.5,\"title\":\"Makan siang\",\"kategori_id\":null,\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":null,\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-03-14T05:00:00.000Z\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "amount: Invalid input: expected int, received number"
+  }
+}

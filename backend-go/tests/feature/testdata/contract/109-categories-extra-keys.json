@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/categories",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"arah\":\"in\",\"nama\":\"Bonus\",\"icon\":\"gift\",\"mine\":false}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "category": {
+      "id": "8ae0e703-afce-4c15-8456-e34687c985ea",
+      "arah": "in",
+      "nama": "Bonus",
+      "icon": null,
+      "mine": true
+    }
+  }
+}

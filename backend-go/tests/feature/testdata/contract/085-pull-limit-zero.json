@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/sync/pull?limit=0",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "must be a number"
+  }
+}

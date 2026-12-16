@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"username\":\"carol\",\"password\":\"carol-pass-1\"}",
+    "multipart": null
+  },
+  "capture": {
+    "carol": "token"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "token": "d6fcc8f5401345b1b90a5d6e33b0c5ece071801de7464b45a312072d5b2a7525",
+    "user": {
+      "id": "113e059c-39e2-4c3b-bee1-d354a1270f70",
+      "username": "carol",
+      "role": "user"
+    }
+  }
+}

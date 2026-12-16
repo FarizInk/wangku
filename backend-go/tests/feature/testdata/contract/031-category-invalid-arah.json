@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/categories",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"arah\":\"sideways\",\"nama\":\"X\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "arah: Invalid option: expected one of \"in\"|\"out\""
+  }
+}

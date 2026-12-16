@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/sync/push",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ops\":[]}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "results": [],
+    "serverTime": "2026-12-16T14:46:27.747Z"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/sync/push",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ops\":[{\"op\":\"delete\",\"id\":\"\",\"updated_at\":\"2025-07-01T00:00:00.000Z\"}]}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "ops.0.id: Too small: expected string to have >=1 characters"
+  }
+}

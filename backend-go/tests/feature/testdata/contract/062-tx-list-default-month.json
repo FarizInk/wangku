@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/transactions",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "transactions": [],
+    "summary": {
+      "keluar": 0,
+      "masuk": 0
+    }
+  }
+}

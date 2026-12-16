@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/transactions/tx-contract-c",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "must be ISO UTC timestamp"
+  }
+}

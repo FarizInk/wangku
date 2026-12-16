@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/transactions/tx-contract-j",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "transaction": {
+      "id": "tx-contract-j",
+      "arah": "out",
+      "tanggal": "2025-13-45",
+      "amount": 25000,
+      "title": "Makan siang",
+      "kategori_id": null,
+      "pihak": "Warteg Bu Siti",
+      "dompet": null,
+      "catatan": null,
+      "photo": null,
+      "source": "manual",
+      "deleted": true,
+      "created_at": "2025-06-03T00:00:00.000Z",
+      "updated_at": "zzz",
+      "items": []
+    }
+  }
+}

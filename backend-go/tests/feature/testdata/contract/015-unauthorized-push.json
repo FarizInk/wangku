@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/sync/push",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ops\":[]}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 401,
+  "contentType": "application/json",
+  "body": {
+    "error": "unauthorized"
+  }
+}

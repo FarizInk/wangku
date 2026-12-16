@@ -1,0 +1,70 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/sync/pull?since=2025-06-01T00:00:00.000Z&limit=100000",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "transactions": [
+      {
+        "id": "tx-contract-i",
+        "arah": "out",
+        "tanggal": "2025-06-02",
+        "amount": 0,
+        "title": "Makan siang",
+        "kategori_id": null,
+        "pihak": "Warteg Bu Siti",
+        "dompet": null,
+        "catatan": null,
+        "photo": null,
+        "source": "manual",
+        "deleted": false,
+        "created_at": "2025-06-02T00:00:00.000Z",
+        "updated_at": "2025-06-02T00:00:00.000Z",
+        "items": []
+      },
+      {
+        "id": "tx-contract-k",
+        "arah": "out",
+        "tanggal": "2025-06-04",
+        "amount": 25000,
+        "title": "Makan siang",
+        "kategori_id": null,
+        "pihak": "Warteg Bu Siti",
+        "dompet": null,
+        "catatan": null,
+        "photo": null,
+        "source": "manual",
+        "deleted": false,
+        "created_at": "2025-06-04T00:00:00Z",
+        "updated_at": "2025-06-04T00:00:00Z",
+        "items": []
+      },
+      {
+        "id": "tx-contract-j",
+        "arah": "out",
+        "tanggal": "2025-13-45",
+        "amount": 25000,
+        "title": "Makan siang",
+        "kategori_id": null,
+        "pihak": "Warteg Bu Siti",
+        "dompet": null,
+        "catatan": null,
+        "photo": null,
+        "source": "manual",
+        "deleted": true,
+        "created_at": "2025-06-03T00:00:00.000Z",
+        "updated_at": "zzz",
+        "items": []
+      }
+    ],
+    "serverTime": "2026-12-16T14:46:27.766Z"
+  }
+}

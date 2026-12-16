@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/scan",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": {
+      "file": {
+        "field": "photo",
+        "filename": "receipt.jpg",
+        "contentType": "image/jpeg",
+        "base64": "/9j/4AAQSkZJRgABAQAAAf/Z"
+      }
+    }
+  },
+  "capture": {
+    "photo": "photoId"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "draft": {
+      "arah": "out",
+      "merchant": null,
+      "tanggal": null,
+      "total": null,
+      "metode_bayar": null,
+      "items": []
+    },
+    "photoId": "06c52d2a-8c8a-4dee-aba1-a08ef3f03ccf",
+    "warnings": [
+      "AI is not configured yet"
+    ]
+  }
+}

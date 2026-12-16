@@ -1,0 +1,67 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?arah=sideways",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "categories": [
+      {
+        "id": "1d7fb2cb-6426-4fcc-a697-89f771fabd8f",
+        "arah": "out",
+        "nama": "Bills",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "238d2000-053f-4201-b0ce-506e5d1ce368",
+        "arah": "out",
+        "nama": "Entertainment",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "b14cafbd-6c32-4e7a-99e7-d82088a29a87",
+        "arah": "out",
+        "nama": "Food",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "e36a8c2a-7341-4fea-b68c-74d535c162dc",
+        "arah": "out",
+        "nama": "Health",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "68804ed8-2f43-41be-ab2e-b9df64f7423a",
+        "arah": "out",
+        "nama": "Other",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "005038f5-198b-4157-9ac8-883ed8148409",
+        "arah": "out",
+        "nama": "Shopping",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "a1032bd2-649f-464a-a8b1-b3ec7a10cb7e",
+        "arah": "out",
+        "nama": "Transport",
+        "icon": null,
+        "mine": false
+      }
+    ]
+  }
+}

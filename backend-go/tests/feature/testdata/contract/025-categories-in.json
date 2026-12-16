@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/categories?arah=in",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "categories": [
+      {
+        "id": "1e5653e6-3878-4fd8-be6f-324018aceff3",
+        "arah": "in",
+        "nama": "Freelance",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "b75c87e6-6951-4076-803d-4a3bb9427243",
+        "arah": "in",
+        "nama": "Gifts",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "7457117d-e61f-42f2-81f5-bd3b3f7fe5a0",
+        "arah": "in",
+        "nama": "Other",
+        "icon": null,
+        "mine": false
+      },
+      {
+        "id": "135c40af-d984-4679-955f-69d22a1ac195",
+        "arah": "in",
+        "nama": "Salary",
+        "icon": null,
+        "mine": false
+      }
+    ]
+  }
+}

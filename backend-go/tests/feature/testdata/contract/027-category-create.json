@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/categories",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"arah\":\"out\",\"nama\":\"Kopi\"}",
+    "multipart": null
+  },
+  "capture": {
+    "catKopi": "category.id"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "category": {
+      "id": "2a9d5cd2-b92c-4ebd-b4c1-d7666b6a4687",
+      "arah": "out",
+      "nama": "Kopi",
+      "icon": null,
+      "mine": true
+    }
+  }
+}

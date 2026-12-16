@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/sync/push",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"ops\":[{\"op\":\"upsert\",\"transaction\":{\"id\":\"tx-contract-d\",\"arah\":\"out\",\"tanggal\":\"2025-04-02\",\"amount\":12000,\"title\":\"Makan siang\",\"kategori_id\":null,\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":null,\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-04-02T08:00:00.000Z\"}},{\"op\":\"upsert\",\"transaction\":{\"id\":\"tx-contract-a\",\"arah\":\"out\",\"tanggal\":\"2025-03-14\",\"amount\":1,\"title\":\"Makan siang\",\"kategori_id\":null,\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":null,\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-03-14T05:59:59.999Z\"}},{\"op\":\"upsert\",\"transaction\":{\"id\":\"tx-contract-e\",\"arah\":\"out\",\"tanggal\":\"2025-03-14\",\"amount\":25000,\"title\":\"Makan siang\",\"kategori_id\":\"no-such-category\",\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":null,\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-04-02T08:00:00.000Z\"}}]}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "results": [
+      {
+        "id": "tx-contract-d",
+        "status": "applied"
+      },
+      {
+        "id": "tx-contract-a",
+        "status": "stale"
+      },
+      {
+        "id": "tx-contract-e",
+        "status": "error"
+      }
+    ],
+    "serverTime": "2026-12-16T14:46:27.744Z"
+  }
+}

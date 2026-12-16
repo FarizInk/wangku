@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/photo/{{photo}}",
+    "headers": {},
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 401,
+  "contentType": "application/json",
+  "body": {
+    "error": "unauthorized"
+  }
+}

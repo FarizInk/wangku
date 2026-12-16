@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/transactions?month=2025-03",
+    "headers": {
+      "Authorization": "Bearer not-a-real-token"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 401,
+  "contentType": "application/json",
+  "body": {
+    "error": "unauthorized"
+  }
+}

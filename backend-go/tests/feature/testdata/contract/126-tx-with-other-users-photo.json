@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/transactions",
+    "headers": {
+      "Authorization": "Bearer {{carol2}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"tx-contract-g\",\"arah\":\"out\",\"tanggal\":\"2025-03-14\",\"amount\":25000,\"title\":\"Makan siang\",\"kategori_id\":null,\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":\"{{photo}}\",\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-03-14T05:00:00.000Z\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "invalid photo"
+  }
+}

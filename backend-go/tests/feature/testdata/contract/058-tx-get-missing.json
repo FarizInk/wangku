@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/transactions/tx-contract-missing",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 404,
+  "contentType": "application/json",
+  "body": {
+    "error": "not found"
+  }
+}

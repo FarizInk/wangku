@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/transactions",
+    "headers": {
+      "Authorization": "Bearer {{alice}}",
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"tx-contract-b\",\"arah\":\"out\",\"tanggal\":\"2025-03-14\",\"amount\":1,\"title\":\"Makan siang\",\"kategori_id\":null,\"pihak\":\"Warteg Bu Siti\",\"dompet\":\"Tunai\",\"catatan\":null,\"photo\":null,\"source\":\"manual\",\"items\":[],\"updated_at\":\"2025-03-15T09:30:00.122Z\"}",
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "transaction": {
+      "id": "tx-contract-b",
+      "arah": "out",
+      "tanggal": "2025-03-15",
+      "amount": 42500,
+      "title": "Makan siang",
+      "kategori_id": "2a9d5cd2-b92c-4ebd-b4c1-d7666b6a4687",
+      "pihak": "Warteg Bu Siti",
+      "dompet": "BCA",
+      "catatan": "Ngopi sore",
+      "photo": null,
+      "source": "manual",
+      "deleted": false,
+      "created_at": "2025-03-15T09:30:00.123Z",
+      "updated_at": "2025-03-15T09:30:00.123Z",
+      "items": [
+        {
+          "nama": "Kopi susu",
+          "qty": 1.5,
+          "unit_price": 18000,
+          "line_total": null
+        },
+        {
+          "nama": "Roti bakar",
+          "qty": 1,
+          "unit_price": 15500,
+          "line_total": 15500
+        }
+      ]
+    },
+    "stale": true
+  }
+}

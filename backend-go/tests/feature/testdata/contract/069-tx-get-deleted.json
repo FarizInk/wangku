@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/transactions/tx-contract-c",
+    "headers": {
+      "Authorization": "Bearer {{alice}}"
+    },
+    "body": null,
+    "multipart": null
+  },
+  "capture": null,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "transaction": {
+      "id": "tx-contract-c",
+      "arah": "in",
+      "tanggal": "2025-03-01",
+      "amount": 9007199254740991,
+      "title": "Gaji",
+      "kategori_id": "b14cafbd-6c32-4e7a-99e7-d82088a29a87",
+      "pihak": "Warteg Bu Siti",
+      "dompet": "Mandiri",
+      "catatan": null,
+      "photo": null,
+      "source": "manual",
+      "deleted": true,
+      "created_at": "2025-03-01T01:00:00.000Z",
+      "updated_at": "2025-03-20T00:00:00.000Z",
+      "items": []
+    }
+  }
+}
