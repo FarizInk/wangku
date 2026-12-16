@@ -5,6 +5,7 @@ package transactions
 
 import (
 	"context"
+	"errors"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -93,7 +94,34 @@ func owned(userID string) *model.Builder[models.Transaction] {
 // a tie). A winning write revives a deleted row, so an edit newer than a
 // delete isn't lost, and replaces the items. A photo must be the user's own
 // and is claimed; a category must be global or the user's own.
+//
+// Two requests inserting the same new id for the same user (the APK retrying
+// a push) race: the loser's insert hits the unique key. Its transaction is
+// rolled back and run once more, now finding the winner's row to compare
+// against; only an id that is still taken then belongs to someone else.
 func Upsert(ctx context.Context, userID string, in Input) (Result, error) {
+	result, err := upsert(ctx, userID, in)
+	if errors.Is(err, errInsertRaced) {
+		result, err = upsert(ctx, userID, in)
+	}
+	if errors.Is(err, errInsertRaced) {
+		return "", ErrIDTaken
+	}
+
+	return result, err
+}
+
+// errInsertRaced: the insert hit the id's unique key, so a row appeared
+// since it was looked up.
+var errInsertRaced = errors.New("transactions: insert raced")
+
+// findStored looks up the user's row; a variable so tests can make it miss a
+// row that appears between the lookup and the insert.
+var findStored = func(ctx context.Context, userID, id string) (models.Transaction, error) {
+	return owned(userID).WhereEq("id", id).First(ctx)
+}
+
+func upsert(ctx context.Context, userID string, in Input) (Result, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (Result, error) {
 		if in.Photo != nil {
 			claimed, err := model.Query[models.Photo]().WhereEq("id", *in.Photo).WhereEq("user_id", userID).
@@ -118,7 +146,7 @@ func Upsert(ctx context.Context, userID string, in Input) (Result, error) {
 			}
 		}
 
-		stored, err := owned(userID).WhereEq("id", in.ID).First(ctx)
+		stored, err := findStored(ctx, userID, in.ID)
 		switch {
 		case db.IsNotFound(err):
 			err = insert(ctx, userID, in)
@@ -144,7 +172,7 @@ func insert(ctx context.Context, userID string, in Input) error {
 		Photo: in.Photo, Source: in.Source, CreatedAt: in.UpdatedAt, UpdatedAt: in.UpdatedAt,
 	})
 	if db.IsUniqueViolation(err) {
-		return ErrIDTaken
+		return errInsertRaced
 	}
 
 	return err

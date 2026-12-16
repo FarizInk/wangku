@@ -4,12 +4,14 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/apiinput"
 	"app/apitokens"
 	authapi "app/handlers/api/auth"
 	categoriesapi "app/handlers/api/categories"
 	dompetapi "app/handlers/api/dompet"
+	syncapi "app/handlers/api/sync"
 	transactionsapi "app/handlers/api/transactions"
 )
 
@@ -33,6 +35,11 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Post("/categories", categoriesapi.Store)
 
 			route.Get("/dompet", dompetapi.Index)
+
+			route.Get("/sync/pull", syncapi.Pull)
+			// A batch of 500 operations has far more than the default 1000
+			// JSON fields and can outgrow 2 MiB with receipt items.
+			route.Post("/sync/push", syncapi.Push).Limits(web.Limits{Body: 8 << 20, Fields: 200_000})
 		})
 	})
 }

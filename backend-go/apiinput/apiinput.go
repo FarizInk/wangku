@@ -72,8 +72,15 @@ func (e *Error) Error() string { return strings.Join(e.Path, ".") + ": " + e.Mes
 // Read fields in the schema's order, so the failure kept is the one zod
 // reported first. After a failure the returned values are meaningless.
 type Reader struct {
-	err *Error
+	err     *Error
+	aborted bool
 }
+
+// Aborted reports whether any failure, not just the first, was a type or
+// option mismatch rather than a refinement such as a minimum length. Zod
+// calls the former aborting: inside a z.union it hides the member's own
+// issues behind "Invalid input".
+func (rd *Reader) Aborted() bool { return rd.aborted }
 
 // Err returns the first failure as an *Error, or nil.
 func (rd *Reader) Err() error {
@@ -125,6 +132,7 @@ func received(v any) string {
 }
 
 func (rd *Reader) expected(p Path, kind string, v any) {
+	rd.aborted = true
 	rd.Fail(p, "Invalid input: expected "+kind+", received "+received(v))
 }
 
@@ -200,6 +208,7 @@ func (rd *Reader) Enum(p Path, v any, options ...string) string {
 			return s
 		}
 	}
+	rd.aborted = true
 	rd.Fail(p, `Invalid option: expected one of "`+strings.Join(options, `"|"`)+`"`)
 
 	return ""
@@ -225,6 +234,7 @@ func (rd *Reader) Int(p Path, v any) (int64, bool) {
 	case !ok:
 		return 0, false
 	case f != math.Trunc(f):
+		rd.aborted = true
 		rd.Fail(p, "Invalid input: expected int, received number")
 	case f > maxSafe:
 		rd.Fail(p, "Too big: expected int to be <="+strconv.Itoa(maxSafe))

@@ -381,3 +381,43 @@ func TestUpsertIDOfAnotherUsersTransactionIsRejected(t *testing.T) {
 		t.Errorf("owner's row changed: %+v", tx)
 	}
 }
+
+// A retried push can insert the same new id twice at once: the loser's insert
+// hits the unique key after its lookup found nothing. Simulated by a lookup
+// that misses a row that is already there.
+func TestUpsertRacedByOwnInsertComparesAgainstTheWinner(t *testing.T) {
+	for name, tc := range map[string]struct {
+		winner string
+		want   transactions.Result
+		amount int64
+	}{
+		"loser is newer": {"2026-11-05T09:00:00.000Z", transactions.Applied, 777},
+		"loser is older": {"2026-11-05T11:00:00.000Z", transactions.Stale, 25000},
+		"same stamp":     {"2026-11-05T10:00:00.000Z", transactions.Stale, 25000},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, u1, _ := setup(t)
+			upsert(t, ctx, u1.ID, mkTx("race", updatedAt(tc.winner)))
+
+			transactions.MissNextLookup()
+			res, err := transactions.Upsert(ctx, u1.ID, mkTx("race", func(in *transactions.Input) { in.Amount = 777 }))
+			if err != nil || res != tc.want {
+				t.Fatalf("result = %q, %v; want %q", res, err, tc.want)
+			}
+			if got := get(t, ctx, u1.ID, "race"); got.Amount != tc.amount {
+				t.Errorf("amount = %d, want %d", got.Amount, tc.amount)
+			}
+		})
+	}
+}
+
+func TestUpsertRacedByAnotherUsersInsertIsIDTaken(t *testing.T) {
+	ctx, u1, u2 := setup(t)
+	upsert(t, ctx, u2.ID, mkTx("race"))
+
+	transactions.MissNextLookup()
+	_, err := transactions.Upsert(ctx, u1.ID, mkTx("race", updatedAt("2026-11-06T10:00:00.000Z")))
+	if !errors.Is(err, transactions.ErrIDTaken) {
+		t.Errorf("err = %v", err)
+	}
+}
