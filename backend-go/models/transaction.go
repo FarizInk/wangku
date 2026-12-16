@@ -21,5 +21,6 @@ type Transaction struct {
 	CreatedAt  string  `json:"created_at"`
 	UpdatedAt  string  `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User  *User  `json:"user,omitzero" model:"belongs_to"`
+	Items []Item `json:"items,omitzero" model:"has_many"`
 }

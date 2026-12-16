@@ -57,7 +57,8 @@ func login(t *testing.T, client *laraveltest.Client, username, password string) 
 func assertError(t *testing.T, res *webtest.Response, status int, message string) {
 	t.Helper()
 	res.AssertStatus(status)
-	if want := `{"error":"` + message + `"}`; res.Body != want {
+	// Like JSON.stringify: quotes and backslashes escaped, nothing else.
+	if want := `{"error":"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(message) + `"}`; res.Body != want {
 		t.Errorf("body = %s, want %s", res.Body, want)
 	}
 }

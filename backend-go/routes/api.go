@@ -5,17 +5,34 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"app/apiinput"
 	"app/apitokens"
 	authapi "app/handlers/api/auth"
+	categoriesapi "app/handlers/api/categories"
+	dompetapi "app/handlers/api/dompet"
+	transactionsapi "app/handlers/api/transactions"
 )
 
 // API registers the Android/REST routes (served under /api). Routes behind
 // auth.Via(apitokens.User) answer guests 401 {"error":"unauthorized"} through
-// apierr.Render, wired in bootstrap.
+// apierr.Render, wired in bootstrap. A malformed JSON body reaches handlers
+// as null (apiinput.LenientJSON), as Bun's handlers saw it.
 func API(route *routing.Router, cfg *config.Config) {
-	route.Post("/auth/login", authapi.Login)
+	route.Middleware(apiinput.LenientJSON{}).Group(func(route *routing.Router) {
+		route.Post("/auth/login", authapi.Login)
 
-	route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
-		route.Post("/auth/change-password", authapi.ChangePassword)
+		route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
+			route.Post("/auth/change-password", authapi.ChangePassword)
+
+			route.Get("/transactions", transactionsapi.Index)
+			route.Post("/transactions", transactionsapi.Store)
+			route.Get("/transactions/{id}", transactionsapi.Show)
+			route.Delete("/transactions/{id}", transactionsapi.Destroy)
+
+			route.Get("/categories", categoriesapi.Index)
+			route.Post("/categories", categoriesapi.Store)
+
+			route.Get("/dompet", dompetapi.Index)
+		})
 	})
 }

@@ -1,0 +1,104 @@
+// Package categories keeps transaction categories: global ones the admin
+// manages (no owner) and each user's own.
+package categories
+
+import (
+	"context"
+	"errors"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+// Category is a category as the API returns it: the Bun backend's object.
+// Mine marks the user's own categories.
+type Category struct {
+	ID   string  `json:"id"`
+	Arah string  `json:"arah"`
+	Nama string  `json:"nama"`
+	Icon *string `json:"icon"`
+	Mine bool    `json:"mine"`
+}
+
+func of(c models.Category, userID string) Category {
+	return Category{ID: c.ID, Arah: c.Arah, Nama: c.Nama, Icon: c.Icon, Mine: c.UserID != nil && *c.UserID == userID}
+}
+
+func visibleTo(userID string) *model.Builder[models.Category] {
+	return model.Query[models.Category]().WhereGroup(func(q *model.Builder[models.Category]) *model.Builder[models.Category] {
+		return q.WhereNull("user_id").OrWhereEq("user_id", userID)
+	})
+}
+
+// List returns the global categories and the user's own for one direction,
+// by name; with a nil arah, incoming ones first, then outgoing.
+func List(ctx context.Context, userID string, arah *string) ([]Category, error) {
+	q := visibleTo(userID)
+	if arah != nil {
+		q = q.WhereEq("arah", *arah)
+	}
+	rows, err := q.OrderBy("arah").OrderBy("nama").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Category, len(rows))
+	for i, row := range rows {
+		out[i] = of(row, userID)
+	}
+
+	return out, nil
+}
+
+// CreateForUser adds a category of the user's own. A name the user already
+// sees in that direction (global or own) is refused.
+func CreateForUser(ctx context.Context, userID, arah, nama string) (Category, error) {
+	taken, err := visibleTo(userID).WhereEq("arah", arah).WhereEq("nama", nama).Exists(ctx)
+	if err != nil {
+		return Category{}, err
+	}
+	if taken {
+		return Category{}, alreadyExists(nama)
+	}
+	row := models.Category{UserID: &userID, Arah: arah, Nama: nama}
+	if err := model.Create(ctx, &row); err != nil {
+		return Category{}, err
+	}
+
+	return of(row, userID), nil
+}
+
+// RenameGlobal renames a global category; transactions follow it by id.
+func RenameGlobal(ctx context.Context, id, nama string) error {
+	row, err := model.Find[models.Category](ctx, id)
+	if db.IsNotFound(err) || (err == nil && row.UserID != nil) {
+		return errors.New("only global categories can be renamed")
+	}
+	if err != nil {
+		return err
+	}
+	taken, err := model.Query[models.Category]().WhereNull("user_id").WhereEq("nama", nama).WhereNe("id", id).Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return alreadyExists(nama)
+	}
+
+	return model.Update(ctx, &row, db.Values{"nama": nama})
+}
+
+// Delete removes one of the user's own categories.
+func Delete(ctx context.Context, userID, id string) error {
+	n, err := model.Query[models.Category]().WhereEq("id", id).WhereEq("user_id", userID).Delete(ctx)
+	if err == nil && n == 0 {
+		return errors.New("only your own categories can be deleted")
+	}
+
+	return err
+}
+
+func alreadyExists(nama string) error {
+	return errors.New(`category "` + nama + `" already exists`)
+}
