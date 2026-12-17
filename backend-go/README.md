@@ -72,8 +72,8 @@ docker compose -f compose.prod.yaml logs migrate   # admin password, shown once
 
 `APP_URL` is required: production answers only its host (others get `400`).
 Sign in as `admin` and **change the password right away** (Admin panel →
-Users → reset your own password; you are signed out and sign in with the new
-one): the generated one stays readable in the `migrate` container's logs
+Users → reset your own password; this browser stays signed in, other
+devices and Android tokens are signed out): the generated one stays readable in the `migrate` container's logs
 until you remove that container (`docker compose -f compose.prod.yaml rm -f
 migrate`; the next deploy recreates it without a password, because the seeder
 only creates the admin on an empty database).

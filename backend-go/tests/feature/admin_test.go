@@ -180,7 +180,24 @@ func TestResetPasswordLogsUserOutEverywhere(t *testing.T) {
 		t.Errorf("sari has %d tokens (err %v), want 0", n, err)
 	}
 	// The admin who reset it stays signed in.
-	client.Get("/admin/users").AssertOK()
+	client.WithoutRedirects().Get("/admin/users").AssertOK()
+}
+
+// Resetting their own password keeps the admin signed in on this device and
+// logs every other device out.
+func TestAdminResettingOwnPasswordStaysSignedIn(t *testing.T) {
+	client, admin := adminClient(t)
+	other := client.NewBrowser()
+	signIn(other, "boss", "pw123456").AssertAuthenticatedAs(&admin)
+	api := client.NewBrowser().WithToken(login(t, client.NewBrowser(), "boss", "pw123456"))
+
+	client.WithoutRedirects().Post("/admin/users/"+admin.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).
+		AssertFound().AssertHeader("Location", "/admin/users?ok=password-direset")
+
+	client.WithoutRedirects().Get("/admin/users").AssertOK().AssertAuthenticatedAs(&admin)
+	other.Get("/").AssertOK().AssertGuest()
+	assertError(t, api.GetJSON("/api/categories?arah=out"), http.StatusUnauthorized, "unauthorized")
+	signIn(client.NewBrowser().WithoutRedirects(), "boss", "passwordbaru9").AssertFound()
 }
 
 func TestDeactivateRevokesTokens(t *testing.T) {
