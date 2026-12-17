@@ -28,7 +28,7 @@ RUN mkdir -p /home/dev /gocache/mod /gocache/build \
 WORKDIR /app
 
 # ---------------------------------------------------------------------------
-# build: compile the static binary and the CSS.
+# build: compile the static binary, the CSS and the Vite build.
 # ---------------------------------------------------------------------------
 FROM dev AS build
 COPY go.mod go.sum ./
@@ -37,6 +37,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run css \
+ && npm run build \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/wangku . \
  && mkdir -p /out/public /out/data \
  && cp -r public/. /out/public/

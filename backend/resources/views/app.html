@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{/* Anti-flash: reads the stored preference (localStorage, falls back to
+       prefers-color-scheme) before paint and sets the dark class + color-scheme. */}}
+    <script>
+(function(){try{
+  var pref = localStorage.getItem("w-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  if (pref === "dark") document.documentElement.classList.add("dark");
+  document.documentElement.style.colorScheme = pref;
+}catch(e){}})();
+    </script>
+    {{vite "resources/js/app.ts" (print "resources/js/pages/" .Component ".svelte")}}
+    {{.Head}}
+  </head>
+  <body>
+    {{.Body}}
+  </body>
+</html>

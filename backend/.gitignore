@@ -10,5 +10,7 @@
 /data
 /node_modules
 /public/app.css
+/public/build
+/public/hot
 /storage/framework/air
 /storage/framework/air-queue

@@ -1,0 +1,9 @@
+{
+    "extends": "@tsconfig/svelte/tsconfig.json",
+    "compilerOptions": {
+        "target": "ESNext",
+        "types": ["svelte", "vite/client"],
+        "checkJs": false
+    },
+    "include": ["resources/js/**/*.ts", "resources/js/**/*.svelte", "vite.config.ts"]
+}

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
@@ -48,6 +49,7 @@ func Options() laravel.Options {
 			// X-Forwarded-* headers only when it is listed here.
 			m.Proxies = proxies
 			m.Web.Append(auth.Session[models.User]{Username: "username"})
+			m.Web.Append(inertia.Middleware{Share: share, ErrorPage: "Error"})
 			// Bun never trims or nulls JSON input (handlers trim explicitly where
 			// it mattered), so drop both global input transforms.
 			m.Remove(middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})

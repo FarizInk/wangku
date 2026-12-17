@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -34,7 +35,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// every hit would otherwise write a sessions row.
 	route.Get("/healthz", func(*web.Request) *web.Response {
 		return web.JSON(map[string]bool{"ok": true})
-	}).Without(middleware.EncryptCookies{}, middleware.StartSession{}, middleware.ValidateCSRFToken{}, auth.Session[models.User]{})
+	}).Without(middleware.EncryptCookies{}, middleware.StartSession{}, middleware.ValidateCSRFToken{}, auth.Session[models.User]{}, inertia.Middleware{})
 
 	route.Get("/", home.Show).Name("home")
 
