@@ -241,7 +241,8 @@ func TestRecapMatchesBunMarkup(t *testing.T) {
 		`<span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300">Food</span>`,
 		`<span class="font-semibold tabular-nums">Rp 40.000</span>`,
 		`<span class="text-xs text-w-faint tabular-nums w-9 text-right">83%</span>`,
-		`<div class="h-1.5 rounded-full transition-all duration-700 ease-out dark:bg-violet-950/40"`,
+		// Bars are the hue's 600 (design/02-tokens.md), not Bun's dark chip fill.
+		`<div class="h-1.5 rounded-full transition-all duration-700 ease-out bg-violet-600"`,
 		`style="width: 83.33333333333334%"`,
 		`<span class="text-xs text-w-faint tabular-nums w-9 text-right">17%</span>`,
 		`style="width: 16.666666666666664%"`,
@@ -263,6 +264,9 @@ func TestRecapMatchesBunMarkup(t *testing.T) {
 		`style="height: 2%"`,
 		`<span class="text-[10px] font-bold text-w-brand">NOV</span>`,
 	)
+	if strings.Contains(res.Body, `ease-out dark:bg-`) {
+		t.Errorf("a bar uses the chip's dark fill")
+	}
 	if n := strings.Count(res.Body, `<div class="flex-1 flex flex-col items-center justify-end h-full gap-1">`); n != 6 {
 		t.Errorf("trend has %d bars, want 6", n)
 	}
@@ -293,4 +297,17 @@ func TestRecapEmptyMonthAndUncategorized(t *testing.T) {
 		AssertSee(`text-violet-700 dark:text-violet-300">Uncategorized</span>`).
 		AssertSee(`<span class="text-xs text-w-faint tabular-nums w-9 text-right">100%</span>`).
 		AssertSee(`<span class="text-[10px] text-w-faint tabular-nums">1k</span>`)
+}
+
+func TestRecapEscapesCategoryNames(t *testing.T) {
+	client, user := webUser(t, "budi")
+	cat := models.Category{UserID: &user.ID, Arah: "out", Nama: `<script>alert(1)</script>`}
+	if err := model.Create(client.Context(), &cat); err != nil {
+		t.Fatal(err)
+	}
+	upsert(t, client, user, webTx(func(in *transactions.Input) { in.KategoriID = &cat.ID }))
+
+	client.Get("/rekap?month=2026-11").AssertOK().
+		AssertDontSeeHTML(`<script>alert(1)</script>`).
+		AssertSeeHTML(`&lt;script&gt;alert(1)&lt;/script&gt;</span>`)
 }

@@ -16,17 +16,20 @@ import (
 	"app/transactions"
 )
 
-// chipColors are the category hues (design/02-tokens.md), picked by a hash
-// of the name. tailwind.config.js scans this file for them.
-var chipColors = []string{
-	"bg-emerald-50 dark:bg-emerald-950/40 text-w-income",
-	"bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300",
-	"bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300",
-	"bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300",
-	"bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300",
-	"bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300",
-	"bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300",
+// hues are the category colours (design/02-tokens.md): a chip and a bar
+// fill per slot, picked by a hash of the name. tailwind.config.js scans
+// this file for the classes.
+var hues = []hue{
+	{"bg-emerald-50 dark:bg-emerald-950/40 text-w-income", "bg-emerald-600"},
+	{"bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300", "bg-sky-600"},
+	{"bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300", "bg-amber-600"},
+	{"bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300", "bg-rose-600"},
+	{"bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300", "bg-violet-600"},
+	{"bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300", "bg-teal-600"},
+	{"bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300", "bg-orange-600"},
 }
+
+type hue struct{ chip, bar string }
 
 // Page is the data of the recap view.
 type Page struct {
@@ -106,10 +109,10 @@ func Show(r *web.Request) *web.Response {
 func categories(totals []transactions.CategoryTotal) []Category {
 	list := make([]Category, len(totals))
 	for i, t := range totals {
-		chip := chipColor(t.Nama)
-		// Bun's bar took the chip's second class with "text-" swapped for
-		// "bg-": the dark-mode chip fill.
-		list[i] = Category{Nama: t.Nama, Jumlah: t.Jumlah, Chip: chip, BarFill: strings.Replace(strings.Fields(chip)[1], "text-", "bg-", 1)}
+		// Bun's bar reused the chip's dark fill (no fill in light mode);
+		// the design's bar is the hue's 600.
+		h := hueOf(t.Nama)
+		list[i] = Category{Nama: t.Nama, Jumlah: t.Jumlah, Chip: h.chip, BarFill: h.bar}
 	}
 
 	return list
@@ -139,9 +142,9 @@ func trend(month string, spent [6]int64) []Bar {
 	return bars
 }
 
-// chipColor hashes the name as rekap.tsx did: h = h*31 + UTF-16 code unit of
+// hueOf hashes the name as rekap.tsx did: h = h*31 + UTF-16 code unit of
 // each character's first unit, in 32 bits.
-func chipColor(nama string) string {
+func hueOf(nama string) hue {
 	var h uint32
 	for _, r := range nama {
 		if r > 0xFFFF {
@@ -150,7 +153,7 @@ func chipColor(nama string) string {
 		h = h*31 + uint32(r)
 	}
 
-	return chipColors[h%uint32(len(chipColors))]
+	return hues[h%uint32(len(hues))]
 }
 
 // jsRound is JavaScript's Math.round.
