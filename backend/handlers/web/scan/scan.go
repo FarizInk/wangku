@@ -1,6 +1,5 @@
-// Package scan serves the web receipt scan: GET /scan and the htmx partial
-// POST /scan-upload of backend/src/routes/web.tsx, which pre-fills the shared
-// transaction form from what the AI read.
+// Package scan serves the web receipt scan: GET /scan and POST /scan-upload,
+// which flashes what the AI read as a draft for the scan page's slip.
 package scan
 
 import (
@@ -8,6 +7,9 @@ import (
 	"io"
 	"strconv"
 
+	"go.laravel.com/date"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/handlers/web/trx"
@@ -17,29 +19,46 @@ import (
 	"app/uploads"
 )
 
-// Page is the data of the scan view: its result fragment shows Form, its
-// problem fragment shows Problem.
-type Page struct {
-	Form    trx.Form
-	Problem string
+// Props are the Scan page's props: what the slip offers to pick from. The
+// draft itself arrives in the flash, as `draft`.
+type Props struct {
+	Categories []trx.Option `json:"categories"`
+	Wallets    []string     `json:"wallets"`
+}
+
+// Component names the page file.
+func (Props) Component() string { return "Scan" }
+
+// Draft is what the scan read, flashed for the page: the slip's values plus
+// the photo's id and the warnings the AI raised.
+type Draft struct {
+	trx.Values
+	PhotoID  string   `json:"photoId"`
+	Warnings []string `json:"warnings"`
 }
 
 func Create(r *web.Request) *web.Response {
-	return web.View("scan", Page{})
+	form, err := trx.NewForm(r, models.CurrentUser(r).ID, "/trx", nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	head.Merge(r, head.Head{Title: "Scan receipt"})
+	slip := form.Slip("Save")
+
+	return inertia.RenderPage(Props{Categories: slip.Categories, Wallets: slip.Wallets})
 }
 
-// Store scans the uploaded photo and answers the result fragment, which htmx
-// puts in #hasil. Problems with the upload answer 200 with a message there
-// too, as in Bun.
+// Store scans the uploaded photo and flashes the draft for the scan page.
+// Problems with the upload go back to it as an error on `photo`.
 func Store(r *web.Request) *web.Response {
 	var form struct {
 		Photo *web.Upload `json:"photo"`
 	}
 	if err := r.BindInto(&form); err != nil || form.Photo == nil || form.Photo.Size == 0 {
-		return problem("Choose a receipt photo first.")
+		return web.Invalid("photo", "Choose a receipt photo first.")
 	}
 	if form.Photo.Size > receipts.MaxPhotoBytes {
-		return problem("Photo must be at most 10MB.")
+		return web.Invalid("photo", "Photo must be at most 10MB.")
 	}
 	file, err := form.Photo.Open()
 	if err != nil {
@@ -56,44 +75,36 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	f, err := draftForm(r, user.ID, result)
-	if err != nil {
-		return web.Fail(err)
-	}
+	inertia.Flash(r, "draft", draft(r, result))
 
-	return web.View("scan", Page{Form: f}).Fragment("scan.result")
+	return web.Redirect("/scan")
 }
 
-func problem(message string) *web.Response {
-	return web.View("scan", Page{Problem: message}).Fragment("scan.problem")
-}
-
-// draftForm is a new expense filled from the scan, as Bun's ScanResultForm
-// built it: today when the receipt has no date, 0 when it has no total, and
-// a missing subtotal is qty × price.
-func draftForm(ctx context.Context, userID string, result receipts.Result) (trx.Form, error) {
-	f, err := trx.NewForm(ctx, userID, "/trx", nil)
-	if err != nil {
-		return f, err
-	}
+// draft is a new expense filled from the scan, as Bun's ScanResultForm built
+// it: today when the receipt has no date, 0 when it has no total, and a
+// missing subtotal is qty × price.
+func draft(ctx context.Context, result receipts.Result) Draft {
 	d := result.Draft
-	f.AmountSet, f.Source, f.Photo, f.Warnings = true, "scan", result.PhotoID, result.Warnings
-	f.Amount = "0"
+	v := trx.Values{
+		Arah: "out", Amount: "0", Source: "scan", Photo: result.PhotoID,
+		Tanggal: date.Now(ctx).UTC().Format("2006-01-02"),
+		Items:   []trx.ItemValues{},
+	}
 	if d.Total != nil {
-		f.Amount = strconv.FormatInt(*d.Total, 10)
+		v.Amount = strconv.FormatInt(*d.Total, 10)
 	}
 	if d.Tanggal != nil {
-		f.Tanggal = *d.Tanggal
+		v.Tanggal = *d.Tanggal
 	}
 	if d.Merchant != nil {
-		f.Pihak = *d.Merchant
+		v.Pihak = *d.Merchant
 	}
 	if d.MetodeBayar != nil {
-		f.Dompet = *d.MetodeBayar
+		v.Dompet = *d.MetodeBayar
 	}
 	for _, it := range d.Items {
 		var unitPrice int64
-		item := trx.FormItem{Nama: it.Nama, Qty: strconv.FormatFloat(it.Qty, 'f', -1, 64)}
+		item := trx.ItemValues{Nama: it.Nama, Qty: strconv.FormatFloat(it.Qty, 'f', -1, 64)}
 		if it.UnitPrice != nil {
 			unitPrice = *it.UnitPrice
 			item.UnitPrice = strconv.FormatInt(unitPrice, 10)
@@ -103,8 +114,12 @@ func draftForm(ctx context.Context, userID string, result receipts.Result) (trx.
 		} else {
 			item.LineTotal = strconv.FormatFloat(it.Qty*float64(unitPrice), 'f', -1, 64)
 		}
-		f.Items = append(f.Items, item)
+		v.Items = append(v.Items, item)
+	}
+	warnings := result.Warnings
+	if warnings == nil {
+		warnings = []string{}
 	}
 
-	return f, nil
+	return Draft{Values: v, PhotoID: result.PhotoID, Warnings: warnings}
 }

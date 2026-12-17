@@ -184,7 +184,7 @@ text: `arah`, `tanggal`, `amount`, `kategori`, `kategori_baru`, `title`,
 directions), `wallets[]`, `photoId` (the stored receipt), `submitLabel`;
 Edit adds `id`. Validation errors arrive in `errors.<field>` (`tanggal`,
 `amount`, `kategori`, `kategori_baru`, `photo`, `items`, `form`); a good
-save redirects Home with the toast "Entry saved.". The scan page will reuse
+save redirects Home with the toast "Entry saved.". The scan page reuses
 `Slip` with its own `heading`.
 
 The slip is one ruled form, no card and no shadow. Page title 28px / 700
@@ -220,6 +220,33 @@ The slip is one ruled form, no card and no shadow. Page title 28px / 700
   `aria-invalid` and `aria-describedby` point at the message; after a
   rejected save focus goes to the first invalid field and the draft is kept.
 - **Type:** 28 title, 13 labels and errors, 15 fields, the 48 amount.
+
+## Scan (`/scan`, `/scan-upload`, `Scan.svelte`)
+
+Props (`handlers/web/scan`): `categories[]` and `wallets[]`, the lists the
+slip offers. The draft is not a prop: `POST /scan-upload` flashes it as
+`draft` (the slip's `values`, plus `photoId`, which is also in `photo`, and
+`warnings[]`) and redirects to `/scan`. A receipt the AI can't read still
+gives a draft (amount 0, today) with its warning. An upload problem (no
+photo, over 10MB) goes back with `errors.photo`.
+
+- **Upload state:** the page title (28px / 700; 24px on phones), then one
+  `sunken` ruled zone, a 88px label with a camera icon that is the file
+  input's target (`accept="image/*"`, `capture="environment"`; the input
+  stays in the page, visually hidden, for keyboards), the chosen file's
+  name in `ink`. "Read receipt" (primary, 44px) stays disabled until a
+  photo is chosen; a 4px `brand` bar over a `rule` track shows the upload's
+  progress. Help line in 13px `soft`; `errors.photo` under the zone in 13px
+  `out`, the zone's rule turning `out`.
+- **Review state:** the draft is copied into page `$state`, so a save that
+  comes back with errors keeps every field, item and the photo; a full
+  refresh returns to the upload state. The AI's warnings sit above the
+  slip (`out` alert icon, `ink` text, a `rule` underneath). The slip is the
+  Slip component, titled "Scan receipt", posting `/trx` with `photo` and
+  `source=scan`. In its margin column, under Save and Cancel: "Scan
+  another" (secondary; drops the draft) and the receipt photo (`/photo/{id}`),
+  clipped to 360px high behind a `rule` hairline and linking to the full
+  image. The photo stays stored (temporary) until a save links it.
 
 ### Input recipe
 
@@ -376,8 +403,8 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
 | `views/landing.tsx`, login page in `routes/web.tsx` | migrated: `Landing.svelte`; `login.html` |
 | `views/home.tsx` | migrated: `resources/js/pages/Home.svelte` (`handlers/web/home`) |
-| `views/form.tsx` | migrated: `Trx/Create.svelte`, `Trx/Edit.svelte`, `Slip.svelte` (`handlers/web/trx`); `components/tx_form.html` stays only for the scan prefill |
-| `views/scan.tsx` | `scan.html`; htmx swaps render fragments `scan.result` / `scan.problem` |
+| `views/form.tsx` | migrated: `Trx/Create.svelte`, `Trx/Edit.svelte`, `Slip.svelte` (`handlers/web/trx`) |
+| `views/scan.tsx` | migrated: `Scan.svelte` (`handlers/web/scan`) |
 | `views/rekap.tsx` (+ `KAT_COLORS`) | migrated: `resources/js/pages/Recap.svelte` (hue index from `handlers/web/rekap`, colours `--w-hue-N`) |
 | admin pages in `routes/admin.tsx` | `resources/views/admin/*.html` (`admin/shell.html` = `AdminShell` head) |
 | JSX components / props | `{{template "name" (dict …)}}` partials, typed `Page` structs per handler |

@@ -138,8 +138,8 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
-	// /scan is still an html/template page in layout.html.
-	res := client.ActingAs(&admin).Get("/scan").AssertOK()
+	// /unduh is still an html/template page in layout.html.
+	res := client.ActingAs(&admin).Get("/unduh").AssertOK()
 	for _, fragment := range []string{
 		`<html lang="en">`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1">`,
@@ -163,7 +163,7 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	assertCSRFWired(t, res.Body)
 
 	regular := client.Create(factories.User)
-	client.ActingAs(&regular).Get("/scan").AssertOK().AssertDontSee(`href="/admin"`)
+	client.ActingAs(&regular).Get("/unduh").AssertOK().AssertDontSee(`href="/admin"`)
 }
 
 func TestGuestLayoutIsFullWidth(t *testing.T) {

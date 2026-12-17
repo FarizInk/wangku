@@ -18,17 +18,6 @@ import (
 	"app/transactions"
 )
 
-// Failed is the data of the "Failed to save" page.
-type Failed struct {
-	Message string
-	Link    *Link
-}
-
-// Link is a way back from the failed page.
-type Link struct {
-	Href, Label string
-}
-
 // CreateProps are the Trx/Create page's props.
 type CreateProps struct{ Slip }
 
@@ -59,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	in, err := readForm(r, user.ID, str.UUID())
 	if rejected, ok := errors.AsType[*invalidError](err); ok {
-		return reject(r, rejected.field, rejected.msg, &Link{Href: "/baru", Label: "try again"})
+		return web.Invalid(rejected.field, rejected.msg)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -98,7 +87,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	in, err := readForm(r, user.ID, tx.ID)
 	if rejected, ok := errors.AsType[*invalidError](err); ok {
-		return reject(r, rejected.field, rejected.msg, nil)
+		return web.Invalid(rejected.field, rejected.msg)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -140,7 +129,7 @@ func fromEditSlip(r *web.Request, id string) bool {
 func save(r *web.Request, userID string, in transactions.Input) *web.Response {
 	_, err := transactions.Upsert(r, userID, in)
 	if rejected, ok := errors.AsType[*transactions.RejectedError](err); ok {
-		return reject(r, rejectedField(rejected), rejectedMessage(rejected), &Link{Href: "/", Label: "back"})
+		return web.Invalid(rejectedField(rejected), rejectedMessage(rejected))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -148,21 +137,6 @@ func save(r *web.Request, userID string, in transactions.Input) *web.Response {
 	inertia.Flash(r, "toast", "Entry saved.")
 
 	return web.Redirect("/")
-}
-
-// reject answers a save the slip can't take. An Inertia visit goes back to
-// the page with the message under its field; a plain form post (the scan
-// page, until it moves to Svelte) gets the "Failed to save" page, as before.
-func reject(r *web.Request, field, message string, link *Link) *web.Response {
-	if r.Header.Get("X-Inertia") == "" {
-		return failed(message, link)
-	}
-
-	return web.Invalid(field, message)
-}
-
-func failed(message string, link *Link) *web.Response {
-	return web.View("failed", Failed{Message: message, Link: link}).WithStatus(http.StatusBadRequest)
 }
 
 // rejectedField is the slip field a service rejection belongs under; the

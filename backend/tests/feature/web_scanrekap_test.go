@@ -5,6 +5,7 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,8 @@ func webScanUser(t *testing.T) (*laraveltest.Client, models.User, *fakeAI) {
 }
 
 func webScan(client *laraveltest.Client, content []byte) *webtest.Response {
-	return client.Upload("/scan-upload", nil, webtest.File{Field: "photo", Name: "struk.jpg", Content: content})
+	return client.WithHeader("Referer", "http://localhost/scan").
+		Upload("/scan-upload", nil, webtest.File{Field: "photo", Name: "struk.jpg", Content: content})
 }
 
 func assertFragments(t *testing.T, what, body string, fragments ...string) {
@@ -45,61 +47,43 @@ func assertFragments(t *testing.T, what, body string, fragments ...string) {
 	}
 }
 
-func TestScanUploadPrefillsTheForm(t *testing.T) {
+func TestScanUploadFlashesTheDraftAndRedirectsToTheScanPage(t *testing.T) {
 	client, user, _ := webScanUser(t)
 
-	res := webScan(client, []byte{1, 2, 3}).AssertOK().
-		AssertSee("INDOMARET").
-		AssertSee("29395").
-		AssertSee("AQUA 600ML").
-		AssertSee("QRIS").
-		AssertSee("2026-11-05").
-		AssertSee(`name="photo"`).
-		AssertSee("scan")
-
+	webScan(client.WithoutRedirects(), []byte{1, 2, 3}).AssertRedirect("/scan")
 	photo, err := model.Query[models.Photo]().WhereEq("user_id", user.ID).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	res.AssertSee(`<input type="hidden" name="photo" value="` + photo.ID + `">`)
 	client.Disk("uploads").AssertExists(photo.Filename)
+
+	client.Get("/scan").AssertOK().
+		AssertInertia("Scan").
+		AssertFlash("draft.pihak", "INDOMARET").
+		AssertFlash("draft.amount", "29395").
+		AssertFlash("draft.items.0.nama", "AQUA 600ML").
+		AssertFlash("draft.dompet", "QRIS").
+		AssertFlash("draft.tanggal", "2026-11-05").
+		AssertFlash("draft.photoId", photo.ID).
+		AssertFlash("draft.photo", photo.ID).
+		AssertFlash("draft.source", "scan").
+		AssertFlash("draft.arah", "out")
 }
 
-func TestScanUploadAIFailureShowsEmptyFormWithWarning(t *testing.T) {
-	client, _, ai := webScanUser(t)
-	client.TravelTo(time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC))
-	ai.answer = func(int) (map[string]any, error) { return nil, nil }
-
-	webScan(client, []byte{1, 2, 3}).AssertOK().
-		AssertSee("AI failed to read the receipt").
-		AssertSee(`name="amount"`).
-		AssertSee(`name="photo"`).
-		AssertSee(`<input type="number" name="amount" min="0" step="1" value="0" required data-manual="1"`).
-		AssertSee(`<input type="date" name="tanggal" value="2026-11-10" required`)
-}
-
-func TestScanPageHasTheUploadForm(t *testing.T) {
+func TestScanPageProps(t *testing.T) {
 	client, _ := webUser(t, "budi")
 
-	res := client.Get("/scan").AssertOK().
-		AssertSee(`type="file"`).
-		AssertSee("scan-upload").
-		AssertSee("<title>Scan receipt · Wangku</title>")
-	assertFragments(t, "scan page", res.Body,
-		`<h1 class="text-xl font-bold mb-4">Scan receipt</h1>`,
-		`<div class="grid lg:grid-cols-2 gap-8 items-start">`,
-		`<form hx-post="/scan-upload" hx-target="#hasil" enctype="multipart/form-data" class="space-y-3">`,
-		`<input type="file" name="photo" accept="image/*" capture="environment" required`,
-		`class="w-full bg-w-surface border border-w-halo rounded-lg px-3 py-2 text-w-soft file:mr-3 file:rounded-md file:border-0 file:bg-w-brand file:px-3 file:py-1.5 file:text-white file:text-sm file:font-semibold">`,
-		`<button type="submit" class="bg-w-brand text-white rounded-lg px-4 py-2 font-semibold hover:bg-w-brand-strong">`,
-		`<span class="flex items-center justify-center gap-2"><i data-lucide="scan-line" class="w-5 h-5"></i> Read receipt</span>`,
-		`<p class="text-xs text-w-faint mt-3">JPG, PNG or WebP up to 10MB. The AI drafts the form — nothing saves until you check it.</p>`,
-		`<div id="hasil" class="lg:border-l lg:border-w-halo lg:pl-8"></div>`,
-	)
-	assertCSRFWired(t, res.Body)
+	client.Get("/scan").AssertOK().
+		AssertInertia("Scan").
+		AssertTitle("Scan receipt · Wangku").
+		AssertPropMissing("values")
+	res := client.Get("/scan").AssertInertia("Scan")
+	if n := len(res.Prop[[]map[string]any]("categories")); n == 0 {
+		t.Errorf("categories = %d, want the user's", n)
+	}
 }
 
-func TestScanUploadMatchesBunMarkup(t *testing.T) {
+func TestScanUploadItemsFillMissingSubtotals(t *testing.T) {
 	client, _, ai := webScanUser(t)
 	ai.answer = func(int) (map[string]any, error) {
 		receipt := goodReceipt()
@@ -113,45 +97,41 @@ func TestScanUploadMatchesBunMarkup(t *testing.T) {
 		return receipt, nil
 	}
 
-	res := webScan(client, []byte{1, 2, 3}).AssertOK().
-		AssertDontSee("<html").
-		AssertDontSee("<title>")
-	if !strings.HasPrefix(strings.TrimSpace(res.Body), `<div class="mt-4">`) {
-		t.Errorf("partial starts %.60q, want the mt-4 wrapper", strings.TrimSpace(res.Body))
-	}
-	assertFragments(t, "scan result", res.Body,
-		`el.scrollIntoView({ behavior: "smooth", block: "start" });`,
-		`<input type="hidden" name="source" value="scan">`,
-		`<input type="number" name="amount" min="0" step="1" value="29395" required data-manual="1"`,
-		`<input type="text" name="pihak" value="INDOMARET"`,
-		`<input type="text" name="dompet" value="QRIS"`,
-		`<details class="bg-w-sunken border border-w-halo rounded-2xl p-4" open>`,
-		`<input name="items[0][nama]" value="AQUA 600ML"`,
-		`<input name="items[0][line_total]" type="number" step="1" min="0" value="3500"`,
-		`<input name="items[1][line_total]" type="number" step="1" min="0" value="8000"`,
-		`<input name="items[2][unit_price]" type="number" step="1" min="0" value=""`,
-		`<input name="items[2][line_total]" type="number" step="1" min="0" value="0"`,
-		`<form method="post" action="/trx" class="space-y-4" id="tx-form">`,
-		`<input type="hidden" name="_token" value="`,
-	)
-	if strings.Contains(res.Body, "Receipt attached") {
-		t.Errorf("a scan draft links no saved photo")
-	}
+	webScan(client, []byte{1, 2, 3}).AssertOK().AssertInertia("Scan").
+		AssertFlash("draft.items.0.line_total", "3500").
+		AssertFlash("draft.items.1.line_total", "8000").
+		AssertFlash("draft.items.1.unit_price", "4000").
+		AssertFlash("draft.items.2.unit_price", "").
+		AssertFlash("draft.items.2.line_total", "0")
+}
+
+func TestScanUploadAIFailureFlashesAnEmptyDraftWithWarning(t *testing.T) {
+	client, _, ai := webScanUser(t)
+	client.TravelTo(time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC))
+	ai.answer = func(int) (map[string]any, error) { return nil, nil }
+
+	webScan(client, []byte{1, 2, 3}).AssertOK().AssertInertia("Scan").
+		AssertFlash("draft.warnings.0", "AI failed to read the receipt").
+		AssertFlash("draft.amount", "0").
+		AssertFlash("draft.tanggal", "2026-11-10").
+		AssertFlash("draft.items", []any{})
 }
 
 func TestScanUploadNeedsAPhotoUpTo10MB(t *testing.T) {
 	client, _, ai := webScanUser(t)
+	back := client.WithoutRedirects().WithHeader("Referer", "http://localhost/scan")
 
-	const choose = `<p class="text-w-expense">Choose a receipt photo first.</p>`
-	client.Upload("/scan-upload", nil).AssertOK().AssertSee(choose)
-	client.Upload("/scan-upload", nil, webtest.File{Field: "other", Name: "x.jpg", Content: []byte{1}}).AssertOK().AssertSee(choose)
-	webScan(client, []byte{}).AssertOK().AssertSee(choose)
-	webScan(client, make([]byte, 11<<20)).AssertOK().AssertSee(`<p class="text-w-expense">Photo must be at most 10MB.</p>`)
+	const choose = "Choose a receipt photo first."
+	back.Upload("/scan-upload", nil).AssertRedirect("/scan").AssertInvalidMessage("photo", choose)
+	back.Upload("/scan-upload", nil, webtest.File{Field: "other", Name: "x.jpg", Content: []byte{1}}).
+		AssertRedirect("/scan").AssertInvalidMessage("photo", choose)
+	webScan(back, []byte{}).AssertRedirect("/scan").AssertInvalidMessage("photo", choose)
+	webScan(back, make([]byte, 11<<20)).AssertRedirect("/scan").AssertInvalidMessage("photo", "Photo must be at most 10MB.")
 	if ai.calls != 0 {
 		t.Errorf("AI called %d times, want 0", ai.calls)
 	}
 
-	webScan(client, make([]byte, 10<<20)).AssertOK().AssertSee("INDOMARET")
+	webScan(client, make([]byte, 10<<20)).AssertOK().AssertInertia("Scan").AssertFlash("draft.pihak", "INDOMARET")
 }
 
 // Web and API scans share one limit per user, as in Bun.
@@ -162,12 +142,37 @@ func TestScanUploadSharesTheAPIRateLimit(t *testing.T) {
 	for range 20 {
 		scanPhoto(api, []byte{1}).AssertOK()
 	}
-	webScan(client, []byte{1}).AssertOK().
-		AssertSee("Too many scans, try again later").
-		AssertSee(`name="photo"`)
+	webScan(client, []byte{1}).AssertOK().AssertInertia("Scan").
+		AssertFlash("draft.warnings.0", "Too many scans, try again later")
 	if ai.calls != 20 {
 		t.Errorf("AI called %d times, want 20", ai.calls)
 	}
+}
+
+// Review Focus 5: a scanned slip that fails to save goes back to the scan
+// page with the message under its field, and the photo stays unlinked and
+// stored for the next try.
+func TestScannedSlipValidationFailureKeepsThePhoto(t *testing.T) {
+	client, user, _ := webScanUser(t)
+	webScan(client.WithoutRedirects(), []byte{1, 2, 3}).AssertRedirect("/scan")
+	photo, err := model.Query[models.Photo]().WhereEq("user_id", user.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost/scan").
+		Post("/trx", url.Values{"arah": {"out"}, "tanggal": {"2026-11-05"}, "amount": {"abc"}, "photo": {photo.ID}, "source": {"scan"}}).
+		AssertRedirect("/scan").
+		AssertInvalidMessage("amount", "Amount must be a whole number, 0 or more.")
+
+	kept, err := model.Query[models.Photo]().WhereEq("id", photo.ID).First(client.Context())
+	if err != nil {
+		t.Fatalf("photo row gone: %v", err)
+	}
+	if !kept.Temp {
+		t.Errorf("photo = %+v, want it still temporary (unlinked)", kept)
+	}
+	client.Disk("uploads").AssertExists(kept.Filename)
 }
 
 func TestScanAndRecapSendGuestsToLogin(t *testing.T) {

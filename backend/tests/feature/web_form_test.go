@@ -377,26 +377,3 @@ func TestDeleteFromTheEditSlipGoesHome(t *testing.T) {
 	}
 	client.Get("/").AssertInertia("Home").AssertFlash("toast", "Entry deleted.")
 }
-
-// The scan page is still a plain html/template form: without X-Inertia a
-// rejected save keeps the 400 "Failed to save" page and its message.
-func TestPlainFormRejectionKeepsTheFailedPage(t *testing.T) {
-	client, user := webUser(t, "budi")
-
-	client.Post("/trx", url.Values{"tanggal": {"bukan-tanggal"}, "amount": {"1"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee("Failed to save").
-		AssertSee("Enter a valid date.").
-		AssertSee(`<a href="/baru" class="text-w-brand underline">try again</a>`)
-	client.Post("/trx", url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "photo": {"someone-elses"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee("The attached receipt photo is not available.").
-		AssertSee(`<a href="/" class="text-w-brand underline">back</a>`)
-
-	in := webTx()
-	upsert(t, client, user, in)
-	client.Post("/trx/"+in.ID, url.Values{"tanggal": {"x"}, "amount": {"1"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee("Enter a valid date.").
-		AssertDontSee("try again")
-}

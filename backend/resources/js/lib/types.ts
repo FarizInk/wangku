@@ -132,3 +132,14 @@ export type SlipProps = {
 export type CreateProps = SharedProps & SlipProps;
 
 export type EditProps = SharedProps & SlipProps & { id: string };
+
+/** What a scan read, flashed to the Scan page: the slip's values plus the photo and the AI's warnings. */
+export type ScanDraft = TxValues & {
+    photoId: string;
+    warnings: string[];
+};
+
+export type ScanProps = SharedProps & {
+    categories: SlipCategory[];
+    wallets: string[];
+};
