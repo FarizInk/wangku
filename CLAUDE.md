@@ -92,12 +92,15 @@ style without updating the spec — implementations may not drift from
   colors (hex/rgb/named) in component CSS for core UI (category hue chips /
   bars are the allowed exception, see `design/02-tokens.md`).
 - Both light and dark modes must be checked for any UI change (dev preview:
-  toggle via the header button; boot script reads
+  toggle via the Theme button in the sidebar / phone band; boot script reads
   `localStorage("w-theme")`).
 - Motion uses the single easing curve token (`--w-ease`) — use `var(--w-ease)` and
   copy existing component keyframes, don't invent new easings.
-- Anything user-tappable is ≥ 44px (40px only for dense inline-edit inputs);
-  inputs have 12px vertical padding on the `sunken` fill (see `design/03-components.md`).
+- Anything user-tappable is ≥ 44px (40px only for dense inline-edit inputs).
+- Web inputs use the shared pill fields in `resources/css/base.css`
+  (`.field` / `.field-input`, `.dense` for 40px): 48px, fully rounded, 1.5px
+  border on all four sides, `--w-sheet` fill. Never a sunken fill or a
+  bottom-only rule — that look was rejected (see `design/06-web.md`).
 
 ## Pitfalls (learned the hard way)
 
