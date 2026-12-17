@@ -159,7 +159,7 @@
     }
 
     .net dd span {
-        padding-bottom: 2px;
+        padding-bottom: 4px;
         border-bottom: 3px double currentColor;
     }
 

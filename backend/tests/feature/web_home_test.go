@@ -5,6 +5,7 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -212,7 +213,18 @@ func TestGuestHomeIsTheLanding(t *testing.T) {
 	tests.New(t).Get("/").AssertOK().
 		AssertInertia("Landing").
 		AssertProp("auth.user", nil).
-		AssertProp("appName", "Wangku")
+		AssertProp("appName", "Wangku").
+		// No APK uploaded yet: the download shows as coming soon.
+		AssertProp("apkAvailable", false)
+}
+
+func TestLandingLinksTheAPKOnceUploaded(t *testing.T) {
+	client := tests.New(t)
+	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Get("/").AssertOK().AssertInertia("Landing").AssertProp("apkAvailable", true)
 }
 
 func TestDeleteSoftDeletesOwnTransaction(t *testing.T) {
@@ -260,6 +272,41 @@ func TestDeleteFromAnInertiaVisitGoesBack(t *testing.T) {
 		t.Fatalf("status = %d, want a redirect", res.Status)
 	}
 	res.AssertRedirect("/?month=2026-10")
+	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
+		t.Errorf("tx = %+v, want deleted", tx)
+	}
+}
+
+// Home deletes with Inertia's router.post, which sends the XSRF-TOKEN
+// cookie back as X-XSRF-TOKEN. Without Sec-Fetch-Site (plain HTTP, older
+// browsers) that header is what passes CSRF; without it nothing is deleted.
+func TestHomeDeleteNeedsTheXSRFHeader(t *testing.T) {
+	client, user := webUser(t, "budi")
+	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
+	in := webTx()
+	upsert(t, client, user, in)
+
+	page := client.Get("/").AssertOK().AssertInertia("Home")
+	var xsrf string
+	for _, c := range (&http.Response{Header: page.Header}).Cookies() {
+		if c.Name == "XSRF-TOKEN" {
+			xsrf, _ = url.QueryUnescape(c.Value)
+		}
+	}
+	if xsrf == "" {
+		t.Fatal("Home sets no XSRF-TOKEN cookie")
+	}
+	visit := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site").WithHeader("X-Inertia", "true")
+
+	visit.Post("/trx/"+in.ID+"/delete", nil).AssertStatus(http.StatusForbidden)
+	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || tx.Deleted {
+		t.Fatalf("tx = %+v, want it kept without a token", tx)
+	}
+
+	res := visit.WithHeader("X-XSRF-TOKEN", xsrf).Post("/trx/"+in.ID+"/delete", nil)
+	if res.Status != http.StatusFound && res.Status != http.StatusSeeOther {
+		t.Fatalf("status = %d, want a redirect", res.Status)
+	}
 	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
 		t.Errorf("tx = %+v, want deleted", tx)
 	}

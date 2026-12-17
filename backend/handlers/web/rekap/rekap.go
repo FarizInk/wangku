@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf16"
 
 	"go.laravel.com/date"
@@ -121,7 +120,7 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.RenderPage(Props{
 		Month:         month,
-		MonthLabel:    monthTitle(month),
+		MonthLabel:    calendar.MonthTitle(month),
 		Prev:          calendar.ShiftMonth(month, -1),
 		Next:          calendar.ShiftMonth(month, 1),
 		Entries:       entries(statement.Entries),
@@ -136,7 +135,7 @@ func entries(rows []transactions.StatementEntry) []Entry {
 	list := make([]Entry, len(rows))
 	for i, e := range rows {
 		list[i] = Entry{
-			ID: e.ID, Date: e.Tanggal, DateLabel: dayMonth(e.Tanggal),
+			ID: e.ID, Date: e.Tanggal, DateLabel: calendar.DayMonth(e.Tanggal),
 			Title: e.Title, Party: e.Pihak, Wallet: e.Dompet, Direction: e.Arah,
 			Amount: e.Amount, AmountLabel: rupiah.Format(e.Amount),
 			Balance: e.Balance, BalanceLabel: rupiah.Format(e.Balance),
@@ -197,26 +196,6 @@ func trend(month string, spent [6]int64) []Bar {
 	}
 
 	return bars
-}
-
-// monthTitle renders a month as "November 2026".
-func monthTitle(month string) string {
-	t, err := time.Parse("2006-01", month)
-	if err != nil {
-		return month
-	}
-
-	return t.Format("January 2006")
-}
-
-// dayMonth renders a day as the passbook's "03.12".
-func dayMonth(day string) string {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return day
-	}
-
-	return t.Format("02.01")
 }
 
 // hueOf hashes the name as rekap.tsx did: h = h*31 + UTF-16 code unit of

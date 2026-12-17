@@ -52,3 +52,19 @@ func TestIsMonth(t *testing.T) {
 		}
 	}
 }
+
+func TestMonthTitle(t *testing.T) {
+	for in, want := range map[string]string{"2026-11": "November 2026", "2027-01": "January 2027", "nope": "nope"} {
+		if got := MonthTitle(in); got != want {
+			t.Errorf("MonthTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDayMonth(t *testing.T) {
+	for in, want := range map[string]string{"2026-11-05": "05.11", "2026-12-31": "31.12", "nope": "nope"} {
+		if got := DayMonth(in); got != want {
+			t.Errorf("DayMonth(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

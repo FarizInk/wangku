@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/calendar"
@@ -15,7 +16,16 @@ import (
 	"app/models"
 	"app/rupiah"
 	"app/transactions"
+	"app/uploads"
 )
+
+// Landing is the guest page's props: whether the APK can be downloaded yet.
+type Landing struct {
+	APKAvailable bool `json:"apkAvailable"`
+}
+
+// Component names the page file.
+func (Landing) Component() string { return "Landing" }
 
 // Props are the Home page's props.
 type Props struct {
@@ -61,7 +71,12 @@ type Entry struct {
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
-		return inertia.Render("Landing")
+		apk, err := model.Query[models.Setting]().WhereEq("key", uploads.APKSetting).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		return inertia.RenderPage(Landing{APKAvailable: apk})
 	}
 
 	now := date.Now(r).UTC()
@@ -99,7 +114,7 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.RenderPage(Props{
 		Month:      month,
-		MonthLabel: monthTitle(month),
+		MonthLabel: calendar.MonthTitle(month),
 		Prev:       calendar.ShiftMonth(month, -1),
 		Next:       calendar.ShiftMonth(month, 1),
 		Summary:    summary(sum),
@@ -137,7 +152,7 @@ func (d dayLabels) of(day string) string {
 // category, else "Untitled" (spec §16.12).
 func entry(tx transactions.JSON, categoryNames map[string]string, days dayLabels) Entry {
 	e := Entry{
-		ID: tx.ID, Date: tx.Tanggal, DateLabel: dayMonth(tx.Tanggal), DayLabel: days.of(tx.Tanggal),
+		ID: tx.ID, Date: tx.Tanggal, DateLabel: calendar.DayMonth(tx.Tanggal), DayLabel: days.of(tx.Tanggal),
 		Party: text(tx.Pihak), Wallet: text(tx.Dompet), Direction: tx.Arah,
 		Amount: tx.Amount, AmountLabel: rupiah.Format(tx.Amount),
 	}
@@ -156,26 +171,6 @@ func entry(tx transactions.JSON, categoryNames map[string]string, days dayLabels
 	}
 
 	return e
-}
-
-// monthTitle renders a month as "November 2026".
-func monthTitle(month string) string {
-	t, err := time.Parse("2006-01", month)
-	if err != nil {
-		return month
-	}
-
-	return t.Format("January 2006")
-}
-
-// dayMonth renders a day as the passbook's "05.11".
-func dayMonth(day string) string {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return day
-	}
-
-	return t.Format("02.01")
 }
 
 func text(s *string) string {

@@ -76,7 +76,8 @@ export type StatementEntry = Omit<Entry, 'balance' | 'balanceLabel'> & {
     dayLabel?: string;
 };
 
-export type Summary = Closing;
+/** Home's month totals: the same fields as the Recap's closing line. */
+export type MonthTotals = Closing;
 
 export type HomeEntry = Omit<Entry, 'balance' | 'balanceLabel'> & {
     dayLabel: string;
@@ -88,6 +89,6 @@ export type HomeProps = SharedProps & {
     monthLabel: string;
     prev: string;
     next: string;
-    summary: Summary;
+    summary: MonthTotals;
     entries: HomeEntry[];
 };

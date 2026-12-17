@@ -139,8 +139,11 @@ Recap uses the defaults. Props that change it:
 - `onremove(entry)` adds a trailing 44px delete button (Lucide `trash-2`
   16px, `soft`, `out` on hover) and lifts rows to 44px. The button sits
   above the row-wide edit link.
+- `closing` assumes the full Recap columns: it renders only with the Date
+  and Balance columns on and no delete column.
 - Phone, compact: one line per entry (title · detail, amount right,
-  delete), at least 48px tall; day rows become 13px caps bands.
+  delete, all centred on one line), at least 48px tall; day rows become
+  13px caps bands.
 
 ## Home (`/` signed in, `Home.svelte`)
 
@@ -174,7 +177,8 @@ back title → party → category → "Untitled".
 
 ## Landing (`/` guest, `Landing.svelte`)
 
-No props beyond the shared ones; no Shell.
+Props: `apkAvailable` (an APK is uploaded) besides the shared ones; no
+Shell.
 
 - Full-bleed `cover` violet (100dvh) with the rail's guilloche, masked to
   sit at the edges (radial mask, clear centre), and a `cover-rule`
@@ -182,9 +186,17 @@ No props beyond the shared ones; no Shell.
   a passbook cover.
 - Centred plate: the wordmark "Wangku" (h1, `clamp(64px, 12vw, 160px)`,
   800, width 112%, `cover-ink`), one line "Type less. Snap receipts. Know
-  your money." (15px `cover-soft`, ≥ 4.5:1 on cover), and Sign in
-  (`Button` in the tab colours, `--w-tab` / `--w-tab-ink`, with a chevron)
-  to `/login`. The plate rises 8px in once (`--w-base`, `--w-ease`).
+  your money." (15px `cover-soft`, 6.6:1 on cover), then the two ways in,
+  44px, wrapping and centred:
+  - Sign in (`Button` to `/login`, with a chevron) as a `cover-ink` plate
+    with `cover` text (9.8:1). The cover doesn't change with the theme, so
+    neither does the button. Hover fills it `cover-soft`.
+  - Download for Android: a plain `<a href="/unduh/apk">` (a file, not an
+    Inertia page), outlined in `cover-soft` with `cover-ink` text. With no
+    APK uploaded it becomes a disabled span, "Download for Android ·
+    coming soon" in `cover-soft`, with a `cover-rule` outline and the title
+    "The APK is not uploaded yet".
+- The plate rises 8px in once (`--w-base`, `--w-ease`).
 
 ## Legacy: Galaxy mapping (html/template pages until removal)
 

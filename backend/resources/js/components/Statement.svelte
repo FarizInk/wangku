@@ -8,7 +8,8 @@
     // reads as a page. The stamp snippet is inked over the lower right.
     // Variants: `balance={false}` drops the Balance column; `byDay` heads
     // each day's rows with its dayLabel instead of a Date column; `onremove`
-    // adds a delete button to each row.
+    // adds a delete button to each row. `closing` assumes the full Recap
+    // columns, so it is ignored unless the Date and Balance columns are on.
     let {
         heading,
         meta,
@@ -150,7 +151,7 @@
                 {/each}
             </tbody>
         {/if}
-        {#if closing}
+        {#if closing && dates && balance && !onremove}
             <tfoot>
                 <tr class="closing">
                     <td class="date"></td>
@@ -570,8 +571,9 @@
             padding-right: 4px;
         }
 
-        .compact .filler {
-            min-height: 48px;
+        /* The 44px desktop row height would push the text to the cell top. */
+        .removable .row td {
+            height: auto;
         }
 
         .day {
