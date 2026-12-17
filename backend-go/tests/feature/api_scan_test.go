@@ -17,20 +17,36 @@ import (
 
 	"app/bootstrap"
 	"app/models"
+	"app/scan"
 	"app/services"
 	"app/tests"
 )
 
-// fakeAI stands in for 9Router: answer gets the call number (from 1).
+// fakeAI stands in for 9Router: answer gets the call number (from 1). With
+// hang set, every call waits for its context to end, as a 9Router that
+// never answers.
 type fakeAI struct {
 	calls  int
 	answer func(call int) (map[string]any, error)
+	hang   bool
 }
 
 func (f *fakeAI) Extract(ctx context.Context, photo []byte, mime string) (map[string]any, error) {
 	f.calls++
+	if f.hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 
 	return f.answer(f.calls)
+}
+
+// shortAttempts makes each AI attempt time out after d for one test.
+func shortAttempts(t *testing.T, d time.Duration) {
+	t.Helper()
+	prev := scan.AttemptTimeout
+	scan.AttemptTimeout = d
+	t.Cleanup(func() { scan.AttemptTimeout = prev })
 }
 
 func goodReceipt() map[string]any {
@@ -138,6 +154,37 @@ func TestScanAIFailingTwiceFallsBackToEmptyDraft(t *testing.T) {
 			client.Disk("uploads").AssertExists(id + ".jpg")
 		})
 	}
+}
+
+// The scan routes outlive two AI attempts that both run into their deadline
+// and answer Bun's fallback, not the framework's 503. Production timeouts
+// are checked by value; the request runs with 50 ms attempts to stay fast.
+func TestScanOutlivesTwoHangingAIAttempts(t *testing.T) {
+	if got, want := scan.RouteTimeout(), 2*scan.AttemptTimeout; got <= want || got <= 30*time.Second {
+		t.Fatalf("RouteTimeout = %v, want above 2 attempts (%v) and the 30 s default", got, want)
+	}
+	shortAttempts(t, 50*time.Millisecond)
+
+	t.Run("api", func(t *testing.T) {
+		client, ai := scanClient(t)
+		ai.hang = true
+		api, _ := apiUser(t, client, "admin")
+
+		id := scanOnce(t, api, emptyDraft, `["AI failed to read the receipt"]`)
+		if ai.calls != 2 {
+			t.Errorf("AI called %d times, want 2", ai.calls)
+		}
+		client.Disk("uploads").AssertExists(id + ".jpg")
+	})
+	t.Run("web", func(t *testing.T) {
+		client, _, ai := webScanUser(t)
+		ai.hang = true
+
+		webScan(client, []byte{1, 2, 3}).AssertOK().AssertSee("AI failed to read the receipt")
+		if ai.calls != 2 {
+			t.Errorf("AI called %d times, want 2", ai.calls)
+		}
+	})
 }
 
 func TestScanRetriesOnceThenSucceeds(t *testing.T) {

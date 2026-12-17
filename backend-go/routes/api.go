@@ -14,6 +14,7 @@ import (
 	scanapi "app/handlers/api/scan"
 	syncapi "app/handlers/api/sync"
 	transactionsapi "app/handlers/api/transactions"
+	"app/scan"
 )
 
 // API registers the Android/REST routes (served under /api). Routes behind
@@ -38,8 +39,9 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Get("/dompet", dompetapi.Index)
 
 			// Photos up to 10 MB get Bun's 400 from the handler; the form
-			// limit sits above it so they reach the handler at all.
-			route.Post("/scan", scanapi.Store).Limits(web.Limits{Uploads: 32 << 20})
+			// limit sits above it so they reach the handler at all. Two AI
+			// attempts outlast the default 30 s timeout.
+			route.Post("/scan", scanapi.Store).Limits(web.Limits{Uploads: 32 << 20}).Timeout(scan.RouteTimeout())
 
 			route.Get("/sync/pull", syncapi.Pull)
 			// A batch of 500 operations has far more than the default 1000

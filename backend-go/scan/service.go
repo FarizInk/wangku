@@ -30,6 +30,19 @@ const (
 // MaxPhotoBytes is the largest receipt photo the web and the API accept.
 const MaxPhotoBytes = 10 << 20
 
+// AttemptTimeout bounds one AI read, as Bun's AbortController did. A
+// variable so tests can shorten it.
+var AttemptTimeout = 25 * time.Second
+
+// attempts is how many times Run asks the AI: one retry.
+const attempts = 2
+
+// RouteTimeout is the timeout of the routes that scan: every AI attempt run
+// into its deadline plus room for the upload and storage. The framework's
+// 30 s default would answer 503 during the retry, where Bun answered 200
+// with the empty draft and a warning.
+func RouteTimeout() time.Duration { return attempts*AttemptTimeout + 25*time.Second }
+
 // tempTTL is how long an unclaimed photo is kept.
 const tempTTL = 24 * time.Hour
 
@@ -90,8 +103,8 @@ func Run(ctx context.Context, ai Extractor, userID string, photo []byte, mime st
 		return Result{}, err
 	}
 
-	for range 2 {
-		if raw, err := ai.Extract(ctx, photo, mime); err == nil && raw != nil {
+	for range attempts {
+		if raw := extract(ctx, ai, photo, mime); raw != nil {
 			result.Draft = Normalize(raw)
 			return result, nil
 		}
@@ -99,6 +112,18 @@ func Run(ctx context.Context, ai Extractor, userID string, photo []byte, mime st
 	result.Warnings = append(result.Warnings, WarnFailed)
 
 	return result, nil
+}
+
+// extract is one AI read within AttemptTimeout; nil when it failed.
+func extract(ctx context.Context, ai Extractor, photo []byte, mime string) map[string]any {
+	ctx, cancel := context.WithTimeout(ctx, AttemptTimeout)
+	defer cancel()
+	raw, err := ai.Extract(ctx, photo, mime)
+	if err != nil {
+		return nil
+	}
+
+	return raw
 }
 
 func store(ctx context.Context, userID string, photo []byte, mime string) (string, error) {

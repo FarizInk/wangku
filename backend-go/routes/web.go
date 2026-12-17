@@ -26,6 +26,7 @@ import (
 	"app/handlers/web/trx"
 	"app/handlers/web/unduh"
 	"app/models"
+	scanner "app/scan"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -52,8 +53,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/scan", scan.Create)
 		// Photos up to 10 MB get Bun's message from the handler; the form
-		// limit sits above it so they reach the handler at all.
-		route.Post("/scan-upload", scan.Store).Limits(web.Limits{Uploads: 32 << 20})
+		// limit sits above it so they reach the handler at all. Two AI
+		// attempts outlast the default 30 s timeout.
+		route.Post("/scan-upload", scan.Store).Limits(web.Limits{Uploads: 32 << 20}).Timeout(scanner.RouteTimeout())
 
 		route.Get("/rekap", rekap.Show)
 

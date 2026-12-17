@@ -7,7 +7,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
@@ -17,9 +16,6 @@ import (
 
 // Prompt is backend/src/ai/nine-router.ts's SCAN_PROMPT, verbatim.
 const Prompt = `You parse Indonesian receipts. Read the receipt photo and answer with ONLY valid JSON, no markdown: {"merchant":string|null,"tanggal":"YYYY-MM-DD"|null,"total":number|null,"metode_bayar":string|null,"items":[{"nama":string,"qty":number,"unit_price":number,"line_total":number|null}]}. total = the receipt TOTAL including discounts/VAT/rounding, in whole rupiah without thousand separators. items = [] when the receipt has no line items (QRIS/e-wallet/transfer receipts). metode_bayar examples: TUNAI/QRIS/GOPAY/DANA/DEBIT. Missing field → null. Never invent values.`
-
-// timeout bounds one 9Router call, as Bun's AbortController did.
-const timeout = 25 * time.Second
 
 // Extractor reads a receipt photo into the AI's raw JSON object. Any error
 // (or a nil object) counts as a failed read; Run retries once.
@@ -54,7 +50,8 @@ func (NineRouter) Extract(ctx context.Context, photo []byte, mime string) (map[s
 			},
 		}},
 	}
-	res, err := httpclient.Timeout(timeout).Token(cfg.apiKey).JSON(body).EnsureSuccessful().
+	// Run bounds the call with AttemptTimeout through ctx.
+	res, err := httpclient.Token(cfg.apiKey).JSON(body).EnsureSuccessful().
 		Post(ctx, strings.TrimSuffix(cfg.baseURL, "/")+"/chat/completions")
 	if err != nil {
 		return nil, err
