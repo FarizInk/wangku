@@ -1,11 +1,120 @@
-# 06 — Web mapping (CSS vars + Tailwind `w-*`)
+# 06 — Web mapping
 
-What the backend ships today, as the reference implementation of the tokens.
-The web app is the Laravel Go backend (`backend/`): server-rendered
-`html/template` views + htmx. Markup and classes were copied verbatim from
-the retired Bun backend's JSX views — see "Implementation mapping" below.
+The web app is the Laravel Go backend (`backend/`). It is moving page by page
+from server-rendered `html/template` + htmx + Tailwind (the Galaxy mapping,
+now **legacy**) to **Inertia + Svelte 5** in the **passbook** system below.
+Migrated pages: Error, Recap. Until the removal step, unmigrated pages keep
+`layout.html` + `/app.css` and the legacy sections further down still apply
+to them.
 
-## Where things live
+## Passbook system (Inertia + Svelte pages)
+
+The month reads like a printed page of a bank passbook. Tokens are listed in
+`02-tokens.md` ("Web: passbook"); this section says how they are built.
+
+| Piece | Implementation |
+|---|---|
+| tokens | `--w-*` custom properties in `backend/resources/css/tokens.css` (`:root` + `:root.dark`) — **every colour comes from a token**; category hues are `--w-hue-0…6` |
+| base | `backend/resources/css/base.css`: fonts, reset, body type (Archivo 15/20, `tabular-nums`), focus ring, `::selection`, `.figures`, `.sr-only`, reduced motion |
+| fonts | self-hosted through Vite, Latin only, **two files**: Archivo variable (`wdth` + `wght`, text and display) and Doto 800 (dot-matrix figures). Never a CDN |
+| components | `backend/resources/js/components/` — `Statement`, `Stamp`, `MonthStepper`, `CategoryList`, `Button` |
+| layout | `backend/resources/js/layouts/Shell.svelte`, the default layout for every page whose `auth.user` is set (`app.ts` `layout` callback) |
+| styles | component-scoped `<style>` in each `.svelte` file, reading tokens; no utility classes |
+
+Form rules (all pages):
+
+- No card boxes and no shadows on content. The only bordered surface is the
+  statement **sheet** (hairline, 4px radius) — it is the page of the
+  passbook, not a card.
+- Rules are one device pixel: `--w-hair` is `1px`, `0.5px` at ≥ 2dppx. Under
+  a section heading the rule is `ink`; between rows it is `rule`.
+- 4px baseline: every spacing value is a multiple of 4.
+- At most two type sizes per region (statement body 15 + 13; rail 22 + 15).
+- Amounts and dates set in `.figures` (Doto 800, tabular, right-aligned in
+  columns). Statement cells drop the repeated `Rp` of the server's label
+  visually (the sheet header says "amounts in Rp"; screen readers get the
+  full label). Display figures (month net, stamp, categories) keep `Rp`.
+- Money labels always come from the server (`rupiah.Format`); the client
+  never formats Rupiah.
+- One rubber stamp per page at most (`Stamp`): rotated −5°, double border in
+  `--w-stamp`, multiply blend in light, reduced opacity in dark.
+- Section headings: 13px / 700, uppercase, +0.12em, `ink` rule below. No
+  kicker or eyebrow labels above headings.
+- Tap targets ≥ 44px (`--w-tap`).
+- Motion: one curve `--w-ease` = `cubic-bezier(.2,.7,.2,1)`, ≤ 200ms
+  (`--w-fast` 160, `--w-base` 200): hover fills, the category-bar wipe, the
+  toast rise. Nothing moves under `prefers-reduced-motion`.
+
+Theme: the boot script in `resources/views/app.html` reads
+`localStorage("w-theme")` before paint, falls back to
+`prefers-color-scheme`, and sets `html.dark` + `color-scheme`. The Shell's
+toggle flips the class and stores the explicit choice.
+
+## Shell (passbook cover)
+
+`Shell.svelte` frames every signed-in page; guests (landing, login, a
+guest's error page) get the bare page.
+
+- **Desktop (≥ 900px):** a 232px cover rail, sticky full height, `cover`
+  violet with a faint guilloche (two repeating radial gradients in
+  `cover-ink` at 16% opacity, masked to fade out by 70% of the height — CSS
+  only, no request). Wordmark "Wangku" (22px / 800, width 112%). Nav rows
+  44px, 15px / 600, 18px Lucide icons: Home `/`, Record `/baru`, Scan
+  receipt `/scan`, Recap `/rekap`, Get the app `/unduh`; admins also get
+  Admin `/admin` below a hairline. The active row (path prefix; `/` only
+  exact) is a **sheet-coloured tab** (`--w-tab` / `--w-tab-ink`). Bottom
+  cluster above a `cover-rule` hairline: theme toggle, Log out (a plain
+  form posting `/logout` with the token from `<meta name="csrf-token">`),
+  "Signed in as …". Main column padding 32 / 48.
+- **Phone (< 900px):** the cover folds into a 56px band on top (wordmark;
+  Admin for admins, theme, log out as 44px icon buttons) and a bottom nav
+  of the five rows (icon + short label 12px, 48px tall, safe-area padded),
+  active row again a sheet tab. Main padding 20 / 16, with room for the nav.
+- Rail links are plain anchors while pages are still html/template (an
+  Inertia visit can't land on them); Inertia `Link`s are used between
+  migrated pages (month stepper, trend strip).
+- Flash: the toast reads `page.flash.toast` (Inertia flash, not a prop),
+  `role="status"`, ink hairline on `sheet`, dismiss button, gone after 5s.
+
+## Recap (`/rekap`, `Recap.svelte`)
+
+Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
+`prev`/`next`, `entries[]`, `closing`, `categoriesOut[]` / `categoriesIn[]`
+(`share` 0–1 of the largest, 0 when all are 0; `hue` 0–6), `trend[]`.
+
+- **Top row (44px):** `MonthStepper` (two 44px hairline buttons + the month
+  title 28px / 700, width 90%) left; Record (primary `Button`) right. On
+  phones Record lives in the bottom nav only.
+- **Grid:** `1fr 360px`, gap 48 (300px / 32 between 900 and 1200px). Phone:
+  one column, the margin column first.
+- **Statement sheet** (`Statement`): header "Statement" + "N entries ·
+  amounts in Rp" over an `ink` rule; column heads Date · Entry · Out · In ·
+  Balance (11px caps, `soft`); rows 40px with date (`soft` figures), title
+  15px + party · wallet 13px `soft`, Out in `out`, In in `in`, running
+  balance (`out` when negative). Each row opens `/trx/{id}/edit`. Short
+  months are padded with blank ruled lines to four. The last row's rule is
+  `ink`; the closing row (64px) holds "Closing balance", total out, total
+  in, and the net at 22px. A footer carries the note "The balance runs from
+  Rp 0 on the first of the month." and, lower right, the **stamp** ("Kept"
+  or "Overspent", the signed net, "Dec 2026"); no stamp for an empty month.
+  Phone: each row folds into two lines (title · party / date + amount,
+  balance right).
+- **Margin column:** the month net at display size (Doto, 28–44px by
+  container width; `in` when kept, `out` when overspent, `ink` at zero)
+  under "Kept this month" / "Overspent this month" / "Net this month", one
+  summary sentence, then `CategoryList` "Where it went" and "Where it came
+  from": name + total, a 4px bar in the category hue on a `rule` track.
+- **Trend strip:** below the statement, "Six months of spending": six
+  equal cells split by hairlines, each a link to that month's recap — the
+  "48k" figure, a 24px bar (`bar`, the selected month `brand`), the month
+  label.
+- **Empty month:** "No entries this month yet." in the sheet plus blank
+  lines, zero closing, net "Rp 0", "No expenses yet." / "No income yet.",
+  flat trend.
+
+## Legacy: Galaxy mapping (html/template pages until removal)
+
+### Where things live
 
 | Token group | Implementation |
 |---|---|
@@ -16,7 +125,7 @@ the retired Bun backend's JSX views — see "Implementation mapping" below.
 | motion | keyframes + `.w-fade/.w-stagger/.w-icon-pop/.w-motion-sm` in `styles.css` |
 | radius | `rounded-lg (12) / rounded-xl (16) / rounded-2xl (20+)` — used **only** with the token meanings |
 
-## Token table (current values, kept in sync with 02-tokens.md)
+### Token table (current values, kept in sync with 02-tokens.md)
 
 ```css
 :root { color-scheme: light;
@@ -37,7 +146,7 @@ the retired Bun backend's JSX views — see "Implementation mapping" below.
 
 (`--w-sunken` and `--w-danger` are being adopted; see "Drift" below.)
 
-## Theming mechanics
+### Theming mechanics
 
 - Boot script in `layout.html` runs **before paint**: reads
   `localStorage("w-theme")`, falls back to `prefers-color-scheme`, sets
@@ -48,7 +157,7 @@ the retired Bun backend's JSX views — see "Implementation mapping" below.
 - Theme transition: 0.3s on background/color/border for body+header only,
   killed under `prefers-reduced-motion`.
 
-## Shell (ledger rail)
+### Shell (ledger rail)
 
 Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 
@@ -62,7 +171,7 @@ Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
   (`lg:hidden`). Bottom nav is safe-area padded (`pb-[env(safe-area-inset-bottom)]`).
 - Rail bottom cluster: Admin (admin only), divider, theme toggle + Log out.
 
-## Input field (web recipe — replaces the compact style)
+### Input field (web recipe — replaces the compact style)
 
 ```html
 <label class="block">
@@ -83,7 +192,7 @@ Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 - Select: same box + `appearance-none` + chevron icon absolute right.
 - File input: `file:` pill classes (see scan page) on a `bg-w-sunken` zone.
 
-## Classes already in place (reference)
+### Classes already in place (reference)
 
 - Buttons: `bg-w-brand text-white rounded-xl py-2.5 font-semibold
   hover:bg-w-brand-strong active:scale-[.99] transition`
@@ -94,7 +203,7 @@ Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 - Hero: `bg-nebula-950 bg-[radial-gradient(120%_140%_at_20%_0%,#4A2595_0%,#241649_60%)]`
 - Banner/icon buttons follow 03-components (`.w-motion-sm` transitions).
 
-## Known drift (to reconcile)
+### Known drift (to reconcile)
 
 | Drift | Spec | Web today | Action |
 |---|---|---|---|
@@ -104,7 +213,7 @@ Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 | Shadows in dark | darker shadow color | single value | acceptable; revisit only with evidence |
 | Shell layout | ledger rail desktop / bottom nav mobile | slim top bar only | landed 2026-11-10 |
 
-## Implementation mapping (JSX → `html/template`)
+### Implementation mapping (JSX → `html/template`)
 
 Views live in `backend/resources/views/` and are embedded in the binary
 (`resources/resources.go`); handlers render them with `web.View(name, data)`.
@@ -116,7 +225,7 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | `views/home.tsx` | `home.html` (`handlers/web/home`) |
 | `views/form.tsx` | `form.html` + `components/tx_form.html` (shared with the scan prefill) |
 | `views/scan.tsx` | `scan.html`; htmx swaps render fragments `scan.result` / `scan.problem` |
-| `views/rekap.tsx` (+ `KAT_COLORS`) | `rekap.html`; hue classes in `handlers/web/rekap/rekap.go` |
+| `views/rekap.tsx` (+ `KAT_COLORS`) | migrated: `resources/js/pages/Recap.svelte` (hue index from `handlers/web/rekap`, colours `--w-hue-N`) |
 | admin pages in `routes/admin.tsx` | `resources/views/admin/*.html` (`admin/shell.html` = `AdminShell` head) |
 | JSX components / props | `{{template "name" (dict …)}}` partials, typed `Page` structs per handler |
 | `rupiah()` / date label helpers | view funcs `rupiah`, `tanggalLabel` (`bootstrap.Options().ViewFuncs`) |
@@ -126,9 +235,10 @@ Rules: copy class strings, never rebuild them from fragments (Tailwind only
 ships classes it finds literally in `resources/views/**/*.html` and
 `handlers/web/**/*.go`); a view change follows this folder first.
 
-## Build mechanics
+### Build mechanics
 
 `public/app.css` is gitignored → the dev container builds it with
 `docker compose run --rm app npm run css`; the production image runs
-`npm run css` in its build stage. Safelist exists for dynamic category-hue
-classes (`handlers/web/rekap`, formerly KAT_COLORS).
+`npm run css` in its build stage. The hue safelist in `tailwind.config.js`
+is no longer fed by any page (the Recap moved to `--w-hue-N`). Svelte pages
+build with `npm run build` (Vite → `public/build/`).

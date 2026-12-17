@@ -1,6 +1,10 @@
+import '../css/tokens.css';
+import '../css/base.css';
+
 import { createInertiaApp } from '@inertiajs/svelte';
 import { mount } from 'svelte';
 import type { Component } from 'svelte';
+import Shell from './layouts/Shell.svelte';
 
 createInertiaApp({
     resolve: async (name) => {
@@ -12,6 +16,10 @@ createInertiaApp({
 
         return page();
     },
+    // Signed-in pages live in the Shell; guests (landing, login, a guest's
+    // error page) get the bare page.
+    layout: (_name, page) => ((page.props.auth as { user: unknown } | undefined)?.user ? Shell : undefined),
+    serverHead: true,
     setup({ el, App, props }) {
         mount(App, { target: el!, props });
     },

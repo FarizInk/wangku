@@ -59,4 +59,11 @@ func TestSharedAuthUserForSignedInPages(t *testing.T) {
 		AssertStatus(404).
 		AssertInertia("Error").
 		AssertProp("auth.user.username", "budi")
+
+	client.Get("/rekap").
+		AssertOK().
+		AssertInertia("Recap").
+		AssertProp("auth.user.username", "budi").
+		AssertProp("auth.user.is_admin", false).
+		AssertProp("appName", "Wangku")
 }

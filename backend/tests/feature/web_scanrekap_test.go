@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/models"
+	"app/rupiah"
 	"app/services"
 	"app/tests"
 	"app/transactions"
@@ -211,16 +212,22 @@ func TestRecapPerCategoryTotalsExcludeDeleted(t *testing.T) {
 	recapData(t, client, user)
 
 	client.Get("/rekap?month=2026-11").AssertOK().
-		AssertSee("Food").
-		AssertSee("Rp 40.000").
-		AssertSee("Rp 8.000").
-		AssertSee("Salary").
-		AssertSee("Rp 5.000.000").
-		AssertDontSee("777").
-		AssertSee("<title>Recap · Wangku</title>")
+		AssertInertia("Recap").
+		AssertTitle("Recap · Wangku").
+		AssertProp("categoriesOut.0.name", "Food").
+		AssertProp("categoriesOut.0.total", 40000).
+		AssertProp("categoriesOut.0.totalLabel", "Rp 40.000").
+		AssertProp("categoriesOut.1.name", "Transport").
+		AssertProp("categoriesOut.1.totalLabel", "Rp 8.000").
+		AssertProp("categoriesIn.0.name", "Salary").
+		AssertProp("categoriesIn.0.totalLabel", "Rp 5.000.000").
+		AssertProp("closing.out", 48000).
+		AssertProp("closing.outLabel", "Rp 48.000").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("entries", 4) }).
+		AssertDontSee("777")
 }
 
-func TestRecapMatchesBunMarkup(t *testing.T) {
+func TestRecapProps(t *testing.T) {
 	client, user := webUser(t, "budi")
 	recapData(t, client, user)
 	// Another user's spending never shows.
@@ -229,77 +236,112 @@ func TestRecapMatchesBunMarkup(t *testing.T) {
 	// October, uncategorized: the trend's other bar.
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 12000, "2026-10-05" }))
 
-	res := client.Get("/rekap?month=2026-11").AssertOK().AssertDontSee("123")
-	assertFragments(t, "recap", res.Body,
-		`<a href="/rekap?month=2026-10" class="w-9 h-9 flex items-center justify-center text-w-soft hover:bg-w-halo rounded-full text-lg" aria-label="Previous month"><i data-lucide="chevron-left" class="w-5 h-5"></i></a>`,
-		`<span class="font-bold text-sm tracking-widest">NOVEMBER 2026</span>`,
-		`<a href="/rekap?month=2026-12" class="w-9 h-9 flex items-center justify-center text-w-soft hover:bg-w-halo rounded-full text-lg" aria-label="Next month">`,
-		`<div class="grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-8 items-start">`,
-		`<h2 class="text-xs font-semibold text-w-faint uppercase tracking-wide mb-1.5 px-1">Expenses by category</h2>`,
-		`<div class="bg-w-surface rounded-2xl shadow-sm divide-y divide-w-halo w-stagger">`,
-		// Food: 40000 of 48000; violet by the name hash.
-		`<span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300">Food</span>`,
-		`<span class="font-semibold tabular-nums">Rp 40.000</span>`,
-		`<span class="text-xs text-w-faint tabular-nums w-9 text-right">83%</span>`,
-		// Bars are the hue's 600 (design/02-tokens.md), not Bun's dark chip fill.
-		`<div class="h-1.5 rounded-full transition-all duration-700 ease-out bg-violet-600"`,
-		`style="width: 83.33333333333334%"`,
-		`<span class="text-xs text-w-faint tabular-nums w-9 text-right">17%</span>`,
-		`style="width: 16.666666666666664%"`,
-		`<div class="px-4 py-3 flex justify-between font-semibold bg-w-halo rounded-b-2xl">`,
-		`<span class="tabular-nums">Rp 48.000</span>`,
-		`<h2 class="text-xs font-semibold text-w-faint uppercase tracking-wide mb-1.5 px-1">Income by category</h2>`,
-		`<span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">Salary</span>`,
-		`<span class="font-semibold tabular-nums text-w-income">Rp 5.000.000</span>`,
-		`<h2 class="text-xs font-semibold text-w-faint uppercase tracking-wide mb-1.5 px-1">6-month expense trend</h2>`,
-		`<div class="flex items-end gap-2 h-36">`,
+	client.Get("/rekap?month=2026-11").AssertOK().
+		AssertInertia("Recap").
+		AssertDontSee("123").
+		AssertProp("month", "2026-11").
+		AssertProp("monthLabel", "November 2026").
+		AssertProp("prev", "2026-10").
+		AssertProp("next", "2026-12").
+		// Shares are of the largest category; hues by the name hash.
+		AssertProp("categoriesOut", []map[string]any{
+			{"name": "Food", "total": 40000, "totalLabel": "Rp 40.000", "share": 1, "hue": 4},
+			{"name": "Transport", "total": 8000, "totalLabel": "Rp 8.000", "share": 0.2, "hue": 4},
+		}).
+		AssertProp("categoriesIn", []map[string]any{
+			{"name": "Salary", "total": 5000000, "totalLabel": "Rp 5.000.000", "share": 1, "hue": 1},
+		}).
 		// Six months, June to November; November is the selected one.
-		`<span class="text-[10px] text-w-faint">JUN</span>`,
-		`<span class="text-[10px] text-w-faint tabular-nums">12k</span>`,
-		`<div class="w-full rounded-t-md bg-nebula-300/40 dark:bg-nebula-800"`,
-		`style="height: 25%"`,
-		`<span class="text-[10px] text-w-faint tabular-nums">48k</span>`,
-		`<div class="w-full rounded-t-md bg-w-brand"`,
-		`style="height: 100%"`,
-		`style="height: 2%"`,
-		`<span class="text-[10px] font-bold text-w-brand">NOV</span>`,
-	)
-	if strings.Contains(res.Body, `ease-out dark:bg-`) {
-		t.Errorf("a bar uses the chip's dark fill")
-	}
-	if n := strings.Count(res.Body, `<div class="flex-1 flex flex-col items-center justify-end h-full gap-1">`); n != 6 {
-		t.Errorf("trend has %d bars, want 6", n)
-	}
-	if strings.Contains(res.Body, "No expenses yet.") || strings.Contains(res.Body, "No income yet.") {
-		t.Errorf("empty states shown for a month with data")
-	}
-	assertCSRFWired(t, res.Body)
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("trend", 6) }).
+		AssertProp("trend.0", map[string]any{"month": "2026-06", "label": "JUN", "amountLabel": "", "height": 2, "selected": false}).
+		AssertProp("trend.4", map[string]any{"month": "2026-10", "label": "OCT", "amountLabel": "12k", "height": 25, "selected": false}).
+		AssertProp("trend.5", map[string]any{"month": "2026-11", "label": "NOV", "amountLabel": "48k", "height": 100, "selected": true})
 }
 
-func TestRecapEmptyMonthAndUncategorized(t *testing.T) {
+// The statement is Task 2's December: oldest first, a running balance from 0.
+func TestRecapStatementProps(t *testing.T) {
+	client, user := webUser(t, "budi")
+	mk := func(arah, day string, amount int64, title string) {
+		upsert(t, client, user, webTx(func(in *transactions.Input) {
+			in.Arah, in.Tanggal, in.Amount, in.Title, in.Pihak = arah, day, amount, ptrTo(title), ptrTo("Warteg Bu Siti")
+		}))
+	}
+	mk("in", "2026-12-15", 8500000, "December salary")
+	mk("out", "2026-12-05", 210000, "Medicine")
+	mk("in", "2026-12-03", 750000, "Freelance project")
+	mk("out", "2026-12-14", 450000, "Electricity")
+
+	res := client.Get("/rekap?month=2026-12").AssertOK().
+		AssertInertia("Recap").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("entries", 4) }).
+		AssertProp("entries.0.balanceLabel", rupiah.Format(750000)).
+		AssertProp("closing.net", 8590000).
+		AssertProp("closing", map[string]any{
+			"out": 660000, "in": 9250000, "net": 8590000,
+			"outLabel": "Rp 660.000", "inLabel": "Rp 9.250.000", "netLabel": "+Rp 8.590.000",
+		})
+	res.AssertProp("entries.0", map[string]any{
+		"id": res.Prop[string]("entries.0.id"), "date": "2026-12-03", "dateLabel": "03.12",
+		"title": "Freelance project", "party": "Warteg Bu Siti", "wallet": "Tunai", "direction": "in",
+		"amount": 750000, "amountLabel": "Rp 750.000", "balance": 750000, "balanceLabel": "Rp 750.000",
+	})
+	res.AssertProp("entries.2.balance", 90000).
+		AssertProp("entries.2.direction", "out").
+		AssertProp("entries.2.amountLabel", "Rp 450.000")
+}
+
+func TestRecapOfAnEmptyMonth(t *testing.T) {
+	client, user := webUser(t, "budi")
+	recapData(t, client, user)
+
+	client.Get("/rekap?month=2030-01").AssertOK().
+		AssertInertia("Recap").
+		AssertProp("entries", []any{}).
+		AssertProp("closing.net", 0).
+		AssertProp("closing.netLabel", "Rp 0").
+		AssertProp("categoriesOut", []any{}).
+		AssertProp("categoriesIn", []any{}).
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Each("trend", func(bar *webtest.JSON) { bar.Equals("height", 2).Equals("amountLabel", "").Etc() })
+		})
+}
+
+// Every share is 0 when every category totals 0, never a division by zero.
+func TestRecapSharesOfZeroTotals(t *testing.T) {
+	client, user := webUser(t, "budi")
+	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 0, "2026-11-05" }))
+
+	client.Get("/rekap?month=2026-11").AssertOK().
+		AssertProp("categoriesOut", []map[string]any{
+			{"name": "Uncategorized", "total": 0, "totalLabel": "Rp 0", "share": 0, "hue": 4},
+		}).
+		AssertProp("closing.netLabel", "Rp 0")
+}
+
+func TestRecapDefaultMonthAndUncategorized(t *testing.T) {
 	client, user := webUser(t, "budi")
 	client.TravelTo(time.Date(2026, 7, 4, 0, 0, 0, 0, time.UTC))
 
 	// Default month = the clock's; nothing spent yet.
-	res := client.Get("/rekap").AssertOK().
-		AssertSee("JULY 2026").
-		AssertSee(`<div class="px-4 py-4 text-w-soft text-sm">No expenses yet.</div>`).
-		AssertSee(`<div class="px-4 py-4 text-w-soft text-sm">No income yet.</div>`).
-		AssertDontSee("rounded-b-2xl")
-	if n := strings.Count(res.Body, `style="height: 2%"`); n != 6 {
-		t.Errorf("%d minimum-height trend bars, want 6", n)
-	}
+	client.Get("/rekap").AssertOK().
+		AssertProp("month", "2026-07").
+		AssertProp("monthLabel", "July 2026").
+		AssertProp("categoriesOut", []any{}).
+		AssertProp("categoriesIn", []any{})
 	// Not a month: falls back to the clock's.
-	client.Get("/rekap?month=2026-13").AssertOK().AssertSee("JULY 2026")
+	client.Get("/rekap?month=2026-13").AssertOK().AssertProp("month", "2026-07")
 
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 500, "2026-07-02" }))
 	client.Get("/rekap").AssertOK().
-		AssertSee(`text-violet-700 dark:text-violet-300">Uncategorized</span>`).
-		AssertSee(`<span class="text-xs text-w-faint tabular-nums w-9 text-right">100%</span>`).
-		AssertSee(`<span class="text-[10px] text-w-faint tabular-nums">1k</span>`)
+		AssertProp("categoriesOut.0.name", "Uncategorized").
+		AssertProp("categoriesOut.0.hue", 4).
+		AssertProp("categoriesOut.0.share", 1).
+		AssertProp("closing.netLabel", "-Rp 500").
+		AssertProp("trend.5.amountLabel", "1k")
 }
 
-func TestRecapEscapesCategoryNames(t *testing.T) {
+// Names travel raw in the props; Svelte escapes them when it renders.
+func TestRecapKeepsCategoryNamesRaw(t *testing.T) {
 	client, user := webUser(t, "budi")
 	cat := models.Category{UserID: &user.ID, Arah: "out", Nama: `<script>alert(1)</script>`}
 	if err := model.Create(client.Context(), &cat); err != nil {
@@ -308,6 +350,6 @@ func TestRecapEscapesCategoryNames(t *testing.T) {
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.KategoriID = &cat.ID }))
 
 	client.Get("/rekap?month=2026-11").AssertOK().
-		AssertDontSeeHTML(`<script>alert(1)</script>`).
-		AssertSeeHTML(`&lt;script&gt;alert(1)&lt;/script&gt;</span>`)
+		AssertProp("categoriesOut.0.name", `<script>alert(1)</script>`).
+		AssertDontSeeHTML(`<script>alert(1)</script>`)
 }

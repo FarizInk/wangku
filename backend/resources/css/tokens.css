@@ -1,0 +1,111 @@
+/*
+ * Passbook tokens (design/02-tokens.md "Web: passbook"). Every colour the
+ * Svelte pages use comes from these properties; category hues are the one
+ * allowed exception and still live here as --w-hue-0…6.
+ */
+:root {
+    color-scheme: light;
+
+    /* surfaces */
+    --w-cover: #3a1e86;
+    --w-cover-ink: #e9e2ff;
+    --w-cover-soft: #c4b5f0;
+    --w-cover-rule: #5b42a3;
+    --w-ground: #f4f1fb;
+    --w-sheet: #fbfafe;
+    --w-tab: #fbfafe;
+    --w-tab-ink: #3a1e86;
+
+    /* text and rules */
+    --w-ink: #1d1638;
+    --w-soft: #5e5578;
+    --w-rule: #d9d2ec;
+    --w-bar: #c9bfe6;
+
+    /* money */
+    --w-out: #c13a63;
+    --w-in: #1e7a6c;
+
+    /* action */
+    --w-brand: #6d3fd4;
+    --w-brand-strong: #5b32b4;
+    --w-on-brand: #ffffff;
+    --w-link: #6d3fd4;
+    --w-selection: #ddd2f8;
+
+    /* stamp */
+    --w-stamp: #c13a63;
+    --w-stamp-opacity: 0.9;
+    --w-stamp-blend: multiply;
+
+    /* category hues: emerald, sky, amber, rose, violet, teal, orange */
+    --w-hue-0: #059669;
+    --w-hue-1: #0284c7;
+    --w-hue-2: #d97706;
+    --w-hue-3: #e11d48;
+    --w-hue-4: #7c3aed;
+    --w-hue-5: #0d9488;
+    --w-hue-6: #ea580c;
+
+    /* type */
+    --w-font: 'Archivo Variable', system-ui, sans-serif;
+    --w-figures: 'Doto', ui-monospace, monospace;
+
+    /* form */
+    --w-hair: 1px;
+    --w-radius: 8px;
+    --w-radius-sheet: 4px;
+    --w-tap: 44px;
+    --w-rail: 232px;
+    --w-band: 56px;
+
+    /* motion */
+    --w-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --w-fast: 160ms;
+    --w-base: 200ms;
+}
+
+@media (min-resolution: 2dppx) {
+    :root {
+        --w-hair: 0.5px;
+    }
+}
+
+:root.dark {
+    color-scheme: dark;
+
+    --w-cover: #3a1e86;
+    --w-cover-ink: #e9e2ff;
+    --w-cover-soft: #c4b5f0;
+    --w-cover-rule: #5b42a3;
+    --w-ground: #110d1d;
+    --w-sheet: #1a1530;
+    --w-tab: #1a1530;
+    --w-tab-ink: #e9e2ff;
+
+    --w-ink: #ede9f7;
+    --w-soft: #a79fc0;
+    --w-rule: #342b52;
+    --w-bar: #4a3f72;
+
+    --w-out: #f093b1;
+    --w-in: #57c7b4;
+
+    --w-brand: #6d3fd4;
+    --w-brand-strong: #7c4fe0;
+    --w-on-brand: #ffffff;
+    --w-link: #b79cff;
+    --w-selection: #4a3a85;
+
+    --w-stamp: #f093b1;
+    --w-stamp-opacity: 0.72;
+    --w-stamp-blend: normal;
+
+    --w-hue-0: #34d399;
+    --w-hue-1: #38bdf8;
+    --w-hue-2: #fbbf24;
+    --w-hue-3: #fb7185;
+    --w-hue-4: #a78bfa;
+    --w-hue-5: #2dd4bf;
+    --w-hue-6: #fb923c;
+}

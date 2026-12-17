@@ -1,6 +1,4 @@
 <script lang="ts">
-    import '@fontsource/doto/latin-700.css';
-
     let { error }: { error: { status: number; message: string } } = $props();
 </script>
 
@@ -9,45 +7,45 @@
 </svelte:head>
 
 <main class="error">
-    <p class="status">{error.status}</p>
+    <p class="figures status">{error.status}</p>
     <p class="message">{error.message}</p>
     <a href="/">Back to Wangku</a>
 </main>
 
 <style>
-    /* Placeholder colors: Task 3 replaces them with the --w-* tokens. */
-    :global(body) {
-        margin: 0;
-        background: var(--w-ground, #f4f1fb);
-        color: var(--w-ink, #1d1638);
-    }
-
     .error {
-        min-height: 100vh;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        font-family: system-ui, sans-serif;
+        min-height: 100dvh;
+        padding: 32px 16px;
+        text-align: center;
+    }
+
+    /* Inside the Shell the page already has a frame. */
+    :global(.page) .error {
+        min-height: 60dvh;
     }
 
     .status {
-        margin: 0;
-        font-family: 'Doto', monospace;
-        font-weight: 700;
         font-size: 96px;
-        line-height: 1;
+        line-height: 96px;
     }
 
     .message {
-        margin: 0 0 16px;
+        margin-bottom: 16px;
+        color: var(--w-soft);
     }
 
     a {
         display: inline-flex;
         align-items: center;
-        min-height: 44px;
-        color: var(--w-brand, #6d3fd4);
+        min-height: var(--w-tap);
+        color: var(--w-link);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 4px;
     }
 </style>

@@ -1,0 +1,90 @@
+<script lang="ts">
+    import { Link } from '@inertiajs/svelte';
+    import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+
+    // Steps between months (YYYY-MM). An empty prev/next disables that side.
+    let {
+        label,
+        prev,
+        next,
+        href,
+    }: {
+        label: string;
+        prev: string;
+        next: string;
+        href: (month: string) => string;
+    } = $props();
+</script>
+
+<div class="stepper">
+    {#if prev}
+        <Link class="step" href={href(prev)} aria-label="Previous month" preserveScroll>
+            <ChevronLeft strokeWidth={2} />
+        </Link>
+    {:else}
+        <span class="step" aria-disabled="true"><ChevronLeft strokeWidth={2} /></span>
+    {/if}
+    {#if next}
+        <Link class="step" href={href(next)} aria-label="Next month" preserveScroll>
+            <ChevronRight strokeWidth={2} />
+        </Link>
+    {:else}
+        <span class="step" aria-disabled="true"><ChevronRight strokeWidth={2} /></span>
+    {/if}
+    <h1>{label}</h1>
+</div>
+
+<style>
+    .stepper {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .stepper :global(.step) {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: var(--w-tap);
+        height: var(--w-tap);
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: var(--w-radius);
+        background: var(--w-sheet);
+        color: var(--w-ink);
+        transition: border-color var(--w-fast) var(--w-ease);
+    }
+
+    .stepper :global(a.step:hover) {
+        border-color: var(--w-soft);
+    }
+
+    .stepper :global(.step[aria-disabled='true']) {
+        color: var(--w-rule);
+    }
+
+    .stepper :global(.step svg) {
+        width: 16px;
+        height: 16px;
+    }
+
+    h1 {
+        margin-left: 8px;
+        overflow: hidden;
+        font-size: 28px;
+        font-weight: 700;
+        font-stretch: 90%;
+        line-height: 32px;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    @media (max-width: 899.98px) {
+        h1 {
+            font-size: 24px;
+            line-height: 28px;
+        }
+    }
+</style>

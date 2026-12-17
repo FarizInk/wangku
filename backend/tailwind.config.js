@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: "class",
-  // handlers/web/rekap holds the category hue classes (design/02-tokens.md).
+  // Legacy html/template pages only; Svelte pages style with --w-* tokens.
   content: ["./resources/views/**/*.html", "./handlers/web/**/*.go"],
   theme: {
     extend: {

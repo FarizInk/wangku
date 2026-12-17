@@ -1,7 +1,12 @@
 # 02 — Tokens
 
-The vocabulary. Every implementation (web `w-*`, Android `WangkuTheme`) maps
-1:1 to this table. When a value isn't here, it doesn't exist.
+The vocabulary. Every implementation maps 1:1 to these tables. When a value
+isn't here, it doesn't exist.
+
+Two systems live here: **Galaxy** (Android `WangkuTheme`, and the legacy
+html/template web pages until they are migrated) and **Web: passbook** (the
+Inertia + Svelte web pages, see the end of this file and `06-web.md`).
+Android stays Galaxy.
 
 ## Color
 
@@ -101,3 +106,51 @@ Shadow color darkens in dark theme (see 06-web). Cards in dark get a hairline
 | `bar-wipe` | 700 ms ease-out | Summary/budget bars |
 
 Reduced motion: every animated value above renders in its end state instantly.
+
+## Web: passbook
+
+The Inertia + Svelte web pages. CSS custom properties in
+`backend/resources/css/tokens.css`; colours come only from these.
+
+### Colour
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--w-cover` | `#3A1E86` | `#3A1E86` | Passbook cover: rail, phone band, bottom nav |
+| `--w-cover-ink` | `#E9E2FF` | `#E9E2FF` | Text and guilloche on the cover |
+| `--w-cover-soft` | `#C4B5F0` | `#C4B5F0` | Secondary text on the cover (6.6:1) |
+| `--w-cover-rule` | `#5B42A3` | `#5B42A3` | Hairlines and hover fill on the cover |
+| `--w-ground` | `#F4F1FB` | `#110D1D` | Page ground |
+| `--w-sheet` | `#FBFAFE` | `#1A1530` | Statement sheet, buttons, toast |
+| `--w-tab` / `--w-tab-ink` | `#FBFAFE` / `#3A1E86` | `#1A1530` / `#E9E2FF` | Active rail row |
+| `--w-ink` | `#1D1638` | `#EDE9F7` | Text, figures, heading rules |
+| `--w-soft` | `#5E5578` | `#A79FC0` | Secondary text (≥ 6:1 on ground and sheet) |
+| `--w-rule` | `#D9D2EC` | `#342B52` | Row hairlines, bar tracks |
+| `--w-bar` | `#C9BFE6` | `#4A3F72` | Trend bars (unselected) |
+| `--w-out` | `#C13A63` | `#F093B1` | Money out |
+| `--w-in` | `#1E7A6C` | `#57C7B4` | Money in |
+| `--w-brand` | `#6D3FD4` | `#6D3FD4` | Primary button fill (white text 7:1) |
+| `--w-brand-strong` | `#5B32B4` | `#7C4FE0` | Primary hover |
+| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand |
+| `--w-link` | `#6D3FD4` | `#B79CFF` | Links, focus ring |
+| `--w-selection` | `#DDD2F8` | `#4A3A85` | Text selection |
+| `--w-stamp` | `#C13A63` | `#F093B1` | Rubber stamp ink (opacity .9 light / .72 dark) |
+| `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category bars (the allowed exception), slot by name hash |
+
+### Type
+
+Archivo variable (self-hosted, Latin): body 15/20, small 13/16, section
+heading 13/16 700 caps +0.12em, month title 28/32 700 width 90%, wordmark
+22/28 800 width 112%. Doto 800 for figures (`.figures`): statement 16,
+closing net 22, month net 28–44, stamp 20. Tabular numerals everywhere.
+
+### Form
+
+`--w-hair` 1px (0.5px at ≥ 2dppx) · `--w-radius` 8 (buttons, tabs) ·
+`--w-radius-sheet` 4 · `--w-tap` 44 · `--w-rail` 232 · `--w-band` 56 · 4px
+baseline · no shadows.
+
+### Motion
+
+`--w-ease` `cubic-bezier(.2,.7,.2,1)` · `--w-fast` 160ms · `--w-base` 200ms.
+Reduced motion: nothing animates.
