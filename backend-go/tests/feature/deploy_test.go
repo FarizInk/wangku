@@ -5,6 +5,7 @@ package feature_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.laravel.com/httpclienttest"
@@ -40,6 +41,19 @@ func TestTrustedProxyForwardsHTTPS(t *testing.T) {
 	res := client.WithHeader("X-Forwarded-Proto", "https").Get("/login").AssertOK()
 	if c := sessionCookie(t, res.Header); !c.Secure {
 		t.Errorf("session cookie = %+v, want Secure behind https proxy", c)
+	}
+}
+
+// Absolute redirects (signed-in GET /login → home) keep the visitor's https.
+func TestTrustedProxyKeepsHTTPSInAbsoluteRedirects(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": proxyIP}))
+	makeUser(t, client, "admin", "pw123456")
+	viaProxy := client.WithHeader("X-Forwarded-Proto", "https")
+	signIn(viaProxy, "admin", "pw123456").AssertAuthenticated()
+
+	res := viaProxy.WithoutRedirects().Get("/login").AssertFound()
+	if to := res.Header.Get("Location"); !strings.HasPrefix(to, "https://") {
+		t.Errorf("Location = %q, want an https URL", to)
 	}
 }
 
