@@ -21,7 +21,7 @@
     --w-soft: #5e5578;
     --w-rule: #d9d2ec;
     --w-bar: #c9bfe6;
-    /* legacy: the old fill of input fields, kept until the pages restyle */
+    /* legacy: Login still fills its inputs with it */
     --w-sunken: #ece7f7;
 
     /* fields and pills (3.5:1 edge on the sheet, 3.3:1 on the ground) */
@@ -49,11 +49,6 @@
     /* category chip fill: the hue mixed with black so white text is >= 4.5:1 */
     --w-chip-mix: 80%;
 
-    /* stamp */
-    --w-stamp: #c13a63;
-    --w-stamp-opacity: 1;
-    --w-stamp-blend: multiply;
-
     /* category hues: emerald, sky, amber, rose, violet, teal, orange */
     --w-hue-0: #059669;
     --w-hue-1: #0284c7;
@@ -65,7 +60,6 @@
 
     /* type */
     --w-font: 'Archivo Variable', system-ui, sans-serif;
-    --w-figures: 'Doto', ui-monospace, monospace;
 
     /* form */
     --w-hair: 1px;
@@ -124,10 +118,6 @@
     --w-selection: #4a3a85;
 
     --w-chip-mix: 55%;
-
-    --w-stamp: #f093b1;
-    --w-stamp-opacity: 0.85;
-    --w-stamp-blend: normal;
 
     --w-hue-0: #34d399;
     --w-hue-1: #38bdf8;

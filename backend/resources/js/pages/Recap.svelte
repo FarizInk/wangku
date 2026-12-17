@@ -68,7 +68,7 @@
                                 aria-current={bar.selected ? 'page' : undefined}
                                 preserveScroll
                             >
-                                <span class="figures amount">{bar.amountLabel || '–'}</span>
+                                <span class="money amount">{bar.amountLabel || '–'}</span>
                                 <span class="column" aria-hidden="true">
                                     <span class="bar" class:on={bar.selected} style:height="{bar.height}%"></span>
                                 </span>
