@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/apierr"
+	"app/calendar"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -48,7 +49,7 @@ func Options() laravel.Options {
 		Users:     []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views:     resources.Views,
 		ViewFuncs: func(context.Context) template.FuncMap {
-			return template.FuncMap{"rupiah": rupiah.Format}
+			return template.FuncMap{"rupiah": rupiah.Format, "tanggalLabel": calendar.DayLabel}
 		},
 		// Bun titled pages "<title> · Wangku" whatever APP_NAME says.
 		Head: head.Config{Defaults: head.Head{TitleTemplate: "%s · Wangku"}},

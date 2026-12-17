@@ -13,6 +13,7 @@ import (
 	"app/handlers/photos"
 	"app/handlers/web/home"
 	"app/handlers/web/login"
+	"app/handlers/web/trx"
 	"app/models"
 )
 
@@ -30,6 +31,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/login", login.Store)
 	})
 	route.Post("/logout", login.Destroy)
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/baru", trx.Create)
+		route.Post("/trx", trx.Store)
+		route.Get("/trx/{id}/edit", trx.Edit)
+		route.Post("/trx/{id}", trx.Update)
+		route.Post("/trx/{id}/delete", trx.Destroy)
+	})
 
 	// Bearer (Android) or session (web): on the web group so auth.Session
 	// has loaded the session's user before the guard runs. Thumbnail GETs

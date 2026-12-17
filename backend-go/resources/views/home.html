@@ -2,6 +2,95 @@
 
 {{define "head"}}{{head "Home"}}{{end}}
 
-{{/* Placeholder for the signed-in home; the real page is ported from
-   backend/src/views/home.tsx in Task 10. */}}
-{{define "content"}}{{end}}
+{{/* The signed-in home: port of backend/src/views/home.tsx. */}}
+{{define "content"}}
+      <div class="flex items-center justify-between mb-1 px-1">
+        <a href="/?month={{.Prev}}" class="w-9 h-9 flex items-center justify-center text-w-soft hover:bg-w-halo rounded-full text-lg w-motion-sm" aria-label="Previous month"><i data-lucide="chevron-left" class="w-5 h-5"></i></a>
+        <span class="font-bold text-sm tracking-widest">{{.MonthLabel}}</span>
+        <a href="/?month={{.Next}}" class="w-9 h-9 flex items-center justify-center text-w-soft hover:bg-w-halo rounded-full text-lg w-motion-sm" aria-label="Next month"><i data-lucide="chevron-right" class="w-5 h-5"></i></a>
+      </div>
+
+      <div class="bg-nebula-950 bg-[radial-gradient(120%_140%_at_20%_0%,#4A2595_0%,#241649_60%)] text-white rounded-2xl p-5 md:p-6 mb-5 shadow-sm w-fade flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <i data-lucide="trending-down" class="w-5 h-5 text-nebula-200"></i>
+          </div>
+          <div>
+            <div class="text-3xl font-bold tabular-nums tracking-tight">{{rupiah .Keluar}}</div>
+            <div class="text-sm text-nebula-200">spent in {{lower .MonthLabel}}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 md:ml-auto text-sm text-nebula-100/80 tabular-nums">
+          <i data-lucide="trending-up" class="w-4 h-4 text-nebula-300"></i>+ {{rupiah .Masuk}} income
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-8 items-start">
+        <div class="space-y-5 w-stagger">
+          {{range .Days}}
+          <section>
+            <h2 class="text-xs font-semibold text-w-faint uppercase tracking-wide mb-1.5 px-1">{{if eq .Tanggal $.Today}}Today{{else if eq .Tanggal $.Yesterday}}Yesterday{{else}}{{tanggalLabel .Tanggal}}{{end}}</h2>
+            <ul class="bg-w-surface rounded-2xl divide-y divide-w-halo shadow-sm">
+              {{range .Rows}}
+              <li class="flex items-center gap-3 px-4 py-3">
+                <span class="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-lg w-motion-sm {{if eq .Arah "out"}}bg-w-expense-bg text-w-expense{{else}}bg-w-income-bg text-w-income{{end}}">{{if eq .Arah "out"}}out{{else}}in{{end}}</span>
+                <div class="flex-1 min-w-0">
+                  <a href="/trx/{{.ID}}/edit" class="block truncate font-medium leading-snug hover:underline">{{.Label}}</a>
+                  {{with .Subtitle}}<div class="text-xs text-w-faint truncate">{{.}}</div>{{end}}
+                </div>
+                <span class="shrink-0 font-semibold tabular-nums {{if eq .Arah "out"}}text-w-ink{{else}}text-w-income{{end}}">{{rupiah .Amount}}</span>
+                <form method="post" action="/trx/{{.ID}}/delete"
+                      hx-post="/trx/{{.ID}}/delete"
+                      hx-confirm="Delete this transaction?"
+                      hx-target="closest li" hx-swap="outerHTML">
+                  {{csrfField}}
+                  <button type="submit" class="text-w-faint hover:text-w-expense hover:bg-w-expense-bg w-motion-sm p-1.5 rounded-full" aria-label="Delete">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </form>
+              </li>
+              {{end}}
+            </ul>
+          </section>
+          {{else}}
+          <p class="text-w-soft text-sm">No transactions this month yet.</p>
+          {{end}}
+        </div>
+
+        {{/* desktop companion column: this month at a glance */}}
+        <aside class="hidden lg:block lg:sticky lg:top-6 space-y-4">
+          <div class="bg-w-surface rounded-2xl border border-w-halo shadow-sm p-5 w-fade">
+            <h2 class="text-title-sm font-bold mb-3">At a glance</h2>
+            <div class="space-y-2.5 text-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-w-soft">In</span>
+                <span class="font-semibold tabular-nums text-w-income">{{rupiah .Masuk}}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-w-soft">Out</span>
+                <span class="font-semibold tabular-nums">{{rupiah .Keluar}}</span>
+              </div>
+              <div class="border-t border-w-halo pt-2.5 flex items-center justify-between">
+                <span class="text-w-soft">Net</span>
+                <span class="font-bold tabular-nums {{if ge .Net 0}}text-w-income{{else}}text-w-expense{{end}}">{{rupiah .Net}}</span>
+              </div>
+            </div>
+          </div>
+          <div class="bg-w-surface rounded-2xl border border-w-halo shadow-sm p-5">
+            <h2 class="text-title-sm font-bold mb-3">Quick actions</h2>
+            <div class="flex flex-wrap gap-2">
+              <a href="/baru" class="w-motion-sm inline-flex items-center gap-2 bg-w-brand text-white rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-w-brand-strong">
+                <i data-lucide="plus" class="w-4 h-4"></i>Add transaction
+              </a>
+              <a href="/scan" class="w-motion-sm inline-flex items-center gap-2 bg-w-halo rounded-xl px-4 py-2.5 text-sm font-semibold text-w-ink hover:bg-w-brand hover:text-white">
+                <i data-lucide="scan-line" class="w-4 h-4"></i>Scan receipt
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <a href="/baru" class="lg:hidden fixed bottom-24 right-5 bg-w-brand text-white w-14 h-14 rounded-2xl shadow-lg shadow-nebula-600/30 flex items-center justify-center hover:bg-w-brand-strong hover:shadow-xl active:scale-95 transition-all duration-200" aria-label="Add transaction">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+      </a>
+{{end}}
