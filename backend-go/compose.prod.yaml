@@ -3,14 +3,22 @@
 #   docker compose -f compose.prod.yaml logs migrate   # first boot: admin password
 #
 # Secrets and per-host settings live in .env.production (never committed, see
-# the "Production" notes in .env.example). It must set at least:
-#   APP_KEY          docker run --rm wangku-go key:generate --show
-#   APP_URL          the public https URL; production answers only its host
-#   TRUSTED_PROXIES  the reverse proxy's address or CIDR (X-Forwarded-* trust)
+# backend-go/README.md "Production" for the first-deploy order). It sets:
+#   APP_KEY  docker run --rm wangku-go key:generate --show
+#   APP_URL  the public https URL; production answers only its host
+#
+# The reverse proxy runs on the host and reaches the app through the published
+# loopback port, so its connections arrive from this project's network
+# gateway. The network's subnet is pinned so TRUSTED_PROXIES can name exactly
+# that gateway instead of all of 172.16.0.0/12 (any Docker network).
 #
 # Every deploy runs `migrate` (migrations, then the idempotent seeder) to
 # completion before `app` starts serving. The image runs as distroless
 # `nonroot` (65532), which owns /data in the wangku-data volume.
+# Its own project name: the dev compose.yaml in this folder is project
+# "backend-go", and sharing it would mix the two stacks' networks/containers.
+name: wangku-prod
+
 x-app: &app
   build:
     context: .
@@ -35,6 +43,8 @@ x-app: &app
     BROADCAST_CONNECTION: log
     LOG_CHANNEL: stderr
     LOG_LEVEL: info
+    TRUSTED_PROXIES: 172.30.250.1
+    SERVER_SHUTDOWN_TIMEOUT: "20"
   volumes:
     - wangku-data:/data
 
@@ -47,6 +57,9 @@ services:
   app:
     <<: *app
     restart: unless-stopped
+    # Longer than SERVER_SHUTDOWN_TIMEOUT so in-flight requests finish and the
+    # server exits on its own (deployment.md) instead of being killed.
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -59,6 +72,13 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
+          gateway: 172.30.250.1
 
 volumes:
   wangku-data:

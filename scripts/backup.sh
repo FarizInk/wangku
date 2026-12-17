@@ -32,13 +32,21 @@ if [ -n "${DATA_DIR:-}" ]; then
 else
   compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
+  staging="$(mktemp -d)"
+  trap 'rm -rf "$staging" "$DB_OUT.part"' EXIT
+
   compose exec -T app /app/wangku db:backup > "$DB_OUT.part"
   mv "$DB_OUT.part" "$DB_OUT"
 
-  staging="$(mktemp -d)"
-  trap 'rm -rf "$staging"' EXIT
-  # No uploads yet (fresh install) is not an error.
-  if compose cp app:/data/uploads "$staging/uploads" 2>/dev/null; then
+  # A fresh install has no uploads/ yet: skip only that, fail on anything else.
+  if ! compose cp app:/data/uploads "$staging/uploads" 2> "$staging/cp.err"; then
+    if grep -q "Could not find the file" "$staging/cp.err"; then
+      echo "No uploads folder yet; skipping uploads."
+    else
+      cat "$staging/cp.err" >&2
+      exit 1
+    fi
+  else
     tar -czf "$UPLOADS_OUT" -C "$staging" uploads
   fi
 fi

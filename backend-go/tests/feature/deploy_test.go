@@ -4,7 +4,9 @@ package feature_test
 // the app (TRUSTED_PROXIES).
 
 import (
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -94,6 +96,30 @@ func TestHealthCheckCommandProbesHealthz(t *testing.T) {
 
 	client.Command("health:check").AssertSuccessful()
 	probe.AssertSentCount(1)
+}
+
+// Production TrustHosts answers only APP_URL's host, so the probe must send
+// it. The fake doesn't record Host, so a real loopback server checks it.
+func TestHealthCheckCommandSendsAppURLHost(t *testing.T) {
+	var host string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host = r.Host
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(server.Close)
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"SERVER_PORT": port,
+		"APP_URL":     "https://wangku.example.com",
+	}))
+
+	client.Command("health:check").AssertSuccessful()
+	if host != "wangku.example.com" {
+		t.Errorf("Host = %q, want APP_URL's host wangku.example.com", host)
+	}
 }
 
 func TestHealthCheckCommandFailsWhenUnhealthy(t *testing.T) {

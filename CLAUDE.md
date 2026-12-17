@@ -39,7 +39,7 @@ backend/    the previous Bun + Hono backend — still the reference for the API
 android/    Kotlin + Compose client (side-loaded APK)
 design/     Galaxy design language — the source of truth for look & feel
 docs/       superpowers specs, plans and notes
-scripts/    ops helpers (backup.sh; restore steps in backend-go/README.md)
+scripts/    ops helpers (backup.sh, restore.sh — see backend-go/README.md)
 ```
 
 ## Design language
@@ -109,7 +109,11 @@ style without updating the spec — implementations may not drift from
 - `/healthz` runs `Without` the cookie/session/CSRF middleware — otherwise
   every uptime probe writes a `sessions` row.
 - Production `TrustHosts` answers only `APP_URL`'s host (others `400`), and
-  `X-Forwarded-*` count only from `TRUSTED_PROXIES` — set both on deploy.
+  `X-Forwarded-*` count only from `TRUSTED_PROXIES` (pinned to the prod
+  network gateway in `compose.prod.yaml`).
+- Restoring SQLite: never drop a `wangku.sqlite` next to an old `-wal`; it
+  gets replayed onto the restored file. `scripts/restore.sh` writes empty
+  `-wal`/`-shm` with it.
 - Views in debug mode (`APP_DEBUG=true`) are read from disk; the embedded
   views are used only with debug off.
 - LWW sync compares `updated_at` as **strings**; write tests with explicit

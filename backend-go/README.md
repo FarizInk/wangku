@@ -29,7 +29,7 @@ docker compose run --rm app npm run css            # public/app.css (gitignored;
 docker compose run --rm app go test -count=1 ./...
 docker compose run --rm app go vet ./...
 docker compose run --rm app gofmt -l .
-docker compose run --rm app laravel migrate        # then: laravel db:seed (prints the admin password once)
+docker compose run --rm app laravel migrate --seed # tables + admin (password printed once) + categories
 docker compose up                                  # http://localhost:3000, reloads on .go changes (air)
 ```
 
@@ -54,41 +54,60 @@ The `prod` image is distroless (`static-debian12:nonroot`): the static binary
 and `public/`, running as uid 65532, which owns `/data` in the `wangku-data`
 volume. It sits behind a TLS reverse proxy (e.g. Caddy) on the same host.
 
-1. Create `.env.production` (never committed) next to `compose.prod.yaml`:
+### First deploy (fresh clone)
 
-   ```ini
-   APP_KEY=base64:...                    # docker run --rm wangku-go key:generate --show
-   APP_URL=https://wangku.example.com    # required: other Host headers get 400
-   TRUSTED_PROXIES=172.16.0.0/12         # who may send X-Forwarded-*
-   ```
+Run from `backend-go/`. `.env.production` (never committed) is required by
+`compose.prod.yaml`, and its `APP_KEY` comes from the image, so build the
+image first:
 
-   `TRUSTED_PROXIES` is the proxy's address as the container sees it. A
-   proxy on the host reaching the published port `127.0.0.1:3000` arrives
-   from the Docker bridge gateway (in `172.16.0.0/12`); a proxy container on
-   the same network arrives from its container IP. Without it, every visitor
-   shares the proxy's IP in the login throttle and redirects say `http://`.
+```sh
+docker build -f docker/Dockerfile --target prod -t wangku-go .
+printf 'APP_KEY=%s\nAPP_URL=%s\n' \
+  "$(docker run --rm wangku-go key:generate --show)" \
+  "https://wangku.example.com" > .env.production
+chmod 600 .env.production
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml logs migrate   # admin password, shown once
+```
 
-2. Start it:
+`APP_URL` is required: production answers only its host (others get `400`).
+Sign in as `admin` and **change the password right away** (Admin panel →
+Users → reset your own password; you are signed out and sign in with the new
+one): the generated one stays readable in the `migrate` container's logs
+until you remove that container (`docker compose -f compose.prod.yaml rm -f
+migrate`; the next deploy recreates it without a password, because the seeder
+only creates the admin on an empty database).
 
-   ```sh
-   docker compose -f compose.prod.yaml up -d --build
-   docker compose -f compose.prod.yaml logs migrate   # first deploy: admin password, shown once
-   ```
+Later deploys: `git pull && docker compose -f compose.prod.yaml up -d --build`.
 
-   Each `up` runs the one-shot `migrate` service first
-   (`migrate --force --seed`: migrations, then the idempotent seeder, which
-   creates the admin and default categories only on an empty database); `app`
-   starts only after it succeeds. `compose.prod.yaml` sets the non-secret
-   settings: `APP_ENV=production`, `SESSION_SECURE_COOKIE=true`, the
-   `wangku_session` cookie, `CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`.
+Each `up` runs the one-shot `migrate` service first (`migrate --force
+--seed`: migrations, then the idempotent seeder, which creates the admin and
+default categories only on an empty database); `app` starts only after it
+succeeds. `compose.prod.yaml` sets the non-secret settings: `APP_ENV=production`,
+`SESSION_SECURE_COOKIE=true`, the `wangku_session` cookie,
+`CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`, and a 30 s
+`stop_grace_period` above the server's 20 s `SERVER_SHUTDOWN_TIMEOUT`, so
+requests finish and SQLite closes cleanly on `stop`.
 
-3. Reverse proxy, e.g. Caddy:
+### Reverse proxy and trusted proxies
 
-   ```
-   wangku.example.com {
-     reverse_proxy 127.0.0.1:3000
-   }
-   ```
+```
+wangku.example.com {
+  reverse_proxy 127.0.0.1:3000
+}
+```
+
+The app publishes only `127.0.0.1:3000`. A proxy on the host reaches it
+through Docker's port forwarding, so its connections arrive from the
+project network's gateway. `compose.prod.yaml` pins that network to
+`172.30.250.0/24` and sets `TRUSTED_PROXIES=172.30.250.1`: only the gateway
+may send `X-Forwarded-For`/`-Proto`, so `r.IP()` (the login throttle key)
+is the visitor and redirects stay `https://`. Trusting the whole
+`172.16.0.0/12` would also work but trusts every Docker network on the host.
+If that subnet clashes with another network on the VPS, change the subnet,
+gateway and `TRUSTED_PROXIES` together. A proxy running as a container on
+another network needs its own address in `TRUSTED_PROXIES` (edit it in
+`compose.prod.yaml`) instead.
 
 The container healthcheck runs `/app/wangku health:check`, which GETs
 `/healthz` over loopback with `APP_URL`'s Host (no shell or curl in the
@@ -101,18 +120,15 @@ app's `db:backup` command: a `VACUUM INTO` snapshot, safe while serving) and
 `backup/uploads-<stamp>.tar.gz`, keeping 14 days. Restore:
 
 ```sh
-docker compose -f compose.prod.yaml stop app
-# the file must be owned by the image's nonroot user (65532)
-tar --owner=65532 --group=65532 --numeric-owner -C backup/ \
-    --transform 's/.*/wangku.sqlite/' -cf - wangku-<stamp>.sqlite \
-  | docker compose -f compose.prod.yaml cp -a - app:/data
-tar --owner=65532 --group=65532 --numeric-owner -C <unpacked uploads parent> -cf - uploads \
-  | docker compose -f compose.prod.yaml cp -a - app:/data
-docker compose -f compose.prod.yaml start app
+../scripts/restore.sh ../backup/wangku-<stamp>.sqlite [../backup/uploads-<stamp>.tar.gz]
 ```
 
-(GNU tar flags; on macOS use `--uid 65532 --gid 65532 --no-xattrs` and
-rename the snapshot first.)
+It stops `app`, copies the files into `/data` owned by uid 65532, and starts
+it again. Together with the database it writes **empty**
+`wangku.sqlite-wal` / `-shm`: a WAL left over from the old database (after a
+crash, or a stop that outlived the grace period) would otherwise be replayed
+onto the restored file when SQLite next opens it, silently mixing the old
+database's pages into the backup.
 
 ### Memory
 

@@ -12,7 +12,7 @@ backend/     the previous Bun + Hono backend; reference for the API contract unt
 android/     Android client (see android/README-ANDROID.md)
 design/      Galaxy design language — the source of truth for look & feel
 docs/        specs, plans and notes (docs/superpowers/)
-scripts/     backup.sh
+scripts/     backup.sh, restore.sh
 ```
 
 ## Development
@@ -26,6 +26,7 @@ cp .env.example .env
 docker compose run --rm app laravel key:generate
 docker compose run --rm app npm ci && docker compose run --rm app npm run css
 docker compose run --rm app go test -count=1 ./...
+docker compose run --rm app laravel migrate --seed   # admin password printed once
 docker compose up            # http://localhost:3000
 ```
 
@@ -40,7 +41,7 @@ Details (seeding, CSS, framework docs, contract goldens) are in
 | `DATABASE_URL` | — | `sqlite:///data/wangku.sqlite` |
 | `APP_KEY` | — | `key:generate`; cookie/session encryption |
 | `APP_URL` | `http://localhost:3000` | production answers only this host (others `400`) |
-| `TRUSTED_PROXIES` | empty | reverse proxy address/CIDR trusted for `X-Forwarded-*` |
+| `TRUSTED_PROXIES` | empty | reverse proxy address/CIDR trusted for `X-Forwarded-*` (production: pinned network gateway, set in `compose.prod.yaml`) |
 | `SESSION_SECURE_COOKIE` | https-only when the request is https | `true` in production |
 | `SERVER_PORT` | `3000` | |
 
@@ -56,7 +57,8 @@ Details (seeding, CSS, framework docs, contract goldens) are in
 
 On the first deploy the seeder creates an **admin** with a random password,
 printed once (`docker compose -f compose.prod.yaml logs migrate`). Change it
-in the admin panel.
+in the admin panel right after the first sign-in, then
+`docker compose -f compose.prod.yaml rm -f migrate` drops the log.
 
 ## API surface
 
@@ -92,18 +94,18 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
      reverse_proxy 127.0.0.1:3000
    }
    ```
-2. Clone the repo, create `backend-go/.env.production` (`APP_KEY`,
-   `APP_URL`, `TRUSTED_PROXIES` — see `backend-go/README.md`), then:
-   ```bash
-   cd backend-go
-   docker compose -f compose.prod.yaml up -d --build
-   ```
+2. Clone the repo and follow `backend-go/README.md` → "First deploy": build
+   the image, write `backend-go/.env.production` (`APP_KEY` from the image,
+   `APP_URL`), then `docker compose -f compose.prod.yaml up -d`. Change the
+   printed admin password right after the first sign-in. Later deploys:
+   `docker compose -f compose.prod.yaml up -d --build`.
    Each `up` migrates and seeds (idempotent) before the app serves. Data
    lives in the `wangku-data` volume; the container restarts
    `unless-stopped` and has a `/healthz` healthcheck.
 3. Backups: cron `scripts/backup.sh` (example in its header) →
    `backup/wangku-<stamp>.sqlite` + `backup/uploads-<stamp>.tar.gz`, 14 days
-   kept. Restore steps: `backend-go/README.md` → "Backup and restore".
+   kept. Restore: `scripts/restore.sh <wangku-*.sqlite> [uploads-*.tar.gz]`
+   (see `backend-go/README.md` → "Backup and restore").
 
 ## Notes for the Android app
 
