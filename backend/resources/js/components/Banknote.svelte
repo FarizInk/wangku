@@ -63,12 +63,14 @@
 
     .rosette {
         position: absolute;
-        top: -80px;
-        right: -50px;
+        top: -200px;
+        right: -90px;
         width: 400px;
         height: 400px;
         color: var(--w-cover-soft);
         opacity: 0.5;
+        /* Fades out before the side figures, which keep a clean field. */
+        mask-image: linear-gradient(to bottom, black 45%, transparent 75%);
         pointer-events: none;
     }
 
@@ -164,6 +166,7 @@
         .rosette {
             top: -110px;
             right: -110px;
+            mask-image: none;
         }
     }
 </style>
