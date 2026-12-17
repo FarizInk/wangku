@@ -2,7 +2,6 @@ package categories_test
 
 import (
 	"context"
-	"io"
 	"slices"
 	"testing"
 
@@ -10,7 +9,6 @@ import (
 
 	"app/categories"
 	"app/database/factories"
-	"app/database/seeders"
 	"app/models"
 	"app/tests"
 )
@@ -18,7 +16,7 @@ import (
 // setup seeds the default global categories, as a fresh install has.
 func setup(t *testing.T) (*laraveltest.Client, context.Context, models.User) {
 	t.Helper()
-	seeders.Out = io.Discard
+	tests.QuietSeeders(t)
 	client := tests.New(t).Seed("bootstrap")
 
 	return client, client.Context(), client.Create(factories.User)
@@ -159,34 +157,5 @@ func TestRenameGlobalRejectsNameOfAnotherGlobal(t *testing.T) {
 	}
 	if got := names(list(t, ctx, u.ID, ptr("out"))); !slices.Contains(got, "Food & drinks") {
 		t.Errorf("out = %v", got)
-	}
-}
-
-func TestDeleteOwnCategoryRejectsGlobal(t *testing.T) {
-	_, ctx, u := setup(t)
-	mine := create(t, ctx, u.ID, "out", "hapus-aku")
-
-	if err := categories.Delete(ctx, u.ID, mine.ID); err != nil {
-		t.Fatal(err)
-	}
-	out := list(t, ctx, u.ID, ptr("out"))
-	if find(out, "hapus-aku") != nil {
-		t.Error("deleted category still listed")
-	}
-	if err := categories.Delete(ctx, u.ID, out[0].ID); err == nil || err.Error() != "only your own categories can be deleted" {
-		t.Errorf("global: err = %v", err)
-	}
-}
-
-func TestDeleteOtherUsersCategoryRejected(t *testing.T) {
-	client, ctx, u := setup(t)
-	sari := client.Create(factories.User)
-	hers := create(t, ctx, sari.ID, "out", "milik-sari")
-
-	if err := categories.Delete(ctx, u.ID, hers.ID); err == nil {
-		t.Error("another user deleted the category")
-	}
-	if find(list(t, ctx, sari.ID, ptr("out")), "milik-sari") == nil {
-		t.Error("category gone")
 	}
 }

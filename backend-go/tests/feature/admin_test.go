@@ -6,7 +6,6 @@ package feature_test
 // against Bun's.
 
 import (
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,7 +17,6 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
-	"app/database/seeders"
 	"app/models"
 	"app/tests"
 	"app/transactions"
@@ -28,7 +26,7 @@ import (
 // them in through the real login form.
 func adminClient(t *testing.T) (*laraveltest.Client, models.User) {
 	t.Helper()
-	seeders.Out = io.Discard
+	tests.QuietSeeders(t)
 	client := tests.New(t).Seed("bootstrap")
 	admin := makeUser(t, client, "boss", "pw123456")
 	if _, err := model.Query[models.User]().WhereEq("id", admin.ID).Update(client.Context(), map[string]any{"role": "admin"}); err != nil {

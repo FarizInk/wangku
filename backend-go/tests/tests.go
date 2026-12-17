@@ -1,11 +1,13 @@
 package tests
 
 import (
+	"io"
 	"testing"
 
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
+	"app/database/seeders"
 )
 
 // Env is the environment every test client runs with.
@@ -38,4 +40,12 @@ func OnDatabase(t testing.TB, path string, with ...laraveltest.Option) *laravelt
 	with = append([]laraveltest.Option{laraveltest.Env(Env), laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite://" + path})}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
+}
+
+// QuietSeeders silences the seeders' output (the admin password) for one
+// test.
+func QuietSeeders(t testing.TB) {
+	prev := seeders.Out
+	seeders.Out = io.Discard
+	t.Cleanup(func() { seeders.Out = prev })
 }

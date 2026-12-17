@@ -5,7 +5,6 @@ package feature_test
 // markup.
 
 import (
-	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,7 +14,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
-	"app/database/seeders"
 	"app/models"
 	"app/tests"
 	"app/transactions"
@@ -25,7 +23,7 @@ import (
 // through the real login form; the client then carries their session.
 func webUser(t *testing.T, username string) (*laraveltest.Client, models.User) {
 	t.Helper()
-	seeders.Out = io.Discard
+	tests.QuietSeeders(t)
 	client := tests.New(t).Seed("bootstrap")
 	user := makeUser(t, client, username, "pw123456")
 	signIn(client, username, "pw123456").AssertAuthenticatedAs(&user)

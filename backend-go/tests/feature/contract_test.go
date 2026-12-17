@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -21,7 +22,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
-	"app/database/seeders"
 	"app/tests"
 	"app/tests/feature"
 )
@@ -61,6 +61,9 @@ var contractUsers = []struct {
 	{"carol", "carol-pass-1", true},
 }
 
+// contractGoldens is how many requests scripts/record-contract.sh recorded.
+const contractGoldens = 127
+
 var placeholder = regexp.MustCompile(`\{\{(\w+)\}\}`)
 
 func loadGoldens(t *testing.T) []golden {
@@ -70,8 +73,15 @@ func loadGoldens(t *testing.T) []golden {
 		t.Fatalf("no goldens (run scripts/record-contract.sh): %v", err)
 	}
 	sort.Strings(files)
+	// A golden lost from the folder must fail, not shrink the scenario.
+	if len(files) != contractGoldens {
+		t.Fatalf("%d goldens, want %d", len(files), contractGoldens)
+	}
 	out := make([]golden, 0, len(files))
-	for _, f := range files {
+	for i, f := range files {
+		if want := fmt.Sprintf("%03d-", i+1); !strings.HasPrefix(filepath.Base(f), want) {
+			t.Fatalf("%s: want the number %s (no gaps)", filepath.Base(f), want)
+		}
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -243,9 +253,7 @@ func send(t *testing.T, client *laraveltest.Client, g golden, captures map[strin
 func TestAPIContractMatchesBun(t *testing.T) {
 	goldens := loadGoldens(t)
 	client := tests.New(t)
-	out := seeders.Out
-	seeders.Out = io.Discard
-	t.Cleanup(func() { seeders.Out = out })
+	tests.QuietSeeders(t)
 	client.Seed("bootstrap")
 	for _, u := range contractUsers {
 		user := makeUser(t, client, u.username, u.password)

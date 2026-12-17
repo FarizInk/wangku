@@ -211,9 +211,6 @@ func rupiah(v any) *int64 {
 			n := int64(v)
 			return &n
 		}
-	case int:
-		n := int64(v)
-		return &n
 	}
 
 	return nil
@@ -231,8 +228,6 @@ func qty(v any) float64 {
 		n = parsed
 	case float64:
 		n = v
-	case int:
-		n = float64(v)
 	}
 	if n <= 0 || math.IsInf(n, 0) || math.IsNaN(n) {
 		return 1

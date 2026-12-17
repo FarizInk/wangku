@@ -2,7 +2,6 @@ package feature_test
 
 import (
 	"encoding/json"
-	"io"
 	"maps"
 	"net/http"
 	"slices"
@@ -14,7 +13,6 @@ import (
 	"go.laravel.com/model"
 
 	"app/database/factories"
-	"app/database/seeders"
 	"app/models"
 	"app/tests"
 )
@@ -309,7 +307,7 @@ func ids(t *testing.T, body string) []string {
 }
 
 func TestCategoriesListCreateDuplicate(t *testing.T) {
-	seeders.Out = io.Discard
+	tests.QuietSeeders(t)
 	client := tests.New(t).Seed("bootstrap")
 	api, _ := apiUser(t, client, "budi")
 

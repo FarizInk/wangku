@@ -90,16 +90,6 @@ func RenameGlobal(ctx context.Context, id, nama string) error {
 	return model.Update(ctx, &row, db.Values{"nama": nama})
 }
 
-// Delete removes one of the user's own categories.
-func Delete(ctx context.Context, userID, id string) error {
-	n, err := model.Query[models.Category]().WhereEq("id", id).WhereEq("user_id", userID).Delete(ctx)
-	if err == nil && n == 0 {
-		return errors.New("only your own categories can be deleted")
-	}
-
-	return err
-}
-
 // ErrExists is wrapped by the error for a name already in use.
 var ErrExists = errors.New("already exists")
 
