@@ -1,8 +1,10 @@
 <script lang="ts">
     import type { Category } from '../lib/types';
+    import { initials } from '../lib/banknote';
+    import Chip from './Chip.svelte';
 
-    // Category subtotals with a thin bar each; the bar is the category's
-    // share of the largest one, in its hue.
+    // Category subtotals on a white panel, one chip row each, with a thin bar
+    // that is the category's share of the largest one, in its hue.
     let { heading, items, empty }: { heading: string; items: Category[]; empty: string } = $props();
 </script>
 
@@ -12,8 +14,9 @@
         <ul>
             {#each items as item (item.name)}
                 <li>
+                    <Chip text={initials(item.name)} hue={item.hue} />
                     <span class="name">{item.name}</span>
-                    <span class="figures total">{item.totalLabel}</span>
+                    <span class="money total">{item.totalLabel}</span>
                     <span class="track" aria-hidden="true">
                         <span class="fill" style:width="{item.share * 100}%" style:background="var(--w-hue-{item.hue})"
                         ></span>
@@ -27,9 +30,15 @@
 </section>
 
 <style>
+    .categories {
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
+        overflow: hidden;
+    }
+
     h2 {
-        padding-bottom: 8px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
+        padding: 20px 20px 12px;
         font-size: 13px;
         font-weight: 700;
         line-height: 16px;
@@ -39,21 +48,22 @@
 
     li {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
         gap: 8px 12px;
-        align-items: baseline;
-        padding: 12px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        align-items: center;
+        padding: 12px 20px;
+        border-top: var(--w-hair) solid var(--w-rule);
     }
 
     .name {
         overflow: hidden;
+        font-weight: 600;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
     .track {
-        grid-column: 1 / -1;
+        grid-column: 2 / -1;
         position: relative;
         height: 4px;
         border-radius: 2px;
@@ -76,8 +86,8 @@
     }
 
     .empty {
-        padding: 12px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 12px 20px 16px;
+        border-top: var(--w-hair) solid var(--w-rule);
         color: var(--w-soft);
     }
 </style>

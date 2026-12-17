@@ -1,50 +1,51 @@
 <script lang="ts" generics="T extends StatementEntry">
-    import type { Snippet } from 'svelte';
     import { inertia } from '@inertiajs/svelte';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import type { Closing, StatementEntry } from '../lib/types';
+    import Chip from './Chip.svelte';
 
-    // A printed statement sheet: dated rows with Out / In / Balance, an
-    // optional closing line, and blank ruled lines so a short month still
-    // reads as a page. The stamp snippet is inked over the lower right.
-    // Variants: `balance={false}` drops the Balance column; `byDay` heads
-    // each day's rows with its dayLabel instead of a Date column; `onremove`
-    // adds a delete button to each row. `closing` assumes the full Recap
-    // columns, so it is ignored unless the Date and Balance columns are on.
+    // A list of dated rows on a white panel: date, chip, title with detail,
+    // signed amount and (Recap) the running balance, with an optional closing
+    // line. Variants: `balance={false}` drops the Balance; `byDay` heads each
+    // day's rows with its dayLabel instead of a Date column; `onremove` adds a
+    // delete button to each row. `chip` gives a row's chip (default: its
+    // direction). `closing` is shown only with the Date and Balance on.
     let {
         heading,
         meta,
         entries,
         closing,
         empty,
-        minRows = 4,
         balance = true,
         byDay = false,
         editHref = (entry: T) => `/trx/${entry.id}/edit`,
         detail = (entry: T) => [entry.party, entry.wallet].filter(Boolean).join(' · '),
+        chip = (entry: T) => ({ text: entry.direction === 'out' ? 'OUT' : 'IN', direction: entry.direction }),
         onremove,
         note,
-        stamp,
     }: {
         heading: string;
         meta: string;
         entries: T[];
         closing?: Closing;
         empty: string;
-        minRows?: number;
         balance?: boolean;
         byDay?: boolean;
         editHref?: (entry: T) => string;
         detail?: (entry: T) => string;
+        chip?: (entry: T) => { text: string; hue?: number; direction?: 'out' | 'in' };
         onremove?: (entry: T) => void;
         note?: string;
-        stamp?: Snippet;
     } = $props();
 
-    const filled = $derived(entries.length || 1);
-    const blanks = $derived(Math.max(minRows - filled, 0));
     const dates = $derived(!byDay);
-    const cols = $derived(3 + Number(dates) + Number(balance) + Number(!!onremove));
+
+    // Desktop columns: [date] chip entry amount [balance] [delete].
+    const columns = $derived(
+        [dates && '72px', '44px', 'minmax(0, 1fr)', 'auto', balance && 'minmax(112px, auto)', onremove && '44px']
+            .filter(Boolean)
+            .join(' '),
+    );
 
     // One group per day when grouped, else a single unlabelled group.
     const groups = $derived.by(() => {
@@ -59,127 +60,86 @@
         return list;
     });
 
-    function sign(n: number | undefined): string {
-        return (n ?? 0) < 0 ? 'out' : '';
-    }
-
-    // The columns are headed in Rupiah, so cells drop the repeated "Rp"
-    // the server's label carries; screen readers still get the full label.
-    function bare(label: string): string {
-        return label.replace(/^([+-]?)Rp\s/, '$1');
-    }
+    const sign = (n: number | undefined) => ((n ?? 0) < 0 ? 'out' : '');
+    const mark = (entry: T) => (entry.direction === 'out' ? '−' : '+');
 </script>
-
-{#snippet figure(label: string)}<span aria-hidden="true">{bare(label)}</span><span class="sr-only">{label}</span
-    >{/snippet}
 
 {#snippet row(entry: T)}
     {@const more = detail(entry)}
-    <tr class="row">
+    {@const c = chip(entry)}
+    <li class="row" class:dates class:removable={!!onremove} style:--cols={columns}>
         {#if dates}
-            <td class="date figures"><time datetime={entry.date}>{entry.dateLabel}</time></td>
+            <time class="date money" datetime={entry.date}>{entry.dateLabel}</time>
         {/if}
-        <td class="entry">
-            <a href={editHref(entry)} use:inertia={{ href: editHref(entry) }}>
-                <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
-            </a>
-        </td>
-        {#if entry.direction === 'out'}
-            <td class="num figures out">{@render figure(entry.amountLabel)}</td>
-            <td class="num blank"></td>
-        {:else}
-            <td class="num blank"></td>
-            <td class="num figures in">{@render figure(entry.amountLabel)}</td>
-        {/if}
+        <span class="chip"><Chip text={c.text} hue={c.hue} direction={c.direction} /></span>
+        <a class="entry" href={editHref(entry)} use:inertia={{ href: editHref(entry) }}>
+            <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
+        </a>
+        <span class="amount money {entry.direction}"
+            ><span class="sr-only">{entry.direction === 'out' ? 'Out' : 'In'} </span>{mark(entry)} {entry.amountLabel}</span
+        >
         {#if balance}
-            <td class="num figures balance {sign(entry.balance)}">{@render figure(entry.balanceLabel ?? '')}</td>
+            <span class="bal money {sign(entry.balance)}"
+                ><span class="sr-only">Balance </span>{entry.balanceLabel ?? ''}</span
+            >
         {/if}
         {#if onremove}
-            <td class="act">
-                <button type="button" aria-label="Delete {entry.title}" onclick={() => onremove(entry)}>
-                    <Trash2 strokeWidth={1.8} />
-                </button>
-            </td>
+            <button type="button" class="remove" aria-label="Delete {entry.title}" onclick={() => onremove(entry)}>
+                <Trash2 strokeWidth={1.8} />
+            </button>
         {/if}
-    </tr>
+    </li>
 {/snippet}
 
-<section class="sheet" class:compact={!balance} class:removable={!!onremove} aria-labelledby="statement-heading">
+<section class="sheet" aria-labelledby="statement-heading">
     <header>
         <h2 id="statement-heading">{heading}</h2>
         <span>{meta}</span>
     </header>
-    <table>
-        <thead>
-            <tr>
-                {#if dates}<th scope="col" class="date">Date</th>{/if}
-                <th scope="col" class="entry">Entry</th>
-                <th scope="col" class="num">Out</th>
-                <th scope="col" class="num">In</th>
-                {#if balance}<th scope="col" class="num balance">Balance</th>{/if}
-                {#if onremove}<td class="act"></td>{/if}
-            </tr>
-        </thead>
-        {#if entries.length}
-            {#each groups as group (group.key)}
-                <tbody>
-                    {#if group.label}
-                        <tr class="day">
-                            <th scope="rowgroup" colspan={cols}>
-                                <time datetime={group.key}>{group.label}</time>
-                            </th>
-                        </tr>
-                    {/if}
-                    {#each group.rows as entry (entry.id)}
-                        {@render row(entry)}
-                    {/each}
-                </tbody>
-            {/each}
-        {:else}
-            <tbody>
-                <tr class="row none">
-                    {#if dates}<td class="date"></td>{/if}
-                    <td class="entry" colspan={cols - Number(dates)}>{empty}</td>
-                </tr>
-            </tbody>
-        {/if}
-        {#if blanks}
-            <tbody aria-hidden="true">
-                {#each { length: blanks } as _}
-                    <tr class="row filler">
-                        <td class="entry" colspan={cols}></td>
-                    </tr>
+
+    {#if entries.length}
+        {#each groups as group (group.key)}
+            {#if group.label}
+                <h3 class="day"><time datetime={group.key}>{group.label}</time></h3>
+            {/if}
+            <ul>
+                {#each group.rows as entry (entry.id)}
+                    {@render row(entry)}
                 {/each}
-            </tbody>
-        {/if}
-        {#if closing && dates && balance && !onremove}
-            <tfoot>
-                <tr class="closing">
-                    <td class="date"></td>
-                    <th scope="row" class="entry">Closing balance</th>
-                    <td class="num figures out"><span class="sr-only">Out </span>{@render figure(closing.outLabel)}</td>
-                    <td class="num figures in"><span class="sr-only">In </span>{@render figure(closing.inLabel)}</td>
-                    <td class="num figures balance {sign(closing.net)}">
-                        <span class="sr-only">Balance </span>{@render figure(closing.netLabel)}
-                    </td>
-                </tr>
-            </tfoot>
-        {/if}
-    </table>
-    {#if note || stamp}
-        <footer class:stamped={stamp}>
-            {#if note}<p>{note}</p>{/if}
-            {#if stamp}<div class="stamp">{@render stamp()}</div>{/if}
-        </footer>
+            </ul>
+        {/each}
+    {:else}
+        <p class="none">{empty}</p>
+    {/if}
+
+    {#if closing && dates && balance && !onremove}
+        <dl class="closing">
+            <div class="label"><dt>Closing balance</dt></div>
+            <div>
+                <dt>Out</dt>
+                <dd class="money out">{closing.outLabel}</dd>
+            </div>
+            <div>
+                <dt>In</dt>
+                <dd class="money in">{closing.inLabel}</dd>
+            </div>
+            <div>
+                <dt>Balance</dt>
+                <dd class="money net {sign(closing.net)}">{closing.netLabel}</dd>
+            </div>
+        </dl>
+    {/if}
+    {#if note}
+        <footer><p>{note}</p></footer>
     {/if}
 </section>
 
 <style>
     .sheet {
-        position: relative;
         border: var(--w-hair) solid var(--w-rule);
-        border-radius: var(--w-radius-sheet);
+        border-radius: 16px;
         background: var(--w-sheet);
+        overflow: hidden;
     }
 
     header {
@@ -188,7 +148,6 @@
         justify-content: space-between;
         gap: 16px;
         padding: 20px 24px 12px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
     }
 
     h2 {
@@ -205,32 +164,10 @@
         line-height: 16px;
     }
 
-    table {
-        width: 100%;
-    }
-
-    th,
-    td {
-        padding: 0 12px;
-        border-bottom: var(--w-hair) solid var(--w-rule);
-        text-align: left;
-        white-space: nowrap;
-    }
-
-    th:first-child,
-    td:first-child {
-        padding-left: 24px;
-    }
-
-    th:last-child,
-    td:last-child {
-        padding-right: 24px;
-    }
-
-    /* Two sizes in the sheet: 15 for entries and figures, 13 for the
-       header strip, column heads, party, closing label and note. */
-    thead th {
-        height: 32px;
+    /* A day heads its rows, in the header's voice. */
+    .day {
+        padding: 12px 24px 4px;
+        border-top: var(--w-hair) solid var(--w-rule);
         color: var(--w-soft);
         font-size: 13px;
         font-weight: 600;
@@ -239,70 +176,72 @@
         text-transform: uppercase;
     }
 
-    /* Figures and dates take their content's width; Entry takes the rest. */
-    .num,
-    .date {
-        width: 1%;
-    }
-
-    .num {
-        text-align: right;
-    }
-
-    td.date {
-        color: var(--w-soft);
-    }
-
-    .row td {
-        height: 40px;
-    }
-
-    .entry {
-        width: 100%;
-        max-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
     .row {
         position: relative;
+        display: grid;
+        grid-template-columns: var(--cols);
+        align-items: center;
+        gap: 12px;
+        min-height: 56px;
+        padding: 6px 24px;
+        border-top: var(--w-hair) solid var(--w-rule);
         transition: background-color var(--w-fast) var(--w-ease);
     }
 
-    .row:not(.filler, .none):hover {
+    .day + ul .row:first-child {
+        border-top: 0;
+    }
+
+    .row:hover {
         background: var(--w-ground);
     }
 
-    .entry a {
-        display: block;
+    .date {
+        color: var(--w-soft);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .entry {
+        display: grid;
+        min-width: 0;
+    }
+
+    .title {
         overflow: hidden;
+        font-weight: 600;
         text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .party {
+        overflow: hidden;
+        color: var(--w-soft);
+        font-size: 13px;
+        line-height: 16px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     /* The whole row opens the entry. */
-    .entry a::after {
+    .entry::after {
         content: '';
         position: absolute;
         inset: 0;
     }
 
-    .entry a:focus-visible {
+    .entry:focus-visible {
         outline: none;
     }
 
-    .entry a:focus-visible::after {
+    .entry:focus-visible::after {
         outline: 2px solid var(--w-link);
         outline-offset: -2px;
     }
 
-    .party {
-        margin-left: 8px;
-        color: var(--w-soft);
-        font-size: 13px;
-    }
-
-    .none .entry {
-        color: var(--w-soft);
+    .amount,
+    .bal {
+        text-align: right;
     }
 
     .out {
@@ -313,94 +252,89 @@
         color: var(--w-in);
     }
 
-    tbody:last-of-type tr:last-child td {
-        border-bottom-color: var(--w-ink);
+    .bal {
+        color: var(--w-ink);
     }
 
-    /* Home: a day heads its rows, in the column heads' voice. */
-    .day th {
-        height: 36px;
-        padding-top: 12px;
-        padding-bottom: 4px;
+    .bal.out {
+        color: var(--w-out);
+    }
+
+    .none {
+        padding: 16px 24px 20px;
+        border-top: var(--w-hair) solid var(--w-rule);
         color: var(--w-soft);
-        font-size: 13px;
-        font-weight: 600;
-        line-height: 16px;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        vertical-align: bottom;
     }
 
-    /* Rows that carry a delete button keep a 44px target. */
-    .removable .row td {
-        height: var(--w-tap);
-    }
-
-    .act {
-        width: 1%;
-        padding-left: 0;
-    }
-
-    td:last-child.act,
-    thead .act:last-child {
-        padding-right: 12px;
-    }
-
-    .act button {
+    .remove {
         position: relative;
         z-index: 1;
         display: grid;
         place-items: center;
         width: var(--w-tap);
         height: var(--w-tap);
-        border-radius: var(--w-radius);
+        margin-right: -12px;
+        border-radius: var(--w-radius-pill);
         color: var(--w-soft);
         transition:
             color var(--w-fast) var(--w-ease),
             background-color var(--w-fast) var(--w-ease);
     }
 
-    .act button:hover {
-        background: var(--w-sheet);
+    .remove:hover {
+        background: var(--w-seg);
         color: var(--w-out);
     }
 
-    .act :global(svg) {
+    .remove :global(svg) {
         width: 16px;
         height: 16px;
     }
 
-    .closing td,
-    .closing th {
-        height: 64px;
-        border-bottom: 0;
+    .closing {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 8px 32px;
+        margin: 0;
+        padding: 16px 24px;
+        border-top: var(--w-hair) solid var(--w-rule);
     }
 
-    .closing th {
+    .closing .label {
+        flex: 1 1 auto;
+    }
+
+    .closing dt {
+        color: var(--w-soft);
         font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.12em;
+        font-weight: 600;
+        line-height: 16px;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
     }
 
-    .closing .balance:not(.out) {
+    .closing .label dt {
         color: var(--w-ink);
+        font-weight: 800;
+        letter-spacing: 0.12em;
     }
 
-    /* The closing balance is ruled off twice, as a ledger total is. */
-    .closing .balance [aria-hidden='true'] {
-        padding-bottom: 2px;
-        border-bottom: 3px double currentColor;
+    .closing dd {
+        margin: 0;
     }
 
-    /* Note and stamp share one band under the closing line; the stamp's
-       top edge tucks into the closing line's lower margin. */
+    .closing .net {
+        color: var(--w-ink);
+        font-weight: 800;
+    }
+
+    .closing .net.out {
+        color: var(--w-out);
+    }
+
     footer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 4px 24px 16px;
+        padding: 0 24px 16px;
     }
 
     footer p {
@@ -410,184 +344,65 @@
         line-height: 16px;
     }
 
-    .stamp {
-        flex: none;
-        margin: -4px 4px 0 auto;
-    }
-
-    /* Phone: each entry folds into two lines. */
+    /* Phone: chip, title and amount; date and balance on a second line. */
     @media (max-width: 899.98px) {
         header {
             padding: 16px 16px 12px;
         }
 
-        thead {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
+        .day {
+            padding: 12px 16px 4px;
         }
 
-        table,
-        tbody,
-        tfoot {
-            display: block;
-        }
-
-        .row,
-        .closing {
-            display: grid;
-            grid-template-columns: auto minmax(0, 1fr) auto;
-            grid-template-areas:
-                'entry entry entry'
-                'date amount balance';
+        .row {
+            grid-template-columns: 44px minmax(0, 1fr) auto;
             column-gap: 12px;
-            align-items: baseline;
+            row-gap: 0;
             padding: 8px 16px;
-            border-bottom: var(--w-hair) solid var(--w-rule);
         }
 
-        .row td,
-        .closing td,
-        .closing th {
-            width: auto;
-            height: auto;
-            padding: 0;
-            border: 0;
-            line-height: 20px;
-        }
-
-        .row .date {
-            grid-area: date;
-            width: auto;
-        }
-
-        .row .entry {
-            grid-area: entry;
-            max-width: none;
-        }
-
-        .row .out,
-        .row .in {
-            grid-area: amount;
-            text-align: left;
-        }
-
-        .row .blank {
-            display: none;
-        }
-
-        .row .balance {
-            grid-area: balance;
-        }
-
-        .filler {
-            height: 40px;
-            padding: 0;
-        }
-
-        .filler td {
-            display: none;
-        }
-
-        .none {
-            grid-template-areas: 'entry entry entry';
-            min-height: 56px;
-            align-items: center;
-        }
-
-        .none .date {
-            display: none;
-        }
-
-        .closing {
-            grid-template-columns: auto auto minmax(0, 1fr);
-            grid-template-areas:
-                'label label label'
-                'out in balance';
-            row-gap: 4px;
-            padding: 12px 16px 0;
-            border-bottom: 0;
-        }
-
-        tbody:last-of-type tr:last-child {
-            border-bottom-color: var(--w-ink);
-        }
-
-        .closing .date {
-            display: none;
-        }
-
-        .closing th {
-            grid-area: label;
-            max-width: none;
-        }
-
-        .closing .out {
-            grid-area: out;
-            text-align: left;
-        }
-
-        .closing .in {
-            grid-area: in;
-            text-align: left;
-        }
-
-        .closing .balance {
-            grid-area: balance;
-        }
-
-        footer {
-            padding: 12px 16px 16px;
-        }
-
-        .stamp {
-            margin-top: 0;
-        }
-    }
-
-    /* Phone, compact (no balance): one line per entry, amount right. */
-    @media (max-width: 899.98px) {
-        .compact .row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 48px;
-            padding-top: 4px;
-            padding-bottom: 4px;
-        }
-
-        .compact .row .entry {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .compact .row .out,
-        .compact .row .in {
-            text-align: right;
-        }
-
-        .removable .row {
+        .row.removable {
+            grid-template-columns: 44px minmax(0, 1fr) auto 44px;
             padding-right: 4px;
         }
 
-        /* The 44px desktop row height would push the text to the cell top. */
-        .removable .row td {
-            height: auto;
+        .row.dates {
+            grid-template-areas:
+                'chip entry amount'
+                'chip date bal';
         }
 
-        .day {
-            display: block;
-            padding: 16px 16px 4px;
-            border-bottom: var(--w-hair) solid var(--w-rule);
+        .row.dates .chip {
+            grid-area: chip;
         }
 
-        .day th {
-            display: block;
-            height: auto;
-            padding: 0;
-            border: 0;
+        .row.dates .entry {
+            grid-area: entry;
+        }
+
+        .row.dates .amount {
+            grid-area: amount;
+        }
+
+        .row.dates .date {
+            grid-area: date;
+            line-height: 20px;
+        }
+
+        .row.dates .bal {
+            grid-area: bal;
+            font-size: 13px;
+            line-height: 20px;
+        }
+
+        .remove {
+            margin-right: 0;
+        }
+
+        .none,
+        .closing,
+        footer {
+            padding-inline: 16px;
         }
     }
 </style>

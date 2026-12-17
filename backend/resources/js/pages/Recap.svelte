@@ -1,11 +1,12 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
     import Plus from '@lucide/svelte/icons/plus';
+    import Banknote from '../components/Banknote.svelte';
     import Button from '../components/Button.svelte';
     import CategoryList from '../components/CategoryList.svelte';
     import MonthStepper from '../components/MonthStepper.svelte';
-    import Stamp from '../components/Stamp.svelte';
     import Statement from '../components/Statement.svelte';
+    import { serial } from '../lib/banknote';
     import type { RecapProps } from '../lib/types';
 
     let props: RecapProps = $props();
@@ -17,7 +18,6 @@
         `${count === 0 ? 'No entries' : count === 1 ? '1 entry' : `${count} entries`} · amounts in Rp`,
     );
     const net = $derived(props.closing.net);
-    const tone = $derived(net > 0 ? 'in' : net < 0 ? 'out' : '');
     const netCaption = $derived(net > 0 ? 'Kept this month' : net < 0 ? 'Overspent this month' : 'Net this month');
     const summary = $derived.by(() => {
         const { out, in: earned, outLabel, inLabel } = props.closing;
@@ -27,24 +27,24 @@
 
         return `Spent ${outLabel} of ${inLabel} earned.`;
     });
-
-    // "Dec 2026" for the stamp, from the YYYY-MM month (not money).
-    const stampDate = $derived(
-        new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-            new Date(`${props.month}-01T00:00:00Z`),
-        ),
-    );
 </script>
-
-{#snippet kept()}
-    <Stamp word={net < 0 ? 'Overspent' : 'Kept'} figure={props.closing.netLabel} date={stampDate} />
-{/snippet}
 
 <div class="recap">
     <div class="top">
         <MonthStepper label={props.monthLabel} prev={props.prev} next={props.next} href={recap} />
         <div class="record"><Button variant="primary" href="/baru"><Plus strokeWidth={2} />Record</Button></div>
     </div>
+
+    <Banknote
+        kicker="Spent · {props.monthLabel}"
+        amount={props.closing.outLabel}
+        serial={serial(props.month, count)}
+        side={[
+            { label: 'Received', value: props.closing.inLabel },
+            { label: netCaption, value: props.closing.netLabel },
+        ]}
+    />
+    <p class="summary">{summary}</p>
 
     <div class="grid">
         <div class="main">
@@ -55,7 +55,6 @@
                 closing={props.closing}
                 empty="No entries this month yet."
                 note="The balance runs from Rp 0 on the first of the month."
-                stamp={count > 0 ? kept : undefined}
             />
 
             <section class="trend" aria-labelledby="trend-heading">
@@ -82,11 +81,6 @@
         </div>
 
         <aside class="margin" aria-label="Month summary">
-            <section class="net">
-                <h2>{netCaption}</h2>
-                <p class="figures figure {tone}">{props.closing.netLabel}</p>
-                <p class="summary">{summary}</p>
-            </section>
             <CategoryList heading="Where it went" items={props.categoriesOut} empty="No expenses yet." />
             <CategoryList heading="Where it came from" items={props.categoriesIn} empty="No income yet." />
         </aside>
@@ -104,7 +98,7 @@
         justify-content: space-between;
         gap: 16px;
         min-height: var(--w-tap);
-        margin-bottom: 32px;
+        margin-bottom: 20px;
     }
 
     .grid {
@@ -126,35 +120,10 @@
         grid-area: margin;
         display: grid;
         gap: 32px;
-        padding-top: 4px;
-        container-type: inline-size;
-    }
-
-    /* Two sizes: 15 for caption and summary, the display figure. */
-    .net h2 {
-        color: var(--w-soft);
-        font-size: 15px;
-        font-weight: 500;
-        line-height: 20px;
-    }
-
-    .figure {
-        margin-top: 8px;
-        font-size: clamp(28px, 11.5cqi, 44px);
-        line-height: 1;
-        letter-spacing: 0;
-    }
-
-    .figure.in {
-        color: var(--w-in);
-    }
-
-    .figure.out {
-        color: var(--w-out);
     }
 
     .summary {
-        margin-top: 12px;
+        margin: 16px 0 24px;
         color: var(--w-soft);
     }
 

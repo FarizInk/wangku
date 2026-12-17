@@ -46,6 +46,9 @@
     --w-link: #6d3fd4;
     --w-selection: #ddd2f8;
 
+    /* category chip fill: the hue mixed with black so white text is >= 4.5:1 */
+    --w-chip-mix: 80%;
+
     /* stamp */
     --w-stamp: #c13a63;
     --w-stamp-opacity: 1;
@@ -119,6 +122,8 @@
     --w-on-brand: #ffffff;
     --w-link: #b79cff;
     --w-selection: #4a3a85;
+
+    --w-chip-mix: 55%;
 
     --w-stamp: #f093b1;
     --w-stamp-opacity: 0.85;

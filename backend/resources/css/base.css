@@ -118,6 +118,15 @@ svg {
     white-space: nowrap;
 }
 
+/* Money figures: Archivo at a narrow width, tabular, slightly tracked. */
+.money {
+    font-weight: 700;
+    font-stretch: 90%;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
 /*
  * Fields (banknote look). Markup:
  *   <div class="field">
