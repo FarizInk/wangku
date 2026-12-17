@@ -93,7 +93,8 @@ func owned(userID string) *model.Builder[models.Transaction] {
 // (stored updated_at >= in.UpdatedAt, compared as strings: the server wins
 // a tie). A winning write revives a deleted row, so an edit newer than a
 // delete isn't lost, and replaces the items. A photo must be the user's own
-// and is claimed; a category must be global or the user's own.
+// and is claimed by a write that applies; a category must be global or the
+// user's own.
 //
 // Two requests inserting the same new id for the same user (the APK retrying
 // a push) race: the loser's insert hits the unique key. Its transaction is
@@ -123,13 +124,15 @@ var findStored = func(ctx context.Context, userID, id string) (models.Transactio
 
 func upsert(ctx context.Context, userID string, in Input) (Result, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (Result, error) {
+		ownPhoto := func() *model.Builder[models.Photo] {
+			return model.Query[models.Photo]().WhereEq("id", *in.Photo).WhereEq("user_id", userID)
+		}
 		if in.Photo != nil {
-			claimed, err := model.Query[models.Photo]().WhereEq("id", *in.Photo).WhereEq("user_id", userID).
-				Update(ctx, db.Values{"temp": false})
+			owned, err := ownPhoto().Exists(ctx)
 			if err != nil {
 				return "", err
 			}
-			if claimed == 0 {
+			if !owned {
 				return "", ErrInvalidPhoto
 			}
 		}
@@ -159,6 +162,12 @@ func upsert(ctx context.Context, userID string, in Input) (Result, error) {
 		}
 		if err != nil {
 			return "", err
+		}
+		// Claimed only by a write that applies: a stale one leaves it temp.
+		if in.Photo != nil {
+			if _, err := ownPhoto().Update(ctx, db.Values{"temp": false}); err != nil {
+				return "", err
+			}
 		}
 
 		return Applied, replaceItems(ctx, in)

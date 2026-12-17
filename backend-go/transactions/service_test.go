@@ -369,6 +369,27 @@ func TestUpsertClaimsOwnPhotoRejectsOthers(t *testing.T) {
 	}
 }
 
+// A stale write changes nothing, so it does not claim its photo either: the
+// photo stays temp and the sweep may still remove it.
+func TestStaleUpsertLeavesItsPhotoTemp(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	budi := client.Create(factories.User)
+	upsert(t, ctx, budi.ID, mkTx("p4", updatedAt("2026-11-05T12:00:00.000Z")))
+	photo := models.Photo{UserID: budi.ID, Filename: "b.jpg", Temp: true}
+	if err := model.Create(ctx, &photo); err != nil {
+		t.Fatal(err)
+	}
+
+	res := upsert(t, ctx, budi.ID, mkTx("p4", updatedAt("2026-11-05T09:00:00.000Z"), func(in *transactions.Input) { in.Photo = &photo.ID }))
+	if res != transactions.Stale {
+		t.Fatalf("result = %q", res)
+	}
+	if err := model.Refresh(ctx, &photo); err != nil || !photo.Temp {
+		t.Errorf("stale write claimed the photo: %+v, %v", photo, err)
+	}
+}
+
 func TestUpsertIDOfAnotherUsersTransactionIsRejected(t *testing.T) {
 	ctx, u1, u2 := setup(t)
 	upsert(t, ctx, u1.ID, mkTx("shared"))
