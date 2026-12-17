@@ -14,6 +14,7 @@ import (
 
 	"app/apierr"
 	"app/apitokens"
+	"app/loginthrottle"
 	"app/models"
 )
 
@@ -23,19 +24,34 @@ type loginInput struct {
 }
 
 // Login exchanges username + password for a bearer token. /api has no
-// session, so it validates the credentials without logging anyone in.
+// session, so it validates the credentials without logging anyone in. It
+// shares the web login's throttle, so the API is no way around it.
 func Login(r *web.Request) *web.Response {
 	in, err := r.Bind[loginInput]()
-	if err != nil || in.Username == "" || in.Password == "" {
-		return apierr.JSON(http.StatusUnauthorized, "invalid")
+	key := loginthrottle.Key(r, in.Username)
+	tooMany, terr := loginthrottle.TooMany(r, key)
+	if terr != nil {
+		return web.Fail(terr)
+	}
+	if tooMany {
+		return apierr.JSON(http.StatusTooManyRequests, "too many attempts, try again in a minute")
 	}
 
-	user, err := auth.Validate[models.User](r, in.Username, in.Password)
-	if err != nil {
-		return web.Fail(err)
+	var user *models.User
+	if err == nil && in.Username != "" && in.Password != "" {
+		if user, err = auth.Validate[models.User](r, in.Username, in.Password); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if user == nil {
+		if err := loginthrottle.Failed(r, key); err != nil {
+			return web.Fail(err)
+		}
+
 		return apierr.JSON(http.StatusUnauthorized, "invalid")
+	}
+	if err := loginthrottle.Succeeded(r, key); err != nil {
+		return web.Fail(err)
 	}
 
 	token, err := apitokens.Issue(r, user)

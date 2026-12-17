@@ -348,3 +348,34 @@ func TestInputIsNotTrimmedOrNulled(t *testing.T) {
 		t.Errorf("body = %s, want %s", res.Body, want)
 	}
 }
+
+// The API login shares the web login's throttle: five failures a minute per
+// username and IP, then 429 even for the right password.
+func TestAPILoginIsThrottled(t *testing.T) {
+	client := tests.New(t)
+	makeUser(t, client, "admin", "pw123456")
+	apiLogin := func(c *laraveltest.Client, username, password string) *webtest.Response {
+		return c.PostJSON("/api/auth/login", map[string]string{"username": username, "password": password})
+	}
+
+	for range 5 {
+		assertError(t, apiLogin(client, "admin", "wrong"), http.StatusUnauthorized, "invalid")
+	}
+	assertError(t, apiLogin(client, "Admin", "pw123456"), http.StatusTooManyRequests, "too many attempts, try again in a minute")
+	// The web form counts against the same key.
+	signIn(client, "admin", "pw123456").AssertStatus(http.StatusTooManyRequests)
+	// Another IP is not held back.
+	apiLogin(client.NewBrowser().WithIP("203.0.113.7"), "admin", "pw123456").AssertOK()
+
+	client.Travel(2 * time.Minute)
+	apiLogin(client, "admin", "pw123456").AssertOK()
+	// A success clears the count.
+	for range 4 {
+		apiLogin(client, "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+	}
+	apiLogin(client, "admin", "pw123456").AssertOK()
+	for range 4 {
+		apiLogin(client, "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+	}
+	apiLogin(client, "admin", "pw123456").AssertOK()
+}

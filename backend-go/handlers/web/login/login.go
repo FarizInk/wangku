@@ -3,14 +3,13 @@
 package login
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"app/loginthrottle"
 	"app/models"
 )
 
@@ -19,10 +18,6 @@ type Page struct {
 	Username string
 	Error    string
 }
-
-// Bun had no throttle; five wrong passwords a minute per username and IP is
-// plenty for ~20 invited users and stops online guessing.
-var limit = rate.PerMinute(5)
 
 func Create(r *web.Request) *web.Response {
 	return web.View("login", Page{})
@@ -33,14 +28,14 @@ func Create(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	username := strings.TrimSpace(r.FormValue("username"))
 	password := r.FormValue("password")
-	key := "login:" + strings.ToLower(username) + "|" + r.IP()
+	key := loginthrottle.Key(r, username)
 
-	if _, err := rate.Check(r, key, limit); err != nil {
-		if _, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return failed(username, "Too many sign-in attempts. Try again in a minute.", http.StatusTooManyRequests)
-		}
-
+	tooMany, err := loginthrottle.TooMany(r, key)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if tooMany {
+		return failed(username, "Too many sign-in attempts. Try again in a minute.", http.StatusTooManyRequests)
 	}
 
 	var user *models.User
@@ -51,7 +46,7 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 	if user == nil {
-		if err := rate.Hit(r, key, limit); err != nil {
+		if err := loginthrottle.Failed(r, key); err != nil {
 			return web.Fail(err)
 		}
 
@@ -61,7 +56,7 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}
-	if err := rate.Clear(r, key); err != nil {
+	if err := loginthrottle.Succeeded(r, key); err != nil {
 		return web.Fail(err)
 	}
 
