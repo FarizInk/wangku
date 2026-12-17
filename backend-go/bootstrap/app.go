@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"html/template"
 	"path/filepath"
 
 	laravel "go.laravel.com"
@@ -8,6 +10,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/head"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
@@ -21,6 +24,7 @@ import (
 	"app/models"
 	"app/resources"
 	"app/routes"
+	"app/rupiah"
 	"app/services"
 	"app/uploads"
 )
@@ -43,6 +47,11 @@ func Options() laravel.Options {
 		Configure: configure,
 		Users:     []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views:     resources.Views,
+		ViewFuncs: func(context.Context) template.FuncMap {
+			return template.FuncMap{"rupiah": rupiah.Format}
+		},
+		// Bun titled pages "<title> · Wangku" whatever APP_NAME says.
+		Head: head.Config{Defaults: head.Head{TitleTemplate: "%s · Wangku"}},
 
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,

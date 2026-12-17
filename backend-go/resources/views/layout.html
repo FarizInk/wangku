@@ -1,0 +1,137 @@
+{{/*
+  Wraps every web page; port of backend/src/views/layout.tsx.
+  Desktop: fixed "ledger rail" on the left (design/04-patterns.md) — brand,
+  destinations, and the admin/theme/logout cluster at the bottom.
+  Mobile: slim top bar + bottom navigation (rail hidden).
+  Pages fill "content" and set their title with {{define "head"}}{{head "…"}}{{end}}.
+*/}}<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{block "head" .}}{{head}}{{end}}
+    {{/* Anti-flash: reads the stored preference (localStorage, falls back to
+       prefers-color-scheme) before paint and sets the dark class + vars on <html>. */}}
+    <script>
+(function(){try{
+  var pref = localStorage.getItem("w-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  if (pref === "dark") document.documentElement.classList.add("dark");
+  var style = document.createElement("style");
+  style.textContent = "html{background:var(--w-void,#F7F5FC);color-scheme:" + pref + "}";
+  (document.head || document.documentElement).appendChild(style);
+}catch(e){}})();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script src="/htmx.min.js" defer></script>
+    <script src="/lucide.min.js" defer></script>
+    <script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (window.lucide) lucide.createIcons();
+  document.body.addEventListener("htmx:afterSwap", function() {
+    if (window.lucide) lucide.createIcons();
+  });
+  window.wToggleTheme = function(btn) {
+    var root = document.documentElement;
+    var dark = root.classList.toggle("dark");
+    try { localStorage.setItem("w-theme", dark ? "dark" : "light"); } catch(e) {}
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  };
+  // rail/bottom-nav active state: match pathname to data-nav prefixes
+  var path = location.pathname;
+  var best = null;
+  document.querySelectorAll("[data-nav]").forEach(function(a) {
+    var target = a.getAttribute("data-nav");
+    var on = target === "/" ? path === "/" : path.indexOf(target) === 0;
+    if (on && (best === null || target.length > best.length)) best = target;
+  });
+  if (best !== null) {
+    document.querySelectorAll('[data-nav="' + best + '"]').forEach(function(a) {
+      if (a.classList.contains("lg:flex-col") || a.closest("aside")) {
+        a.classList.add("bg-w-halo", "text-w-brand", "font-semibold");
+        a.setAttribute("aria-current", "page");
+      }
+    });
+  }
+});
+    </script>
+  </head>
+  <body class="min-h-screen bg-w-void text-w-ink" hx-headers='{"X-CSRF-TOKEN": "{{csrfToken}}"}'>
+    {{with user}}
+    {{/* ---- desktop: ledger rail ---- */}}
+    <aside class="hidden lg:flex flex-col fixed inset-y-0 left-0 w-56 bg-w-surface border-r border-w-halo p-4 z-40">
+      <a href="/" class="flex items-center gap-2 px-2 pt-1 pb-5 font-extrabold text-lg text-w-brand tracking-tight">
+        <i data-lucide="wallet" class="w-5 h-5 w-icon-pop"></i>Wangku
+      </a>
+
+      <nav class="flex flex-col gap-1">
+        {{template "rail-link" (dict "Href" "/" "Icon" "home" "Label" "Home")}}
+        {{template "rail-link" (dict "Href" "/rekap" "Icon" "chart-pie" "Label" "Recap")}}
+        {{template "rail-link" (dict "Href" "/scan" "Icon" "scan-line" "Label" "Scan receipt")}}
+      </nav>
+
+      <div class="mt-auto flex flex-col gap-1">
+        {{if eq .Role "admin"}}{{template "rail-link" (dict "Href" "/admin" "Icon" "shield-check" "Label" "Admin panel")}}{{end}}
+        <div class="border-t border-w-halo my-2"></div>
+        <div class="flex items-center justify-between pb-1">
+          <button type="button" onclick="wToggleTheme(this)" aria-label="Toggle theme" class="w-motion-sm flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-w-soft hover:bg-w-halo hover:text-w-brand">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>Theme
+          </button>
+        </div>
+        <form method="post" action="/logout">
+          {{csrfField}}
+          <button type="submit" class="w-motion-sm flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium w-full text-w-soft hover:bg-w-halo hover:text-w-brand">
+            <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>Log out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    {{/* ---- mobile: slim top bar ---- */}}
+    <header class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-w-halo bg-w-surface sticky top-0 z-40">
+      <a href="/" class="font-extrabold text-lg text-w-brand tracking-tight flex items-center gap-1.5">
+        <i data-lucide="wallet" class="w-5 h-5 w-icon-pop"></i>Wangku
+      </a>
+      <div class="flex items-center gap-3">
+        {{if eq .Role "admin"}}
+        <a href="/admin" class="text-w-soft hover:text-w-brand w-motion-sm flex items-center" aria-label="Admin panel"><i data-lucide="shield-check" class="w-4 h-4"></i></a>
+        {{end}}
+        <button type="button" onclick="wToggleTheme(this)" aria-label="Toggle theme" class="text-w-soft hover:text-w-brand w-motion-sm flex items-center">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+    </header>
+
+    {{/* ---- mobile: bottom navigation ---- */}}
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-w-surface border-t border-w-halo pb-[env(safe-area-inset-bottom)]">
+      <div class="flex items-stretch justify-around">
+        <a href="/" data-nav="/" class="flex flex-col items-center gap-1 py-2.5 min-w-20 text-[11px] font-medium text-w-soft hover:text-w-brand w-motion-sm">
+          <i data-lucide="home" class="w-5 h-5"></i>Home
+        </a>
+        <a href="/rekap" data-nav="/rekap" class="flex flex-col items-center gap-1 py-2.5 min-w-20 text-[11px] font-medium text-w-soft hover:text-w-brand w-motion-sm">
+          <i data-lucide="chart-pie" class="w-5 h-5"></i>Recap
+        </a>
+        <a href="/scan" data-nav="/scan" class="flex flex-col items-center gap-1 py-2.5 min-w-20 text-[11px] font-medium text-w-soft hover:text-w-brand w-motion-sm">
+          <i data-lucide="scan-line" class="w-5 h-5"></i>Scan
+        </a>
+      </div>
+    </nav>
+
+    <div class="lg:pl-56">
+      <main class="max-w-5xl mx-auto lg:ml-0 lg:px-10 px-4 py-6 pb-24 lg:pb-10">{{block "content" $}}{{end}}</main>
+    </div>
+    {{else}}
+    <main class="max-w-6xl mx-auto px-4 md:px-8 py-6">{{template "content" .}}</main>
+    {{end}}
+  </body>
+</html>
+
+{{/* Rail links are tagged with data-nav; the boot script marks the active one
+   from location.pathname. */}}
+{{define "rail-link"}}<a href="{{.Href}}" data-nav="{{.Href}}" class="w-motion-sm flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-w-soft hover:bg-w-halo hover:text-w-brand ">
+          <i data-lucide="{{.Icon}}" class="w-4 h-4 shrink-0"></i>{{.Label}}
+        </a>{{end}}
