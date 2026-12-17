@@ -1,5 +1,10 @@
 # 04 — Patterns
 
+> **Web differs.** Lists on the web are the statement (ruled rows, no cards),
+> forms are the slip (ruled fields, one display amount), feedback is a toast
+> plus the stamp, and the shell is a cover rail with a bottom nav on phones;
+> see `06-web.md`. The Galaxy patterns below stay the Android spec.
+
 Cross-platform flows. Each pattern names the layout rules that both web and
 Android must follow.
 
@@ -113,8 +118,8 @@ Both: tappable items ≥ 44; active state always paired with the icon.
 ## Desktop content density (responsive targets)
 
 The app is desktop-oriented but every page stays one column on phones.
-Breakpoint plan (Tailwind `lg` = 1024px as the main switch, `md` tablets get
-half-steps):
+Breakpoint plan (Galaxy: 1024px as the main switch, tablets get half-steps; the web
+passbook switches at 900px, see `06-web.md`):
 
 - **Home:** hero summary spans full width; below it, tx list takes ~7/12 and
   a sticky "this month at a glance" column (Recap-lite: totals, top 3
@@ -125,7 +130,7 @@ half-steps):
 - **Recap:** two-column dashboard — expenses-by-category left (dominant),
   income + trend right rail on desktop; mobile stacked.
 - **Scan:** two-pane — upload pane left, result form right once a draft
-  exists (htmx retargets `#hasil` inside the right pane).
+  exists (the web draft, as flash data, fills the slip in place).
 - **Admin:** shell unchanged (pill sub-nav), but grids get desktop columns:
   overview quick-links 2×2, metrics stay one strip; forms max-w stays quiet.
 - **Landing:** already desktop-first (hero 2-col); unchanged.

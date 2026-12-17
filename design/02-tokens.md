@@ -3,8 +3,7 @@
 The vocabulary. Every implementation maps 1:1 to these tables. When a value
 isn't here, it doesn't exist.
 
-Two systems live here: **Galaxy** (Android `WangkuTheme`, and the legacy
-html/template web pages until they are migrated) and **Web: passbook** (the
+Two systems live here: **Galaxy** (Android `WangkuTheme` only) and **Web: passbook** (the
 Inertia + Svelte web pages, see the end of this file and `06-web.md`).
 Android stays Galaxy.
 
@@ -154,5 +153,5 @@ baseline · no shadows.
 
 ### Motion
 
-`--w-ease` `cubic-bezier(0.22, 1, 0.36, 1)` (the Galaxy `ease`, copied from `styles.css`) · `--w-fast` 160ms · `--w-base` 200ms.
+`--w-ease` `cubic-bezier(0.22, 1, 0.36, 1)` (the Galaxy `ease`) · `--w-fast` 160ms · `--w-base` 200ms.
 Reduced motion: nothing animates.
