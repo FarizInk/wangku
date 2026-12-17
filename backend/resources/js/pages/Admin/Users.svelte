@@ -31,12 +31,12 @@
 </script>
 
 <AdminPage title="Users" desc="Create accounts, reset passwords, activate or deactivate.">
-    <form class="add" onsubmit={add} novalidate>
+    <form class="add card" onsubmit={add} novalidate>
         <div class="field">
-            <label for="username">Username</label>
+            <label class="field-label" for="username">Username</label>
             <input
                 id="username"
-                class="control"
+                class="field-input"
                 name="username"
                 required
                 autocomplete="off"
@@ -47,10 +47,10 @@
             />
         </div>
         <div class="field">
-            <label for="password">Initial password</label>
+            <label class="field-label" for="password">Initial password</label>
             <input
                 id="password"
-                class="control"
+                class="field-input"
                 name="password"
                 required
                 autocomplete="off"
@@ -62,12 +62,12 @@
         </div>
         <Button variant="primary" type="submit" disabled={form.processing}><Plus strokeWidth={2} />Add</Button>
         {#if form.errors.username || form.errors.password}
-            <p class="error full" id="add-error" role="alert">{form.errors.username ?? form.errors.password}</p>
+            <p class="field-error full" id="add-error" role="alert">{form.errors.username ?? form.errors.password}</p>
         {/if}
     </form>
 
     <section class="ledger" aria-labelledby="accounts">
-        <h2 id="accounts">Accounts <span class="figures">{users.length}</span></h2>
+        <h2 id="accounts">Accounts <span class="count">{users.length}</span></h2>
         <div class="scroll">
             <table class="rows">
                 <thead>
@@ -99,5 +99,14 @@
 <style>
     .full {
         flex-basis: 100%;
+        margin: 0;
+    }
+
+    .count {
+        color: var(--w-soft);
+    }
+
+    .hint {
+        padding: 0 20px;
     }
 </style>

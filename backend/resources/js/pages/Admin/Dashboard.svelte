@@ -30,7 +30,7 @@
             {#each counts as count (count.label)}
                 <div>
                     <dt>{count.label}</dt>
-                    <dd class="figures">{count.value}</dd>
+                    <dd class="money">{count.value}</dd>
                 </div>
             {/each}
         </dl>
@@ -50,6 +50,8 @@
 </AdminPage>
 
 <style>
+    /* Two type sizes per region: the activity panel is 13px labels and 32px
+       figures; the section links are 15px titles and 13px descriptions. */
     dl {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -59,8 +61,12 @@
     dl div {
         display: flex;
         flex-direction: column-reverse;
-        padding: 16px 16px 16px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 16px 20px 20px;
+        border-left: var(--w-hair) solid var(--w-rule);
+    }
+
+    dl div:first-child {
+        border-left: 0;
     }
 
     dt {
@@ -75,13 +81,23 @@
         line-height: 40px;
     }
 
+    .sections {
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
+        overflow: hidden;
+    }
+
+    .sections li + li {
+        border-top: var(--w-hair) solid var(--w-rule);
+    }
+
     .sections :global(a) {
         display: flex;
         align-items: center;
         gap: 12px;
         min-height: 64px;
-        padding: 8px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 8px 20px;
     }
 
     .sections li:hover .text strong {
@@ -95,7 +111,9 @@
     }
 
     .text strong {
+        font-size: 15px;
         font-weight: 600;
+        line-height: 20px;
     }
 
     .text span {
@@ -108,5 +126,11 @@
         width: 18px;
         height: 18px;
         color: var(--w-soft);
+    }
+
+    @media (max-width: 520px) {
+        dl div {
+            padding: 12px 12px 16px;
+        }
     }
 </style>

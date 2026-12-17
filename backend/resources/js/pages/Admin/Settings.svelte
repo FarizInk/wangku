@@ -18,12 +18,12 @@
 </script>
 
 <AdminPage title="AI settings" desc="Receipt scans via your 9Router.">
-    <form class="settings" onsubmit={save} novalidate>
+    <form class="settings card" onsubmit={save} novalidate>
         <div class="field">
-            <label for="base_url">Base URL</label>
+            <label class="field-label" for="base_url">Base URL</label>
             <input
                 id="base_url"
-                class="control"
+                class="field-input"
                 name="base_url"
                 placeholder="https://9router.example/v1"
                 autocomplete="off"
@@ -32,15 +32,15 @@
             <span class="hint">The OpenAI-compatible endpoint from your 9Router.</span>
         </div>
         <div class="field">
-            <label for="model">Model</label>
-            <input id="model" class="control" name="model" placeholder="e.g. gpt-4o-mini" autocomplete="off" bind:value={form.model} />
+            <label class="field-label" for="model">Model</label>
+            <input id="model" class="field-input" name="model" placeholder="e.g. gpt-4o-mini" autocomplete="off" bind:value={form.model} />
             <span class="hint">A model that supports image input.</span>
         </div>
         <div class="field">
-            <label for="api_key">API key {#if hasKey}<span class="badge saved">saved</span>{/if}</label>
+            <label class="field-label" for="api_key">API key {#if hasKey}<span class="badge saved">saved</span>{/if}</label>
             <input
                 id="api_key"
-                class="control"
+                class="field-input"
                 name="api_key"
                 type="password"
                 placeholder={hasKey ? '••••••••' : 'paste API key here'}
@@ -57,7 +57,7 @@
     .settings {
         display: grid;
         gap: 20px;
-        max-width: 480px;
+        max-width: 560px;
     }
 
     .saved {

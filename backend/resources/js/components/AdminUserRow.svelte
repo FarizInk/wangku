@@ -32,7 +32,7 @@
 
 <tr>
     <td class="who">
-        <span class="initial figures" aria-hidden="true">{user.initial}</span>
+        <span class="initial money" aria-hidden="true">{user.initial}</span>
         <span class="name">
             <strong>{user.username}</strong>
             <span class="role">{user.admin ? 'full access' : 'member'}</span>
@@ -45,7 +45,7 @@
             <label class="sr-only" for="pw-{user.id}">New password for {user.username}</label>
             <input
                 id="pw-{user.id}"
-                class="control dense"
+                class="field-input dense"
                 name="password"
                 placeholder="new password"
                 autocomplete="new-password"
@@ -58,7 +58,7 @@
                 <KeyRound strokeWidth={1.8} />
             </button>
         </form>
-        {#if form.errors.password}<p class="error" id="pw-err-{user.id}" role="alert">{form.errors.password}</p>{/if}
+        {#if form.errors.password}<p class="field-error" id="pw-err-{user.id}" role="alert">{form.errors.password}</p>{/if}
     </td>
     <td class="act">
         {#if user.active}
@@ -89,8 +89,9 @@
         place-items: center;
         width: 32px;
         height: 32px;
-        border: var(--w-hair) solid var(--w-rule);
-        border-radius: var(--w-radius-sheet);
+        border-radius: var(--w-radius-pill);
+        background: var(--w-seg);
+        color: var(--w-ink);
         font-size: 15px;
     }
 
@@ -125,7 +126,7 @@
         gap: 4px;
     }
 
-    form .control {
+    form .field-input {
         width: 168px;
     }
 
@@ -134,7 +135,7 @@
         white-space: nowrap;
     }
 
-    .error {
-        padding-bottom: 4px;
+    .field-error {
+        margin: 2px 0 4px 18px;
     }
 </style>

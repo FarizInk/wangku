@@ -32,14 +32,14 @@
         {/if}
     </p>
 
-    <form class="upload" onsubmit={upload}>
+    <form class="upload card" onsubmit={upload}>
         <div class="field">
-            <label for="apk">APK file</label>
-            <input id="apk" class="control file" type="file" name="apk" accept=".apk" required onchange={choose} />
+            <label class="field-label" for="apk">APK file</label>
+            <input id="apk" class="field-input file" type="file" name="apk" accept=".apk" required onchange={choose} />
         </div>
         {#if form.progress}
             <progress max="100" value={form.progress.percentage} aria-label="Upload progress"></progress>
-            <p class="hint figures">{Math.round(form.progress.percentage ?? 0)}%</p>
+            <p class="hint money">{Math.round(form.progress.percentage ?? 0)}%</p>
         {/if}
         <div>
             <Button variant="primary" type="submit" disabled={form.processing || !form.apk}>
@@ -57,8 +57,10 @@
         gap: 8px;
         min-height: var(--w-tap);
         margin-bottom: 24px;
-        padding: 0 0 0 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 0 20px;
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
         color: var(--w-soft);
     }
 
@@ -80,7 +82,26 @@
     .upload {
         display: grid;
         gap: 16px;
-        max-width: 480px;
+        max-width: 560px;
+    }
+
+    .file {
+        padding: 0 8px;
+        line-height: 44px;
+        color: var(--w-soft);
+    }
+
+    .file::file-selector-button {
+        height: 32px;
+        margin-right: 12px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: var(--w-radius-pill);
+        background: var(--w-seg);
+        color: var(--w-ink);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
     }
 
     progress {

@@ -2,9 +2,9 @@
     import { Link, page } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
 
-    // The teller's ledger frame: a title block, the section tabs and the
-    // shared ledger styles (denser than the passbook: 13px labels, hairline
-    // rows, 40px inline-edit inputs). Pages put their own rules inside.
+    // The admin frame: a title block, the section tabs as a segmented pill
+    // track, and the panel styles the pages share (white sheet, 1px rules
+    // between rows, 40px inline pills). Pages put their own rules inside.
     let { title, desc, children }: { title: string; desc: string; children: Snippet } = $props();
 
     const tabs = [
@@ -23,9 +23,13 @@
         <h1>{title}</h1>
         <p>{desc}</p>
     </header>
-    <nav aria-label="Admin sections">
+    <nav class="seg" aria-label="Admin sections">
         {#each tabs as tab (tab.href)}
-            <Link href={tab.href} class={path === tab.href ? 'on' : ''} aria-current={path === tab.href ? 'page' : undefined}>
+            <Link
+                href={tab.href}
+                class={path === tab.href ? 'seg-option on' : 'seg-option'}
+                aria-current={path === tab.href ? 'page' : undefined}
+            >
                 {tab.label}
             </Link>
         {/each}
@@ -55,56 +59,45 @@
         color: var(--w-soft);
     }
 
+    /* The tab track scrolls sideways on a phone rather than wrapping. */
     nav {
         display: flex;
-        gap: 4px;
+        width: max-content;
+        max-width: 100%;
         margin-bottom: 24px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
         overflow-x: auto;
     }
 
     nav :global(a) {
-        display: inline-flex;
         flex: none;
-        align-items: center;
-        min-height: var(--w-tap);
-        padding: 0 12px;
-        border-bottom: 2px solid transparent;
-        color: var(--w-soft);
-        font-weight: 600;
-        transition: color var(--w-fast) var(--w-ease);
+        white-space: nowrap;
     }
 
-    nav :global(a:hover) {
+    nav :global(a:hover:not(.on)) {
         color: var(--w-ink);
     }
 
-    nav :global(a.on) {
-        border-bottom-color: var(--w-brand);
-        color: var(--w-ink);
-        margin-bottom: -1px;
-    }
-
-    /* Ledger styles the pages share. */
+    /* A white panel: a heading band, then rows split by 1px rules. */
     .admin :global(.ledger) {
         margin-bottom: 24px;
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
+        overflow: hidden;
     }
 
     .admin :global(.ledger > h2) {
         display: flex;
         gap: 8px;
-        padding-bottom: 8px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
-        color: var(--w-soft);
+        padding: 20px 20px 12px;
         font-size: 13px;
-        font-weight: 800;
-        font-stretch: 80%;
+        font-weight: 700;
         line-height: 16px;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.12em;
         text-transform: uppercase;
     }
 
-    /* A wide ledger scrolls inside its own box, never the page. */
+    /* A wide ledger scrolls inside its own panel, never the page. */
     .admin :global(.scroll) {
         overflow-x: auto;
     }
@@ -115,14 +108,13 @@
     }
 
     .admin :global(table.rows td) {
-        padding: 4px 8px 4px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 8px 8px 8px 20px;
+        border-top: var(--w-hair) solid var(--w-rule);
         vertical-align: middle;
     }
 
     .admin :global(table.rows th) {
-        padding: 8px 8px 8px 0;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 8px 8px 8px 20px;
         color: var(--w-soft);
         font-size: 13px;
         font-weight: 600;
@@ -130,43 +122,18 @@
         text-align: left;
     }
 
-    .admin :global(.field) {
+    .admin :global(.stack) {
         display: grid;
-        gap: 4px;
+        gap: 20px;
     }
 
-    .admin :global(.field > label) {
-        color: var(--w-soft);
-        font-size: 13px;
-        line-height: 16px;
-    }
-
-    .admin :global(.control) {
-        display: block;
-        width: 100%;
-        min-height: var(--w-tap);
-        padding: 10px 12px;
-        border: 0;
-        border-bottom: var(--w-hair) solid var(--w-soft);
-        border-radius: 0;
-        background: var(--w-sunken);
-        color: var(--w-ink);
-        font: inherit;
-        transition: border-color var(--w-fast) var(--w-ease);
-    }
-
-    /* Dense inline-edit input: 40px, the one allowed exception to the 44px floor. */
-    .admin :global(.control.dense) {
-        min-height: 40px;
-        padding: 8px 12px;
-    }
-
-    .admin :global(.control:focus) {
-        border-bottom-color: var(--w-brand);
-    }
-
-    .admin :global(.control[aria-invalid='true']) {
-        border-bottom-color: var(--w-out);
+    /* A form on its own white panel. */
+    .admin :global(.card) {
+        margin-bottom: 24px;
+        padding: 20px;
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
     }
 
     .admin :global(.hint) {
@@ -175,10 +142,9 @@
         line-height: 16px;
     }
 
-    .admin :global(.error) {
-        color: var(--w-out);
-        font-size: 13px;
-        line-height: 16px;
+    .admin :global(.field > .hint) {
+        display: block;
+        margin: 6px 0 0 18px;
     }
 
     .admin :global(.icon) {
@@ -187,7 +153,7 @@
         place-items: center;
         width: var(--w-tap);
         height: var(--w-tap);
-        border-radius: var(--w-radius);
+        border-radius: var(--w-radius-pill);
         color: var(--w-soft);
         transition:
             background-color var(--w-fast) var(--w-ease),
@@ -195,7 +161,7 @@
     }
 
     .admin :global(.icon:hover) {
-        background: var(--w-sunken);
+        background: var(--w-seg);
         color: var(--w-ink);
     }
 
@@ -215,9 +181,9 @@
 
     .admin :global(.badge) {
         display: inline-block;
-        padding: 0 6px;
-        border: var(--w-hair) solid currentColor;
-        border-radius: var(--w-radius-sheet);
+        padding: 0 8px;
+        border: 1.5px solid currentColor;
+        border-radius: var(--w-radius-pill);
         font-size: 13px;
         font-weight: 600;
         line-height: 16px;
@@ -228,7 +194,6 @@
         flex-wrap: wrap;
         align-items: flex-end;
         gap: 12px;
-        margin-bottom: 24px;
     }
 
     .admin :global(.add .field) {

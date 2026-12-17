@@ -1,6 +1,8 @@
 <script lang="ts">
     import { useForm } from '@inertiajs/svelte';
     import SquarePen from '@lucide/svelte/icons/square-pen';
+    import { hueOf, initials } from '../lib/banknote';
+    import Chip from './Chip.svelte';
 
     // One global category: an inline rename form with its own errors.
     let { id, name }: { id: string; name: string } = $props();
@@ -16,13 +18,13 @@
 </script>
 
 <tr>
-    <td class="name">{name}</td>
+    <td class="name"><span class="who"><Chip text={initials(name)} hue={hueOf(name)} />{name}</span></td>
     <td>
         <form onsubmit={rename}>
             <label class="sr-only" for="cat-{id}">Rename {name}</label>
             <input
                 id="cat-{id}"
-                class="control dense"
+                class="field-input dense"
                 name="nama"
                 required
                 bind:value={form.nama}
@@ -33,14 +35,20 @@
                 <SquarePen strokeWidth={1.8} />
             </button>
         </form>
-        {#if form.errors.nama}<p class="error" id="cat-err-{id}" role="alert">{form.errors.nama}</p>{/if}
+        {#if form.errors.nama}<p class="field-error" id="cat-err-{id}" role="alert">{form.errors.nama}</p>{/if}
     </td>
 </tr>
 
 <style>
     .name {
-        min-height: 52px;
         font-weight: 600;
+    }
+
+    .who {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
     }
 
     form {
@@ -49,11 +57,11 @@
         gap: 4px;
     }
 
-    form .control {
+    form .field-input {
         max-width: 280px;
     }
 
-    .error {
-        padding-bottom: 4px;
+    .field-error {
+        margin: 2px 0 4px 18px;
     }
 </style>

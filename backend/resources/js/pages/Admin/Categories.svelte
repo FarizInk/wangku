@@ -23,19 +23,19 @@
 </script>
 
 <AdminPage title="Global categories" desc="Available to all users in the picker.">
-    <form class="add" onsubmit={add} novalidate>
+    <form class="add card" onsubmit={add} novalidate>
         <div class="field short">
-            <label for="arah">Direction</label>
-            <select id="arah" class="control" name="arah" bind:value={form.arah}>
+            <label class="field-label" for="arah">Direction</label>
+            <select id="arah" class="field-input" name="arah" bind:value={form.arah}>
                 <option value="out">Expense</option>
                 <option value="in">Income</option>
             </select>
         </div>
         <div class="field">
-            <label for="nama">Name</label>
+            <label class="field-label" for="nama">Name</label>
             <input
                 id="nama"
-                class="control"
+                class="field-input"
                 name="nama"
                 required
                 autocomplete="off"
@@ -46,12 +46,12 @@
             />
         </div>
         <Button variant="primary" type="submit" disabled={form.processing}><Plus strokeWidth={2} />Add</Button>
-        {#if form.errors.nama}<p class="error full" id="add-error" role="alert">{form.errors.nama}</p>{/if}
+        {#if form.errors.nama}<p class="field-error full" id="add-error" role="alert">{form.errors.nama}</p>{/if}
     </form>
 
     {#each groups as group (group.key)}
         <section class="ledger" aria-labelledby="h-{group.key}" data-arah={group.key}>
-            <h2 id="h-{group.key}">{group.title} <span class="figures">{group.rows.length}</span></h2>
+            <h2 id="h-{group.key}">{group.title} <span class="count">{group.rows.length}</span></h2>
             <div class="scroll">
                 <table class="rows">
                     <thead>
@@ -74,6 +74,11 @@
 <style>
     .full {
         flex-basis: 100%;
+        margin: 0;
+    }
+
+    .count {
+        color: var(--w-soft);
     }
 
     .add .short {
