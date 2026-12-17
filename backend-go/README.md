@@ -85,7 +85,9 @@ Each `up` runs the one-shot `migrate` service first (`migrate --force
 default categories only on an empty database); `app` starts only after it
 succeeds. `compose.prod.yaml` sets the non-secret settings: `APP_ENV=production`,
 `SESSION_SECURE_COOKIE=true`, the `wangku_session` cookie,
-`CACHE_STORE=memory`, `QUEUE_CONNECTION=sync`, and a 30 s
+`CACHE_STORE=memory` (one process: the login and scan rate limits reset
+on restart, which is fine for ~20 users; more replicas would need
+`CACHE_STORE=database`), `QUEUE_CONNECTION=sync`, and a 30 s
 `stop_grace_period` above the server's 20 s `SERVER_SHUTDOWN_TIMEOUT`, so
 requests finish and SQLite closes cleanly on `stop`.
 
@@ -123,8 +125,10 @@ app's `db:backup` command: a `VACUUM INTO` snapshot, safe while serving) and
 ../scripts/restore.sh ../backup/wangku-<stamp>.sqlite [../backup/uploads-<stamp>.tar.gz]
 ```
 
-It stops `app`, copies the files into `/data` owned by uid 65532, and starts
-it again. Together with the database it writes **empty**
+It first saves the live database to `backup/wangku-before-restore-<stamp>.sqlite`
+(path printed; `SKIP_SNAPSHOT=1` skips this when the app cannot run), then
+stops `app`, copies the files into `/data` owned by uid 65532, and starts
+it again. If the copy fails it says so: the app is left stopped. Together with the database it writes **empty**
 `wangku.sqlite-wal` / `-shm`: a WAL left over from the old database (after a
 crash, or a stop that outlived the grace period) would otherwise be replayed
 onto the restored file when SQLite next opens it, silently mixing the old

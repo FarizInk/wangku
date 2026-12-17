@@ -4,8 +4,12 @@
 #
 #   scripts/restore.sh backup/wangku-<stamp>.sqlite [backup/uploads-<stamp>.tar.gz]
 #
-# The app is stopped for the copy and started again afterwards. Files go in
-# owned by the image's nonroot user (65532) so the app can write them.
+# First the live database is snapshotted with the app's db:backup command
+# into BACKUP_DIR (default backup/, path printed), so a wrong restore can be
+# undone; SKIP_SNAPSHOT=1 restores without one (e.g. when the app cannot
+# start). The app is then stopped for the copy and started again afterwards.
+# Files go in owned by the image's nonroot user (65532) so the app can write
+# them.
 #
 # Together with wangku.sqlite the script writes EMPTY wangku.sqlite-wal and
 # wangku.sqlite-shm. A -wal left over from the old database (crash, or a stop
@@ -18,6 +22,7 @@ set -euo pipefail
 snapshot="${1:?usage: scripts/restore.sh <wangku-*.sqlite> [uploads-*.tar.gz]}"
 uploads="${2:-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+BACKUP_DIR="${BACKUP_DIR:-$REPO/backup}"
 COMPOSE_FILE="${COMPOSE_FILE:-$REPO/backend-go/compose.prod.yaml}"
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
@@ -41,8 +46,23 @@ else
   owner=(--uid 65532 --gid 65532 --no-xattrs) # bsdtar (macOS)
 fi
 
+if [ -z "${SKIP_SNAPSHOT:-}" ]; then
+  mkdir -p "$BACKUP_DIR"
+  before="$BACKUP_DIR/wangku-before-restore-$(date +%F-%H%M%S).sqlite"
+  if ! compose exec -T app /app/wangku db:backup > "$before.part"; then
+    rm -f "$before.part"
+    echo "Could not snapshot the live database (is the app running?). Nothing was changed." >&2
+    echo "Rerun with SKIP_SNAPSHOT=1 to restore without a snapshot." >&2
+    exit 1
+  fi
+  mv "$before.part" "$before"
+  echo "Live database saved to $before"
+fi
+
 compose stop app
+trap 'echo "Restore FAILED: the app is STOPPED and /data may be half-written. Fix the cause and rerun, or put the old data back: SKIP_SNAPSHOT=1 scripts/restore.sh ${before:-<snapshot>}" >&2' ERR
 tar "${owner[@]}" -C "$staging" -cf - "${entries[@]}" | compose cp -a - app:/data
 compose start app
+trap - ERR
 
 echo "Restored $snapshot${uploads:+ + $uploads}"
