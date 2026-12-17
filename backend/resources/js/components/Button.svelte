@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { inertia } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
 
     let {
@@ -21,7 +22,7 @@
 </script>
 
 {#if href}
-    <a class="button {variant}" {href}>{@render children()}</a>
+    <a class="button {variant}" use:inertia={{ href }}>{@render children()}</a>
 {:else}
     <!-- svelte-ignore a11y_autofocus -->
     <button class="button {variant}" {type} {disabled} {autofocus} {onclick}>{@render children()}</button>

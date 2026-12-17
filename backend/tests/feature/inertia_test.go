@@ -1,9 +1,12 @@
 package feature_test
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+
+	"go.laravel.com/webtest"
 
 	"app/tests"
 )
@@ -75,22 +78,36 @@ func TestSharedAuthUserForSignedInPages(t *testing.T) {
 		AssertProp("appName", "Wangku")
 }
 
-// The Shell's Log out is a plain form posting the root view's csrf-token
-// meta as _token. Requests without Sec-Fetch-Site (plain HTTP, older
-// browsers) must carry it, and a missing token is refused.
-func TestShellLogoutPostsTheSessionToken(t *testing.T) {
-	client, user := webUser(t, "budi")
-	page := client.Get("/rekap").AssertOK().AssertInertia("Recap")
-	_, after, ok := strings.Cut(page.Body, `<meta name="csrf-token" content="`)
-	token, _, _ := strings.Cut(after, `"`)
-	if !ok || token == "" {
-		t.Fatalf("root view has no csrf-token meta")
+// The Shell's Log out is router.post: Inertia sends the XSRF-TOKEN cookie
+// back as X-XSRF-TOKEN. Signing in rotates the session token, so a token
+// read from the guest /login document is stale by then. Requests without
+// Sec-Fetch-Site (plain HTTP, older browsers) must carry the current one,
+// and a missing or stale token is refused.
+func TestShellLogoutPostsTheCurrentXSRFToken(t *testing.T) {
+	tests.QuietSeeders(t)
+	client := tests.New(t).Seed("bootstrap")
+	user := makeUser(t, client, "budi", "pw123456")
+	xsrf := func(res *webtest.Response) string {
+		for _, c := range (&http.Response{Header: res.Header}).Cookies() {
+			if c.Name == "XSRF-TOKEN" {
+				token, _ := url.QueryUnescape(c.Value)
+				return token
+			}
+		}
+		return ""
 	}
-	browser := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site")
+	stale := xsrf(client.Get("/login").AssertOK())
+	signIn(client, "budi", "pw123456").AssertAuthenticatedAs(&user)
+	current := xsrf(client.Get("/rekap").AssertOK().AssertInertia("Recap"))
+	if stale == "" || current == "" {
+		t.Fatalf("no XSRF-TOKEN cookie (stale %q, current %q)", stale, current)
+	}
+	browser := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site").WithHeader("X-Inertia", "true")
 
 	browser.Post("/logout", nil).AssertStatus(403).AssertAuthenticatedAs(&user)
+	browser.WithHeader("X-XSRF-TOKEN", stale).Post("/logout", nil).AssertStatus(403).AssertAuthenticatedAs(&user)
 
-	browser.Post("/logout", url.Values{"_token": {token}}).
+	browser.WithHeader("X-XSRF-TOKEN", current).Post("/logout", nil).
 		AssertFound().
 		AssertHeader("Location", "/login").
 		AssertGuest()

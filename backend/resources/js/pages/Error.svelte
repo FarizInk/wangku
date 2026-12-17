@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { inertia } from '@inertiajs/svelte';
     // The title ("Not Found · Wangku") comes from the server's head metadata.
     let { error }: { error: { status: number; message: string } } = $props();
 </script>
@@ -6,7 +7,7 @@
 <main class="error">
     <p class="figures status">{error.status}</p>
     <p class="message">{error.message}</p>
-    <a href="/">Back to Wangku</a>
+    <a href="/" use:inertia>Back to Wangku</a>
 </main>
 
 <style>

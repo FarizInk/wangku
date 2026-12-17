@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useForm } from '@inertiajs/svelte';
+    import { inertia, useForm } from '@inertiajs/svelte';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
     let { username = '' }: { username?: string } = $props();
@@ -17,7 +17,7 @@
 <!-- The passbook's cover again, opened to the account-holder block. -->
 <main class="cover">
     <div class="plate">
-        <a class="mark" href="/">Wangku</a>
+        <a class="mark" href="/" use:inertia>Wangku</a>
         <form class="holder" onsubmit={submit} novalidate>
             <h1>Account holder</h1>
             <div class="field">

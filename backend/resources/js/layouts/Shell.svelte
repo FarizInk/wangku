@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { page } from '@inertiajs/svelte';
+    import { inertia, page, router } from '@inertiajs/svelte';
     import { onDestroy, type Component, type Snippet } from 'svelte';
     import ChartColumn from '@lucide/svelte/icons/chart-column';
     import Download from '@lucide/svelte/icons/download';
@@ -14,8 +14,8 @@
     import type { AuthUser } from '../lib/types';
 
     // The signed-in frame: the passbook cover as a left rail on desktop, a
-    // cover band plus bottom nav on phones. Rail links are plain anchors:
-    // pages not yet on Inertia need a full page load.
+    // cover band plus bottom nav on phones. Links are Inertia visits (use:inertia),
+    // so the shell stays mounted between pages.
     let { children }: { children: Snippet } = $props();
 
     type Item = { href: string; label: string; short: string; icon: Component };
@@ -52,10 +52,11 @@
 
     const themeLabel = $derived(dark ? 'Switch to light mode' : 'Switch to dark mode');
 
-    // The session's CSRF token, rendered by the root view for plain forms.
-    const csrf = typeof document !== 'undefined'
-        ? (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '')
-        : '';
+    // Sign-in rotates the session's CSRF token, so logout goes through the
+    // router, which sends the current XSRF cookie.
+    function logout() {
+        router.post('/logout');
+    }
 
     let toast = $state('');
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,16 +76,16 @@
 
 <div class="shell">
     <aside class="rail" aria-label="Main">
-        <a class="wordmark" href="/">Wangku</a>
+        <a class="wordmark" href="/" use:inertia>Wangku</a>
         <nav>
             {#each items as item (item.href)}
-                <a href={item.href} class:on={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
+                <a use:inertia href={item.href} class:on={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
                     <item.icon strokeWidth={1.8} />{item.label}
                 </a>
             {/each}
             {#if user?.is_admin}
                 <hr />
-                <a href={admin.href} class:on={active(admin.href)} aria-current={active(admin.href) ? 'page' : undefined}>
+                <a use:inertia href={admin.href} class:on={active(admin.href)} aria-current={active(admin.href) ? 'page' : undefined}>
                     <admin.icon strokeWidth={1.8} />{admin.label}
                 </a>
             {/if}
@@ -93,29 +94,23 @@
             <button type="button" onclick={toggleTheme} aria-label={themeLabel}>
                 {#if dark}<Sun strokeWidth={1.8} />{:else}<Moon strokeWidth={1.8} />{/if}Theme
             </button>
-            <form method="post" action="/logout">
-                <input type="hidden" name="_token" value={csrf} />
-                <button type="submit"><LogOut strokeWidth={1.8} />Log out</button>
-            </form>
+            <button type="button" onclick={logout}><LogOut strokeWidth={1.8} />Log out</button>
             {#if user}<p>Signed in as {user.username}</p>{/if}
         </div>
     </aside>
 
     <header class="band">
-        <a class="wordmark" href="/">Wangku</a>
+        <a class="wordmark" href="/" use:inertia>Wangku</a>
         <div class="band-actions">
             {#if user?.is_admin}
-                <a href={admin.href} aria-label={admin.label} class:on={active(admin.href)}>
+                <a use:inertia href={admin.href} aria-label={admin.label} class:on={active(admin.href)}>
                     <admin.icon strokeWidth={1.8} />
                 </a>
             {/if}
             <button type="button" onclick={toggleTheme} aria-label={themeLabel}>
                 {#if dark}<Sun strokeWidth={1.8} />{:else}<Moon strokeWidth={1.8} />{/if}
             </button>
-            <form method="post" action="/logout">
-                <input type="hidden" name="_token" value={csrf} />
-                <button type="submit" aria-label="Log out"><LogOut strokeWidth={1.8} /></button>
-            </form>
+            <button type="button" onclick={logout} aria-label="Log out"><LogOut strokeWidth={1.8} /></button>
         </div>
     </header>
 
@@ -125,7 +120,7 @@
 
     <nav class="bottom" aria-label="Main">
         {#each items as item (item.href)}
-            <a href={item.href} class:on={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
+            <a use:inertia href={item.href} class:on={active(item.href)} aria-current={active(item.href) ? 'page' : undefined}>
                 <item.icon strokeWidth={1.8} /><span>{item.short}</span>
             </a>
         {/each}

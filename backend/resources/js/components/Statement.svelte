@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends StatementEntry">
     import type { Snippet } from 'svelte';
+    import { inertia } from '@inertiajs/svelte';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import type { Closing, StatementEntry } from '../lib/types';
 
@@ -79,7 +80,7 @@
             <td class="date figures"><time datetime={entry.date}>{entry.dateLabel}</time></td>
         {/if}
         <td class="entry">
-            <a href={editHref(entry)}>
+            <a use:inertia={{ href: editHref(entry) }}>
                 <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
             </a>
         </td>

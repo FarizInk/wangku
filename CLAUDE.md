@@ -120,6 +120,8 @@ style without updating the spec — implementations may not drift from
   mode (`APP_DEBUG=true`); the embedded copy is used only with debug off.
 - LWW sync compares `updated_at` as **strings**; write tests with explicit
   millisecond offsets to avoid same-tick flakes.
+- The Inertia client posts form data as **JSON**. Read web input with
+  `r.Bind[T]()` (JSON tags; it also reads urlencoded), never `r.FormValue`.
 - Seed categories live in the DB; changing the seeder doesn't migrate
   existing databases.
 - `Setting`'s key column is mapped through a field named `ID` (`db:"key"`):
