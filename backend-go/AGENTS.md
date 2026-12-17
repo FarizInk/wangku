@@ -9,7 +9,7 @@ Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx
 - `handlers/` — Request handler packages organized by resource.
 - `models/` — Database models (and `CurrentUser`).
 - `services/` — Application services built in `services.New` and accessed via `services.From(ctx)`.
-- `commands/` — Console commands and scheduled tasks.
+- `commands/` — Console commands (`health:check` for the container healthcheck, `db:backup` for scripts/backup.sh) and scheduled tasks.
 - `jobs/` — Queued jobs.
 - `listeners/` — Application event listeners.
 - `database/` — Migrations, seeders, and factories.

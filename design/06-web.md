@@ -1,13 +1,17 @@
 # 06 — Web mapping (CSS vars + Tailwind `w-*`)
 
 What the backend ships today, as the reference implementation of the tokens.
+The web app is the Laravel Go backend (`backend-go/`): server-rendered
+`html/template` views + htmx. Markup and classes were copied verbatim from
+the Bun JSX views (`backend/src/views/*.tsx`), which stay the reference until
+`backend/` is deleted — see "Implementation mapping" below.
 
 ## Where things live
 
 | Token group | Implementation |
 |---|---|
-| theme colors | CSS vars `--w-*` on `:root` and `:root.dark` in `backend/src/styles.css` |
-| nebula | Tailwind `colors.nebula` in `backend/tailwind.config.js` (fixed scale) |
+| theme colors | CSS vars `--w-*` on `:root` and `:root.dark` in `backend-go/resources/css/styles.css` |
+| nebula | Tailwind `colors.nebula` in `backend-go/tailwind.config.js` (fixed scale) |
 | `w-*` classes | Tailwind `colors.w` mapped to the vars — **classes never hardcode hex** |
 | type scale | same Tailwind config `fontSize` + `fontFamily` (Plus Jakarta Sans via Google Fonts) |
 | motion | keyframes + `.w-fade/.w-stagger/.w-icon-pop/.w-motion-sm` in `styles.css` |
@@ -36,7 +40,7 @@ What the backend ships today, as the reference implementation of the tokens.
 
 ## Theming mechanics
 
-- Boot script in `layout.tsx` runs **before paint**: reads
+- Boot script in `layout.html` runs **before paint**: reads
   `localStorage("w-theme")`, falls back to `prefers-color-scheme`, sets
   `html.dark` + `color-scheme`. Toggle persists the explicit choice.
 - `darkMode: "class"` in Tailwind. Any `dark:` variant is allowed only when a
@@ -47,7 +51,7 @@ What the backend ships today, as the reference implementation of the tokens.
 
 ## Shell (ledger rail)
 
-Implemented in `layout.tsx` per `design/04-patterns.md` "Navigation":
+Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 
 - Desktop: `<aside class="w-rail">` fixed left 232px (Tailwind `w-58`); body
   content gets `md:pl-58` + `max-w` container left-aligned next to the rail.
@@ -101,7 +105,31 @@ Implemented in `layout.tsx` per `design/04-patterns.md` "Navigation":
 | Shadows in dark | darker shadow color | single value | acceptable; revisit only with evidence |
 | Shell layout | ledger rail desktop / bottom nav mobile | slim top bar only | landed 2026-11-10 |
 
+## Implementation mapping (JSX → `html/template`)
+
+Views live in `backend-go/resources/views/` and are embedded in the binary
+(`resources/resources.go`); handlers render them with `web.View(name, data)`.
+
+| Bun (`backend/src/…`) | Laravel Go (`backend-go/…`) |
+|---|---|
+| `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
+| `views/landing.tsx`, login page in `routes/web.tsx` | `landing.html`, `login.html` |
+| `views/home.tsx` | `home.html` (`handlers/web/home`) |
+| `views/form.tsx` | `form.html` + `components/tx_form.html` (shared with the scan prefill) |
+| `views/scan.tsx` | `scan.html`; htmx swaps render fragments `scan.result` / `scan.problem` |
+| `views/rekap.tsx` (+ `KAT_COLORS`) | `rekap.html`; hue classes in `handlers/web/rekap/rekap.go` |
+| admin pages in `routes/admin.tsx` | `resources/views/admin/*.html` (`admin/shell.html` = `AdminShell` head) |
+| JSX components / props | `{{template "name" (dict …)}}` partials, typed `Page` structs per handler |
+| `rupiah()` / date label helpers | view funcs `rupiah`, `tanggalLabel` (`bootstrap.Options().ViewFuncs`) |
+| `class={cond ? "a" : "b"}` | `{{if …}}a{{else}}b{{end}}` inside `class="…"` — keep the class strings literal so Tailwind's content scan sees them |
+
+Rules: copy class strings, never rebuild them from fragments (Tailwind only
+ships classes it finds literally in `resources/views/**/*.html` and
+`handlers/web/**/*.go`); a view change follows this folder first.
+
 ## Build mechanics
 
-`app.css` is gitignored → deploy step runs `bun run css` (README documents
-it). Safelist exists for dynamic category-hue classes (KAT_COLORS).
+`public/app.css` is gitignored → the dev container builds it with
+`docker compose run --rm app npm run css`; the production image runs
+`npm run css` in its build stage. Safelist exists for dynamic category-hue
+classes (`handlers/web/rekap`, formerly KAT_COLORS).

@@ -1,7 +1,9 @@
 # Development: source bind-mounted, every Go/Node/Laravel CLI command runs here.
 #   docker compose run --rm app go test ./...
 #   docker compose up            # serves on http://localhost:3000 with reload
-# On Linux hosts set HOST_UID/HOST_GID (id -u / id -g) so files stay yours.
+# Files written into the bind mount belong to HOST_UID:HOST_GID (default
+# 1000:1000). Export HOST_UID=$(id -u) HOST_GID=$(id -g) first, or set them
+# in .env (Compose reads it for ${...}); required on Linux if you are not 1000.
 services:
   app:
     build:

@@ -65,3 +65,31 @@ framework `main` in several files — always read the pinned copy.
   prefix is `/api` (routes in `routes/api.go` are registered without it).
 - `public/app.css` is gitignored: run `npm ci && npm run css` in the container
   before `go test` (the gate tests `GET /app.css`).
+
+## Production measurements (Task 13)
+
+Date: 2026-12-17 · `docker compose -f compose.prod.yaml up -d --build` on
+Docker Desktop (linux/arm64), final prod image (`wangku-go`, distroless
+`static-debian12:nonroot`, runs as uid 65532).
+
+| Measure | Value |
+| --- | --- |
+| Image size (`docker images`) | **54.9 MB** (content size 13.5 MB; the distroless base is 0.7 MB of it) |
+| Memory idle, right after start (`docker stats --no-stream`) | 4.8 MiB |
+| After `scripts/rss.sh 3000` (200 `GET /login`) | **8,896 KB ≈ 8.7 MiB** |
+| After 20 `POST /api/auth/login` (bcrypt, all `200`) | **8.9 MiB** |
+| Two more `rss.sh` rounds (600 requests in total) | 9,635 KB / 10,311 KB |
+
+Bun used ≈ 140 MB for the same 200 `GET /login`. The 50 MB target is met by
+a wide margin, so no `GOMEMLIMIT` / `GOGC` tuning is set.
+
+Smoke test: `migrate` service ran 8 migrations and seeded (admin password
+printed once); a second `up --force-recreate` printed "No pending migrations
+found." and created no second admin. `app` became `(healthy)` via
+`/app/wangku health:check`; `/healthz` → `200 {"ok":true}`; API login with the
+seeded admin → token, `GET /api/categories` with it → `200`; a foreign
+`Host` → `400`; `/login` cookies carry `Secure; HttpOnly; SameSite=Lax`;
+`/data/wangku.sqlite` is owned by 65532. `scripts/backup.sh` produced a
+snapshot that passed `PRAGMA integrity_check` and an uploads tarball; the
+README restore pipeline (`tar … | docker compose cp -a - app:/data`) brought
+the snapshot back with 65532 ownership.

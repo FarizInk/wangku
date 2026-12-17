@@ -1,81 +1,126 @@
-# Wangku — backend + web + admin
+# Wangku
 
-Pencatat keuangan pribadi: Android (offline-first, Kotlin+Compose — repo terpisah/rencana 2) + web fallback + admin, semuanya satu proses **Bun + Hono + SQLite**.
+A private personal finance tracker: an offline-first Android app (Kotlin +
+Compose, side-loaded APK) plus a web fallback and an admin panel, all served
+by one backend on **Laravel for Go + SQLite**, deployed with Docker Compose.
 
-## Struktur repo
+## Repository layout
 
 ```
-backend/    — server: API JSON (untuk Android), web fallback, admin panel
-  src/       — app, routes, services, views (hono/jsx), db
-  data/      — wangku.sqlite (gitignored)
-  uploads/   — foto struk + APK (gitignored)
-  public/    — app.css (build tailwind), htmx.min.js (vendored)
-docs/        — spec & plan (docs/superpowers/)
-scripts/     — backup.sh
+backend-go/  Laravel for Go backend: JSON API (Android), web app, admin — see backend-go/README.md
+backend/     the previous Bun + Hono backend; reference for the API contract until it is deleted
+android/     Android client (see android/README-ANDROID.md)
+design/      Galaxy design language — the source of truth for look & feel
+docs/        specs, plans and notes (docs/superpowers/)
+scripts/     backup.sh
 ```
 
-## Dev
+## Development
+
+Everything runs in containers; nothing is installed on the host.
 
 ```bash
-cd backend
-bun install
-bun run css        # build tailwind (sekali; atau `bun run css --watch` saat styling)
-bun run dev        # server dengan watch di http://localhost:3000
-bun test           # seluruh test (WAJIB dari folder backend/ — lihat catatan)
+cd backend-go
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+cp .env.example .env
+docker compose run --rm app laravel key:generate
+docker compose run --rm app npm ci && docker compose run --rm app npm run css
+docker compose run --rm app go test -count=1 ./...
+docker compose up            # http://localhost:3000
 ```
 
-Saat pertama jalan, server membuat akun **admin** dengan password random — **dicetak sekali di konsol**. Login di `/login`, ganti password di panel admin.
+Details (seeding, CSS, framework docs, contract goldens) are in
+`backend-go/README.md`.
 
-> **Catatan test**: jalankan `bun test` selalu dari dalam `backend/`. Dari root repo, bun memakai tsconfig root (tidak ada) dan JSX salah resolve ke runtime React.
+## Configuration
 
-## Env
-
-| Var | Default | Keterangan |
+| Var | Default | Notes |
 |---|---|---|
-| `DATA_DIR` | `./data` | Lokasi SQLite + `uploads/` |
-| `PORT` | `3000` | Port server |
+| `DATA_DIR` | `./data` (`/data` in containers) | `wangku.sqlite` (WAL) + `uploads/` |
+| `DATABASE_URL` | — | `sqlite:///data/wangku.sqlite` |
+| `APP_KEY` | — | `key:generate`; cookie/session encryption |
+| `APP_URL` | `http://localhost:3000` | production answers only this host (others `400`) |
+| `TRUSTED_PROXIES` | empty | reverse proxy address/CIDR trusted for `X-Forwarded-*` |
+| `SESSION_SECURE_COOKIE` | https-only when the request is https | `true` in production |
+| `SERVER_PORT` | `3000` | |
 
-## Panel admin (`/admin`, khusus role admin)
+## Admin panel (`/admin`, admin role only)
 
-- **Pengguna**: buat user (username + password awal), nonaktifkan/aktifkan, reset password. Tidak ada self-signup.
-- **Kategori global**: tambah/rename (rename berlaku ke rekap transaksi lama).
-- **Pengaturan AI (9Router)**: base URL, model, API key. Key tidak pernah dirender balik ke halaman; kosongkan input untuk mempertahankan.
-- **APK**: upload `wangku.apk` → user unduh dari `/unduh`.
+- **Users**: create a user (username + initial password), deactivate /
+  activate, reset password. No self-signup.
+- **Global categories**: add / rename (a rename applies to past transactions
+  in the recap).
+- **AI settings (9Router)**: base URL, model, API key. The key is never
+  rendered back; leave the field empty to keep it.
+- **APK**: upload `wangku.apk`; users download it from `/unduh`.
 
-## Deploy VPS (ringkas)
+On the first deploy the seeder creates an **admin** with a random password,
+printed once (`docker compose -f compose.prod.yaml logs migrate`). Change it
+in the admin panel.
 
-1. VPS Ubuntu kecil, install `unzip` + [Bun](https://bun.sh) + `sqlite3` + Caddy.
-2. Clone repo, `cd backend && bun install && bun run css`.
-3. Jalankan via systemd (file contoh `backend/wangku.service`):
-   ```bash
-   sudo cp backend/wangku.service /etc/systemd/system/
-   sudo systemctl enable --now wangku
-   ```
-4. Caddy (reverse proxy + HTTPS otomatis):
+## API surface
+
+JSON under `/api`, `Authorization: Bearer <token>` (from `/api/auth/login`).
+Guests get `401 {"error":"unauthorized"}`; every error body is
+`{"error": "<message>"}`. Field names are Indonesian and contractual
+(`nama`, `arah`, `tanggal`, `pihak`, `dompet`, `kategori_id`, `catatan`,
+`serverTime`, …) — renaming them breaks the Android client.
+
+| Method | Path | |
+|---|---|---|
+| POST | `/api/auth/login` | `{username, password}` → `{token, user}` |
+| POST | `/api/auth/change-password` | revokes the user's other tokens |
+| GET / POST | `/api/transactions` | list a month (`?month=YYYY-MM`) / upsert (LWW, `stale`) |
+| GET / DELETE | `/api/transactions/{id}` | |
+| GET / POST | `/api/categories` | categories of `?arah` (`out`/`in`) / add one |
+| GET | `/api/dompet` | distinct wallets |
+| POST | `/api/scan` | receipt photo → prefill (`photoId`, `metode_bayar`, …) |
+| GET | `/api/sync/pull?since=<iso>` | changes since; `serverTime` is the next `since` |
+| POST | `/api/sync/push` | ≤ 500 upsert/delete ops, LWW on `updated_at`, tombstones |
+| GET | `/photo/{id}` | receipt photo (bearer or web session) |
+| GET | `/healthz` | `{"ok":true}`, no session |
+
+API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
+`created_at`/`updated_at` are client-owned strings, compared as strings
+(server wins a tie).
+
+## Deploy (VPS)
+
+1. Small Linux VPS with Docker (Compose v2) and a TLS reverse proxy (Caddy):
    ```
    wangku.example.com {
      reverse_proxy 127.0.0.1:3000
    }
    ```
-5. Backup: cron `scripts/backup.sh` (contoh di header file).
+2. Clone the repo, create `backend-go/.env.production` (`APP_KEY`,
+   `APP_URL`, `TRUSTED_PROXIES` — see `backend-go/README.md`), then:
+   ```bash
+   cd backend-go
+   docker compose -f compose.prod.yaml up -d --build
+   ```
+   Each `up` migrates and seeds (idempotent) before the app serves. Data
+   lives in the `wangku-data` volume; the container restarts
+   `unless-stopped` and has a `/healthz` healthcheck.
+3. Backups: cron `scripts/backup.sh` (example in its header) →
+   `backup/wangku-<stamp>.sqlite` + `backup/uploads-<stamp>.tar.gz`, 14 days
+   kept. Restore steps: `backend-go/README.md` → "Backup and restore".
 
-### Restore backup
+## Notes for the Android app
 
-```bash
-systemctl stop wangku
-cp backup/wangku-<tanggal>.sqlite data/wangku.sqlite
-tar -xzf backup/uploads-<tanggal>.tar.gz -C data/
-systemctl start wangku
-```
+- **Compress photos on the client before upload**: aim for < 1 MB (e.g.
+  JPEG quality 70, max ~1600 px) — small photos scan faster.
+- **Sync**: `GET /api/sync/pull?since=<iso>` + `POST /api/sync/push` (upsert
+  / delete ops, per-record LWW via `updated_at`, `deleted` tombstones), at
+  most 500 ops per push.
+- **Offline photos**: save the transaction with `photo=null` first; once the
+  photo is uploaded through `/api/scan` (returns `photoId`), update the
+  transaction with `photo=photoId`.
 
-## Catatan untuk aplikasi Android (rencana 2)
+## Small notes
 
-- **Kompresi foto di client sebelum upload**: target < 1 MB (mis. JPEG quality 70, max dimensi ~1600px) — batas server 10 MB, tapi kecil = scan cepat (kriteria < 30 dtk termasuk latency 9Router — ukur saat integrasi).
-- **Sync**: `GET /api/sync/pull?since=<iso>` (serverTime jadi `since` berikutnya) + `POST /api/sync/push` (ops upsert/delete, LWW per record via `updated_at`, tombstone `deleted`). Maksimal 500 ops/push.
-- **Foto offline**: simpan transaksi dengan `photo=null` dulu → setelah foto ter-upload lewat `/api/scan` (dapat `photoId`), update transaksi dengan `photo=photoId`.
-
-## Catatan kecil
-
-- **Auto-sum form**: saat menambah rincian item, kolom jumlah terisi otomatis Σ item — sekali user mengedit jumlah manual, auto-sum berhenti (flag `data-manual`). Ini perilaku JS browser, tidak di-unit-test.
-- **Htmx** vendored di `public/htmx.min.js` — tanpa CDN.
-- **Struk**: `amount` = total struk (authoritative), items murni rincian; `sum(items)` boleh beda dari amount (diskon/PPN).
+- **Form auto-sum**: adding item rows fills the amount with Σ items; once the
+  user edits the amount by hand, auto-sum stops (`data-manual`). Browser JS,
+  not unit-tested.
+- **htmx** and **lucide** are vendored in `backend-go/public/` — no CDN.
+- **Receipts**: `amount` is the receipt total (authoritative); items are
+  detail only, and `sum(items)` may differ (discounts, VAT).

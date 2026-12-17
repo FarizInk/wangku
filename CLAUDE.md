@@ -6,7 +6,8 @@ Guidance for Claude Code working in this repository.
 
 **Wangku** — a private, personal finance tracker. One maintainer (Fariz), up
 to ~20 invited users, **no app stores**: Android ships as a side-loaded APK,
-the web app is a fallback, and this backend hosts both.
+the web app is a fallback, and this backend hosts both. The backend is
+**Laravel for Go** (`backend-go/`), deployed with Docker Compose.
 
 ## Language policy (important)
 
@@ -17,7 +18,7 @@ Indonesian is used only:
 - in **conversation** between Fariz (the maintainer, Indonesian-speaking) and
   Claude — Claude replies in Indonesian;
 - in **data-domain strings** that belong to the domain itself: the Rupiah
-  formatter (`Rp 25.000`, Indonesian digit grouping, `lib/rupiah.ts`), the
+  formatter (`Rp 25.000`, Indonesian digit grouping, `backend-go/rupiah`), the
   AI receipt-parser prompt (it parses Indonesian receipts), and the
   Indonesian schema/API field names that are already contractual (`nama`,
   `arah`, `tanggal`, `pihak`, `dompet`… — see README "API surface"; changing
@@ -25,16 +26,20 @@ Indonesian is used only:
 
 Do not translate database records, route paths (`/rekap`, `/unduh`), cookie
 names, or existing API field names. User-visible strings live in
-`backend/src/views/*` and `routes/*`; keep them consistent with the
+`backend-go/resources/views/*` and `backend-go/handlers/*`; keep them consistent with the
 vocabulary table in `design/04-patterns.md`.
 
 ## Repository layout
 
 ```
-backend/   Bun + Hono (JSX) + SQLite — web app, admin, REST API for Android
-design/    Galaxy design language — the source of truth for look & feel
-docs/      superpowers specs + plans (design doc, backend plan)
-scripts/   ops helpers (backup, restore)
+backend-go/ Laravel for Go + html/template + htmx + SQLite — web app, admin,
+            REST API for Android; everything runs in Docker
+backend/    the previous Bun + Hono backend — still the reference for the API
+            contract and markup until it is deleted (do not develop it further)
+android/    Kotlin + Compose client (side-loaded APK)
+design/     Galaxy design language — the source of truth for look & feel
+docs/       superpowers specs, plans and notes
+scripts/    ops helpers (backup.sh; restore steps in backend-go/README.md)
 ```
 
 ## Design language
@@ -48,16 +53,34 @@ style without updating the spec — implementations may not drift from
 
 ## Backend working rules
 
-- **Run tests from inside `backend/`** (`cd backend && bun test` — from the
-  root, tsconfig resolution fails on JSX).
-- `public/app.css` is gitignored — build CSS with `bun run css` after any
-  styling change (Tailwind v3, config in `tailwind.config.js`).
-- Tests are Bun's own (`bun:test`) + a handful of real-Bun-runtime helpers;
-  `mkApp({ clock, ai })` injects dependencies instead of mocking globals.
-- Dev server: `PORT=<port> bun run src/index.tsx` (defaults to 3000); data
-  lives under `DATA_DIR` (default `./data/`), SQLite WAL.
+- **Nothing runs on the host.** Every Go/Node/Laravel command runs in the dev
+  container from `backend-go/`, after
+  `export HOST_UID=$(id -u) HOST_GID=$(id -g)` (or set them in
+  `backend-go/.env`) so files stay owned by you:
+  - tests: `docker compose run --rm app go test -count=1 ./...`
+  - `docker compose run --rm app go vet ./...` and `… gofmt -l .` — clean
+    before every commit
+  - CLI: `docker compose run --rm app laravel <command>` (`migrate`,
+    `db:seed`, `route:list`, `make:…`)
+  - dev server: `docker compose up` (http://localhost:3000, air reload)
+- `public/app.css` is gitignored — `docker compose run --rm app npm run css`
+  after any class change in `resources/views` or `handlers/web` (Tailwind v3,
+  `tailwind.config.js`). Tests `GET /app.css`, so build it before `go test`.
+- **Framework docs**: read the pinned module's Markdown, never Laravel PHP
+  or framework `main`:
+  `/gocache/mod/go.laravel.com@v0.3.0/docs/*.md` inside the container. The
+  `backend-go/.agents/skills/` skills point at the right pages.
+- Tests are HTTP feature tests (`tests.New(t)`: migrated in-memory SQLite,
+  rolled back; `tests.OnDatabase` for a real file) with framework fakes
+  (`laraveltest.Env`, `FakeDisk`, `httpclienttest`, `client.Travel`); the
+  clock is read via `date.Now(r)`, never `time.Now()`.
+- **Contract goldens**: `tests/feature/contract_test.go` replays requests
+  recorded from Bun (`tests/feature/testdata/contract/`). They must stay
+  green — a diff there is a break for the Android client.
+- Production: `docker compose -f compose.prod.yaml up -d --build`
+  (distroless, migrate + seed before serving); see `backend-go/README.md`.
 - TDD is the default: write the failing test first (see the superpowers
-  skills), keep the suite green, `bun test` before every commit.
+  skills), keep the suite green.
 
 ## Conventions
 
@@ -76,14 +99,22 @@ style without updating the spec — implementations may not drift from
 
 ## Pitfalls (learned the hard way)
 
-- Hono sub-apps mounted at root (`app.route("/", …)`): an `app.use("*")`
-  guard inside them becomes **global middleware** — it ate the static file
-  serving once (login page without CSS). Scope guards by path
-  (`app.use("/admin", …)`), and keep `serveStatic` registered where it can
-  actually match.
-- LWW sync uses `updated_at >=` string compare; write tests with explicit
-  millisecond offsets (`Date.now() + 2`) to avoid same-tick flakes.
-- Seed categories live in the DB; changing `seed.ts` doesn't migrate
+- Guards are scoped by **route group** (`route.Middleware(…).Group(…)`,
+  `route.Prefix("/admin")…`), never global middleware: a global guard once
+  ate static file serving in Bun (login page without CSS). Files under
+  `backend-go/public/` are public.
+- The global `TrimStrings` / `ConvertEmptyStrings` middleware are removed:
+  Bun never trimmed API input. Handlers trim explicitly where Bun did (web
+  login username, form fields).
+- `/healthz` runs `Without` the cookie/session/CSRF middleware — otherwise
+  every uptime probe writes a `sessions` row.
+- Production `TrustHosts` answers only `APP_URL`'s host (others `400`), and
+  `X-Forwarded-*` count only from `TRUSTED_PROXIES` — set both on deploy.
+- Views in debug mode (`APP_DEBUG=true`) are read from disk; the embedded
+  views are used only with debug off.
+- LWW sync compares `updated_at` as **strings**; write tests with explicit
+  millisecond offsets to avoid same-tick flakes.
+- Seed categories live in the DB; changing the seeder doesn't migrate
   existing databases.
-- `serveStatic` files under `backend/public/` are public — guards must not
-  apply to them.
+- `Setting`'s key column is mapped through a field named `ID` (`db:"key"`):
+  the ORM needs the key field to be called `ID`.

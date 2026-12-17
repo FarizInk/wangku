@@ -1,24 +1,64 @@
-# Production: the minimal runtime image; data lives in the wangku-data volume.
+# Production: the minimal runtime image behind a TLS reverse proxy.
 #   docker compose -f compose.prod.yaml up -d --build
-# Secrets (APP_KEY, ...) come from .env.production, which is never committed.
+#   docker compose -f compose.prod.yaml logs migrate   # first boot: admin password
+#
+# Secrets and per-host settings live in .env.production (never committed, see
+# the "Production" notes in .env.example). It must set at least:
+#   APP_KEY          docker run --rm wangku-go key:generate --show
+#   APP_URL          the public https URL; production answers only its host
+#   TRUSTED_PROXIES  the reverse proxy's address or CIDR (X-Forwarded-* trust)
+#
+# Every deploy runs `migrate` (migrations, then the idempotent seeder) to
+# completion before `app` starts serving. The image runs as distroless
+# `nonroot` (65532), which owns /data in the wangku-data volume.
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: prod
+  image: wangku-go
+  env_file:
+    - path: .env.production
+      required: true
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    DATA_DIR: /data
+    DATABASE_URL: sqlite:///data/wangku.sqlite
+    SESSION_DRIVER: database
+    SESSION_COOKIE: wangku_session
+    SESSION_LIFETIME: "43200"
+    SESSION_SECURE_COOKIE: "true"
+    CACHE_STORE: memory
+    QUEUE_CONNECTION: sync
+    MAIL_MAILER: log
+    BROADCAST_CONNECTION: log
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: info
+  volumes:
+    - wangku-data:/data
+
 services:
+  migrate:
+    <<: *app
+    command: ["migrate", "--force", "--seed"]
+    restart: "no"
+
   app:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: prod
-    image: wangku-go
+    <<: *app
     restart: unless-stopped
-    env_file:
-      - path: .env.production
-        required: false
-    environment:
-      DATA_DIR: /data
-      DATABASE_URL: sqlite:///data/wangku.sqlite
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - "3000:3000"
-    volumes:
-      - wangku-data:/data
+      # Only the reverse proxy on this host reaches the app.
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "/app/wangku", "health:check"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   wangku-data:
