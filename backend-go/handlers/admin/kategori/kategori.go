@@ -2,6 +2,8 @@
 package kategori
 
 import (
+	"errors"
+
 	"go.laravel.com/web"
 
 	"app/categories"
@@ -39,8 +41,12 @@ func Store(r *web.Request) *web.Response {
 	if r.FormValue("arah") == "in" {
 		arah = "in"
 	}
-	if err := categories.CreateGlobal(r, models.CurrentUser(r).ID, arah, r.FormValue("nama")); err != nil {
+	err := categories.CreateGlobal(r, models.CurrentUser(r).ID, arah, r.FormValue("nama"))
+	if errors.Is(err, categories.ErrExists) {
 		return admin.Failed("Category already exists.")
+	}
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return web.Redirect("/admin/kategori?ok=kategori-ditambah")
@@ -48,8 +54,14 @@ func Store(r *web.Request) *web.Response {
 
 // Update renames a global category.
 func Update(r *web.Request) *web.Response {
-	if err := categories.RenameGlobal(r, r.PathValue("id"), r.FormValue("nama")); err != nil {
+	err := categories.RenameGlobal(r, r.PathValue("id"), r.FormValue("nama"))
+	switch {
+	case errors.Is(err, categories.ErrExists):
+		return admin.Failed("Category already exists.")
+	case errors.Is(err, categories.ErrNotGlobal):
 		return admin.Failed("Only global categories can be renamed.")
+	case err != nil:
+		return web.Fail(err)
 	}
 
 	return web.Redirect("/admin/kategori?ok=kategori-dinama")

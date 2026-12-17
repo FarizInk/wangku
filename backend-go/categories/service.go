@@ -5,6 +5,7 @@ package categories
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -73,7 +74,7 @@ func CreateForUser(ctx context.Context, userID, arah, nama string) (Category, er
 func RenameGlobal(ctx context.Context, id, nama string) error {
 	row, err := model.Find[models.Category](ctx, id)
 	if db.IsNotFound(err) || (err == nil && row.UserID != nil) {
-		return errors.New("only global categories can be renamed")
+		return ErrNotGlobal
 	}
 	if err != nil {
 		return err
@@ -99,8 +100,14 @@ func Delete(ctx context.Context, userID, id string) error {
 	return err
 }
 
+// ErrExists is wrapped by the error for a name already in use.
+var ErrExists = errors.New("already exists")
+
+// ErrNotGlobal: the category to rename is unknown or someone's own.
+var ErrNotGlobal = errors.New("only global categories can be renamed")
+
 func alreadyExists(nama string) error {
-	return errors.New(`category "` + nama + `" already exists`)
+	return fmt.Errorf(`category "%s" %w`, nama, ErrExists)
 }
 
 // CreateGlobal adds a category every user sees. As in Bun, a name the admin

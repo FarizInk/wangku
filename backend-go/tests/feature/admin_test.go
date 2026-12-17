@@ -231,6 +231,15 @@ func TestAdminRenamesGlobalCategory(t *testing.T) {
 	}
 }
 
+func TestAdminRenameToATakenNameSaysItExists(t *testing.T) {
+	client, _ := adminClient(t)
+	food := categoryID(t, client, "out", "Food")
+
+	client.Post("/admin/kategori/"+food, url.Values{"nama": {"Transport"}}).
+		AssertStatus(http.StatusBadRequest).
+		AssertSee(`<p class="text-w-expense">Category already exists.</p>`)
+}
+
 func TestAdminCannotRenameAUsersOwnCategory(t *testing.T) {
 	client, admin := adminClient(t)
 	own := models.Category{UserID: &admin.ID, Arah: "out", Nama: "Mine"}
