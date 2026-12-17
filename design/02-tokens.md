@@ -127,6 +127,7 @@ The Inertia + Svelte web pages. CSS custom properties in
 | `--w-soft` | `#5E5578` | `#A79FC0` | Secondary text (≥ 6:1 on ground and sheet) |
 | `--w-rule` | `#D9D2EC` | `#342B52` | Row hairlines, bar tracks |
 | `--w-bar` | `#C9BFE6` | `#4A3F72` | Trend bars (unselected) |
+| `--w-sunken` | `#ECE7F7` | `#120E22` | Fill of input fields |
 | `--w-out` | `#C13A63` | `#F093B1` | Money out |
 | `--w-in` | `#1E7A6C` | `#57C7B4` | Money in |
 | `--w-brand` | `#6D3FD4` | `#6D3FD4` | Primary button fill (white text 7:1) |

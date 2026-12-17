@@ -1,72 +1,50 @@
 package feature_test
 
-// Ported from backend/tests/web.form.test.ts and the web-form case of
-// fixes.test.ts (F8: item rows with gaps), plus the parsing rules of
-// parseTxForm in backend/src/routes/web.tsx.
+// The record / edit slip (Trx/Create, Trx/Edit). Ported from
+// backend/tests/web.form.test.ts and the web-form case of fixes.test.ts (F8:
+// item rows with gaps), plus the parsing rules of parseTxForm in
+// backend/src/routes/web.tsx. The slip is an Inertia page: a rejected save
+// goes back with errors under the fields, a good one redirects with a toast.
 
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/categories"
 	"app/models"
 	"app/transactions"
 )
 
-func TestAddFormHasTheFields(t *testing.T) {
-	client, _ := webUser(t, "budi")
-
-	res := client.Get("/baru").AssertOK().
-		AssertSee("Store").
-		AssertSee("From whom").
-		AssertSee("Save").
-		AssertSee(`name="amount"`).
-		AssertSee(`name="tanggal"`).
-		AssertSee("Add item").
-		AssertSee("Add transaction").
-		AssertSee("<title>Add · Wangku</title>")
-	assertCSRFWired(t, res.Body)
-}
-
-func TestAddFormMatchesBunMarkup(t *testing.T) {
-	client, _ := webUser(t, "budi")
+func TestRecordSlipProps(t *testing.T) {
+	client, user := webUser(t, "budi")
 	client.TravelTo(time.Date(2026, 11, 10, 22, 0, 0, 0, time.UTC))
 	food := categoryID(t, client, "out", "Food")
+	salary := categoryID(t, client, "in", "Salary")
+	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Dompet = ptrTo("GoPay") }))
 
-	res := client.Get("/baru").AssertOK()
-	for _, fragment := range []string{
-		`<h1 class="text-xl font-bold mb-4">Add transaction</h1>`,
-		`<form method="post" action="/trx" class="space-y-4" id="tx-form">`,
-		`<input type="hidden" name="source" value="manual">`,
-		`<input type="radio" name="arah" value="out" checked class="peer sr-only" data-toggles="pihak-label">`,
-		`<input type="radio" name="arah" value="in" class="peer sr-only" data-toggles="pihak-label">`,
-		`<input type="date" name="tanggal" value="2026-11-10" required class="w-full bg-w-sunken border border-w-halo rounded-xl px-4 py-3 mt-1.5 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none">`,
-		`<input type="number" name="amount" min="0" step="1" value="" required data-manual="" placeholder="0"`,
-		`data-arah-in="[[`,
-		`<option value="` + food + `">Food</option>`,
-		`<input type="text" name="kategori_baru" placeholder="+ new category (optional)" autocomplete="off"`,
-		`<span class="text-xs font-medium text-w-soft hidden" data-pihak-label="in">From whom</span>`,
-		`<datalist id="dompet-list">`,
-		`<textarea name="catatan" rows="2" class="w-full bg-w-sunken`,
-		`<details class="bg-w-sunken border border-w-halo rounded-2xl p-4">`,
-		`<button type="button" id="tambah-item" class="mt-2 text-sm text-w-brand hover:underline">+ Add item</button>`,
-		`<button type="submit" class="w-full md:w-auto bg-w-brand text-white rounded-xl px-8 py-3 font-bold hover:bg-w-brand-strong active:scale-[.99] transition shadow-sm flex items-center justify-center gap-2">`,
-		`var idx = form.querySelectorAll('.item-row').length;`,
-		`onclick="this.closest(\'.item-row\').remove()"`,
-	} {
-		if !strings.Contains(res.Body, fragment) {
-			t.Errorf("form lacks %s", fragment)
-		}
-	}
-	// Income categories are not options while Expense is selected.
-	if strings.Contains(res.Body, `">Salary</option>`) {
-		t.Errorf("form lists income categories as options")
-	}
+	client.Get("/baru").AssertOK().
+		AssertInertia("Trx/Create").
+		AssertProp("action", "/trx").
+		AssertProp("submitLabel", "Save").
+		AssertProp("values.arah", "out").
+		AssertProp("values.tanggal", "2026-11-10").
+		AssertProp("values.amount", "").
+		AssertProp("values.source", "manual").
+		AssertProp("values.photo", "").
+		AssertProp("values.items", []any{}).
+		AssertPropMissing("photoId").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			// Both directions are offered: the slip swaps them client-side.
+			props.Contains("categories", map[string]any{"id": food, "name": "Food", "arah": "out"}).
+				Contains("categories", map[string]any{"id": salary, "name": "Salary", "arah": "in"}).
+				Contains("wallets", "GoPay").
+				Etc()
+		})
 }
 
 func TestStoreSavesItemsAndRedirectsHome(t *testing.T) {
@@ -220,7 +198,7 @@ func TestUpdateChangesTheTransaction(t *testing.T) {
 	}
 }
 
-func TestEditFormIsFilledAndOwnerOnly(t *testing.T) {
+func TestEditSlipIsFilledAndOwnerOnly(t *testing.T) {
 	client, user := webUser(t, "budi")
 	in := webTx(func(in *transactions.Input) {
 		in.Tanggal, in.Amount, in.Title, in.Pihak, in.Dompet = "2026-11-07", 123000, ptrTo("Milik admin"), ptrTo("Alfamart"), ptrTo("GoPay")
@@ -229,29 +207,23 @@ func TestEditFormIsFilledAndOwnerOnly(t *testing.T) {
 	})
 	upsert(t, client, user, in)
 
-	res := client.Get("/trx/" + in.ID + "/edit").AssertOK().
-		AssertSee("Milik admin").
-		AssertSee("Alfamart").
-		AssertSee("Edit transaction").
-		AssertSee("<title>Edit · Wangku</title>")
-	for _, fragment := range []string{
-		`<form method="post" action="/trx/` + in.ID + `" class="space-y-4" id="tx-form">`,
-		`<input type="radio" name="arah" value="in" checked`,
-		`value="2026-11-07"`,
-		`value="123000" required data-manual="1"`,
-		`<option value="GoPay">`,
-		`>note &lt;b&gt;</textarea>`,
-		`<details class="bg-w-sunken border border-w-halo rounded-2xl p-4" open>`,
-		`<input name="items[0][nama]" value="Kopi"`,
-		`<input name="items[0][qty]" type="number" step="any" min="0" value="0.5"`,
-		`<input name="items[0][line_total]" type="number" step="1" min="0" value="1000"`,
-		`">Salary</option>`,
-	} {
-		if !strings.Contains(res.Body, fragment) {
-			t.Errorf("edit form lacks %s", fragment)
-		}
-	}
-	assertCSRFWired(t, res.Body)
+	client.Get("/trx/"+in.ID+"/edit").AssertOK().
+		AssertInertia("Trx/Edit").
+		AssertProp("id", in.ID).
+		AssertProp("action", "/trx/"+in.ID).
+		AssertProp("submitLabel", "Save changes").
+		AssertProp("values.arah", "in").
+		AssertProp("values.tanggal", "2026-11-07").
+		AssertProp("values.amount", "123000").
+		AssertProp("values.title", "Milik admin").
+		AssertProp("values.pihak", "Alfamart").
+		AssertProp("values.dompet", "GoPay").
+		AssertProp("values.catatan", "note <b>").
+		AssertProp("values.items.0.nama", "Kopi").
+		AssertProp("values.items.0.qty", "0.5").
+		AssertProp("values.items.0.unit_price", "2000").
+		AssertProp("values.items.0.line_total", "1000").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Contains("wallets", "GoPay").Etc() })
 
 	sari := client.NewBrowser()
 	makeUser(t, client, "sari", "pw123456")
@@ -263,7 +235,7 @@ func TestEditFormIsFilledAndOwnerOnly(t *testing.T) {
 	}
 }
 
-// The edit form posts the photo back, so saving keeps the receipt.
+// The slip posts the photo back, so saving keeps the receipt.
 func TestEditKeepsTheReceiptPhoto(t *testing.T) {
 	client, user := webUser(t, "budi")
 	photo := models.Photo{UserID: user.ID, Filename: "r.jpg", Temp: true}
@@ -275,10 +247,10 @@ func TestEditKeepsTheReceiptPhoto(t *testing.T) {
 	})
 	upsert(t, client, user, in)
 
-	client.Get("/trx/" + in.ID + "/edit").AssertOK().
-		AssertSee(`<input type="hidden" name="photo" value="` + photo.ID + `">`).
-		AssertSee(`<input type="hidden" name="source" value="scan">`).
-		AssertSee(`Receipt attached: <a href="/photo/` + photo.ID + `" class="text-w-brand underline">view photo</a>`)
+	client.Get("/trx/"+in.ID+"/edit").AssertOK().
+		AssertProp("photoId", photo.ID).
+		AssertProp("values.photo", photo.ID).
+		AssertProp("values.source", "scan")
 
 	client.WithoutRedirects().Post("/trx/"+in.ID, url.Values{
 		"arah": {"out"}, "tanggal": {"2026-11-05"}, "amount": {"30000"}, "photo": {photo.ID}, "source": {"scan"},
@@ -290,46 +262,118 @@ func TestEditKeepsTheReceiptPhoto(t *testing.T) {
 	}
 }
 
-func TestStoreInvalidInputIs400ErrorPage(t *testing.T) {
-	client, _ := webUser(t, "budi")
+// Inertia's form helper posts JSON, with the items as a list.
+func TestStoreTakesAnInertiaJSONVisit(t *testing.T) {
+	client, user := webUser(t, "budi")
 
-	for _, c := range []struct {
-		form url.Values
-		msg  string
-	}{
-		{url.Values{"arah": {"out"}, "tanggal": {"bukan-tanggal"}, "amount": {"-5"}, "source": {"manual"}}, "invalid date (YYYY-MM-DD)"},
-		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"-5"}}, "amount must be a whole number ≥ 0"},
-		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1.5"}}, "amount must be a whole number ≥ 0"},
-		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"abc"}}, "amount must be a whole number ≥ 0"},
-		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][qty]": {"0"}}, "item qty must be &gt; 0"},
-	} {
-		res := client.Post("/trx", c.form).AssertStatus(http.StatusBadRequest).
-			AssertSee("Failed to save").
-			AssertSee("<title>Error · Wangku</title>").
-			AssertSee(`<a href="/baru" class="text-w-brand underline">try again</a>`)
-		if !strings.Contains(res.Body, `<p class="text-w-expense">`+c.msg+`</p>`) {
-			t.Errorf("%v: body lacks %q", c.form, c.msg)
-		}
+	client.WithoutRedirects().WithHeader("X-Inertia", "true").PostJSON("/trx", map[string]any{
+		"arah": "in", "tanggal": "2026-11-06", "amount": "9000", "title": "Json", "source": "manual",
+		"items": []map[string]any{{"nama": "Teh", "qty": "3", "unit_price": "3000", "line_total": ""}},
+	}).AssertFound().AssertHeader("Location", "/")
+
+	row, err := model.Query[models.Transaction]().WhereEq("user_id", user.ID).WhereEq("title", "Json").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, _ := transactions.Get(client.Context(), user.ID, row.ID)
+	if row.Arah != "in" || row.Amount != 9000 || len(tx.Items) != 1 || tx.Items[0].Qty != 3 || tx.Items[0].LineTotal != nil {
+		t.Errorf("row = %+v, items = %+v", row, tx.Items)
 	}
 }
 
-func TestStoreRejectedByTheServiceIs400WithBackLink(t *testing.T) {
-	client, _ := webUser(t, "budi")
+func TestSavingToastsOnTheNextPage(t *testing.T) {
+	client, user := webUser(t, "budi")
+	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
 
-	client.Post("/trx", url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "photo": {"someone-elses"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee("Failed to save").
-		AssertSee(`<p class="text-w-expense">invalid photo</p>`).
-		AssertSee(`<a href="/" class="text-w-brand underline">back</a>`)
+	client.Post("/trx", url.Values{"arah": {"out"}, "tanggal": {"2026-11-06"}, "amount": {"1000"}}).
+		AssertOK().AssertInertia("Home").AssertFlash("toast", "Entry saved.")
+
+	in := webTx()
+	upsert(t, client, user, in)
+	client.Post("/trx/"+in.ID, url.Values{"arah": {"out"}, "tanggal": {"2026-11-05"}, "amount": {"2000"}}).
+		AssertOK().AssertInertia("Home").AssertFlash("toast", "Entry saved.")
 }
 
-func TestUpdateInvalidInputIs400WithoutLink(t *testing.T) {
+// A rejected save goes back to the slip with its message under the field.
+func TestStoreInvalidInputGoesBackWithFieldErrors(t *testing.T) {
+	client, user := webUser(t, "budi")
+	back := client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost/baru")
+
+	for _, c := range []struct {
+		form  url.Values
+		field string
+		msg   string
+	}{
+		{url.Values{"arah": {"out"}, "tanggal": {"bukan-tanggal"}, "amount": {"-5"}, "source": {"manual"}}, "tanggal", "Enter a valid date."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"-5"}}, "amount", "Amount must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1.5"}}, "amount", "Amount must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"abc"}}, "amount", "Amount must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][qty]": {"0"}}, "items", "Item quantity must be more than 0."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][unit_price]": {"-1"}}, "items", "Item price must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][line_total]": {"1.5"}}, "items", "Item subtotal must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "photo": {"someone-elses"}}, "photo", "The attached receipt photo is not available."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "kategori": {"no-such-category"}}, "kategori", "Pick a category from the list."},
+	} {
+		back.Post("/trx", c.form).AssertRedirect("/baru").AssertInvalid(c.field).AssertInvalidMessage(c.field, c.msg)
+	}
+	if n, _ := model.Query[models.Transaction]().WhereEq("user_id", user.ID).Count(client.Context()); n != 0 {
+		t.Errorf("%d transactions saved, want none", n)
+	}
+}
+
+func TestUpdateInvalidInputGoesBackToTheEditSlip(t *testing.T) {
 	client, user := webUser(t, "budi")
 	in := webTx()
 	upsert(t, client, user, in)
 
-	client.Post("/trx/"+in.ID, url.Values{"tanggal": {"x"}, "amount": {"1"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee(`<p class="text-w-expense">invalid date (YYYY-MM-DD)</p>`).
-		AssertDontSee("try again")
+	client.WithoutRedirects().WithHeader("Referer", "http://localhost/trx/"+in.ID+"/edit").
+		Post("/trx/"+in.ID, url.Values{"tanggal": {"x"}, "amount": {"1"}}).
+		AssertRedirect("/trx/"+in.ID+"/edit").
+		AssertInvalidMessage("tanggal", "Enter a valid date.")
+	if after, _ := transactions.Get(client.Context(), user.ID, in.ID); after.Amount != in.Amount {
+		t.Errorf("after = %+v, want it unchanged", after)
+	}
+}
+
+// Without the XSRF header (and Sec-Fetch-Site saying the request is not
+// same-origin) the save is refused and nothing is written.
+func TestStoreNeedsTheXSRFToken(t *testing.T) {
+	client, user := webUser(t, "budi")
+	page := client.Get("/baru").AssertOK().AssertInertia("Trx/Create")
+	var xsrf string
+	for _, c := range (&http.Response{Header: page.Header}).Cookies() {
+		if c.Name == "XSRF-TOKEN" {
+			xsrf, _ = url.QueryUnescape(c.Value)
+		}
+	}
+	if xsrf == "" {
+		t.Fatal("the slip sets no XSRF-TOKEN cookie")
+	}
+	visit := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site").WithHeader("X-Inertia", "true")
+	form := url.Values{"arah": {"out"}, "tanggal": {"2026-11-06"}, "amount": {"1000"}, "title": {"Csrf"}}
+
+	visit.Post("/trx", form).AssertStatus(http.StatusForbidden)
+	if n, _ := model.Query[models.Transaction]().WhereEq("user_id", user.ID).Count(client.Context()); n != 0 {
+		t.Fatalf("%d transactions saved without a token", n)
+	}
+	visit.WithHeader("X-XSRF-TOKEN", xsrf).Post("/trx", form).AssertFound().AssertHeader("Location", "/")
+	if n, _ := model.Query[models.Transaction]().WhereEq("user_id", user.ID).Count(client.Context()); n != 1 {
+		t.Errorf("%d transactions saved with the token, want 1", n)
+	}
+}
+
+// Deleting from the edit slip can't go "back" to a page that no longer
+// exists: it lands on Home with the toast.
+func TestDeleteFromTheEditSlipGoesHome(t *testing.T) {
+	client, user := webUser(t, "budi")
+	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
+	in := webTx()
+	upsert(t, client, user, in)
+
+	client.WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost/trx/"+in.ID+"/edit").
+		WithoutRedirects().Post("/trx/"+in.ID+"/delete", nil).AssertRedirect("/")
+	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
+		t.Errorf("tx = %+v, want deleted", tx)
+	}
+	client.Get("/").AssertInertia("Home").AssertFlash("toast", "Entry deleted.")
 }

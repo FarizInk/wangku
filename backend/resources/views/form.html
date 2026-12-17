@@ -1,9 +1,0 @@
-{{template "layout" .}}
-
-{{define "head"}}{{head .Title}}{{end}}
-
-{{/* Add and edit pages (GET /baru, GET /trx/{id}/edit in web.tsx). */}}
-{{define "content"}}
-        <h1 class="text-xl font-bold mb-4">{{.Heading}}</h1>
-        {{template "components.tx_form" .Form}}
-{{end}}

@@ -11,9 +11,11 @@ import (
 	"app/transactions"
 )
 
-// Form is the data of the shared transaction form (backend/src/views/form.tsx):
-// empty for a new transaction, filled from the stored one when editing or
-// from a receipt's draft after a scan.
+// Form is the data of the transaction form: empty for a new transaction,
+// filled from the stored one when editing or from a receipt's draft after a
+// scan. The record and edit pages send it to the Slip as Slip props (see
+// Slip); the scan page still renders it with components/tx_form.html until
+// it moves to Svelte.
 type Form struct {
 	Action   string
 	Warnings []string
@@ -29,6 +31,7 @@ type Form struct {
 	Arah, Tanggal, Amount, KategoriID string
 	Title, Pihak, Dompet, Catatan     string
 	Options                           []categories.Category
+	Categories                        []Option
 	CategoriesIn                      string
 	CategoriesOut                     string
 	Dompets                           []string
@@ -40,11 +43,73 @@ type FormItem struct {
 	Nama, Qty, UnitPrice, LineTotal string
 }
 
-// Page is the data of the add/edit page.
-type Page struct {
-	Title   string
-	Heading string
-	Form    Form
+// Option is one category the Slip offers; it shows the ones of the chosen
+// direction.
+type Option struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Arah string `json:"arah"`
+}
+
+// Values are the slip's fields as the browser posts them back (the names
+// readForm binds), so every value is text.
+type Values struct {
+	Arah         string       `json:"arah"`
+	Tanggal      string       `json:"tanggal"`
+	Amount       string       `json:"amount"`
+	Kategori     string       `json:"kategori"`
+	KategoriBaru string       `json:"kategori_baru"`
+	Title        string       `json:"title"`
+	Pihak        string       `json:"pihak"`
+	Dompet       string       `json:"dompet"`
+	Catatan      string       `json:"catatan"`
+	Photo        string       `json:"photo"`
+	Source       string       `json:"source"`
+	Items        []ItemValues `json:"items"`
+}
+
+// ItemValues is a receipt row of the slip.
+type ItemValues struct {
+	Nama      string `json:"nama"`
+	Qty       string `json:"qty"`
+	UnitPrice string `json:"unit_price"`
+	LineTotal string `json:"line_total"`
+}
+
+// Slip is what the Slip component takes: where it posts, what it holds, what
+// it offers to pick from and the receipt photo it links to.
+type Slip struct {
+	Action      string   `json:"action"`
+	Values      Values   `json:"values"`
+	Categories  []Option `json:"categories"`
+	Wallets     []string `json:"wallets"`
+	PhotoID     string   `json:"photoId,omitempty"`
+	SubmitLabel string   `json:"submitLabel"`
+}
+
+// Slip turns the form into the Slip's props.
+func (f Form) Slip(submitLabel string) Slip {
+	items := make([]ItemValues, len(f.Items))
+	for i, it := range f.Items {
+		items[i] = ItemValues(it)
+	}
+	wallets := f.Dompets
+	if wallets == nil {
+		wallets = []string{}
+	}
+
+	return Slip{
+		Action: f.Action,
+		Values: Values{
+			Arah: f.Arah, Tanggal: f.Tanggal, Amount: f.Amount, Kategori: f.KategoriID,
+			Title: f.Title, Pihak: f.Pihak, Dompet: f.Dompet, Catatan: f.Catatan,
+			Photo: f.Photo, Source: f.Source, Items: items,
+		},
+		Categories:  f.Categories,
+		Wallets:     wallets,
+		PhotoID:     f.SavedPhoto,
+		SubmitLabel: submitLabel,
+	}
 }
 
 // NewForm loads what the form offers the user: their categories for both
@@ -77,6 +142,13 @@ func NewForm(ctx context.Context, userID, action string, tx *transactions.JSON) 
 	}
 	if out, err = categories.List(ctx, userID, ptr("out")); err != nil {
 		return f, err
+	}
+	f.Categories = make([]Option, 0, len(out)+len(in))
+	for _, c := range out {
+		f.Categories = append(f.Categories, Option{ID: c.ID, Name: c.Nama, Arah: "out"})
+	}
+	for _, c := range in {
+		f.Categories = append(f.Categories, Option{ID: c.ID, Name: c.Nama, Arah: "in"})
 	}
 	f.Options = out
 	if f.Arah == "in" {

@@ -6,13 +6,15 @@
         href,
         type = 'button',
         disabled = false,
+        autofocus = false,
         onclick,
         children,
     }: {
-        variant?: 'primary' | 'secondary';
+        variant?: 'primary' | 'secondary' | 'danger';
         href?: string;
         type?: 'button' | 'submit';
         disabled?: boolean;
+        autofocus?: boolean;
         onclick?: (event: MouseEvent) => void;
         children: Snippet;
     } = $props();
@@ -21,7 +23,8 @@
 {#if href}
     <a class="button {variant}" {href}>{@render children()}</a>
 {:else}
-    <button class="button {variant}" {type} {disabled} {onclick}>{@render children()}</button>
+    <!-- svelte-ignore a11y_autofocus -->
+    <button class="button {variant}" {type} {disabled} {autofocus} {onclick}>{@render children()}</button>
 {/if}
 
 <style>
@@ -63,6 +66,18 @@
     .primary:hover {
         border-color: var(--w-brand-strong);
         background: var(--w-brand-strong);
+    }
+
+    /* Outlined, not filled: the out colour as text passes 4.5:1 on the sheet
+       in both modes; white on the dark-mode pink would not. */
+    .danger {
+        border-color: var(--w-out);
+        color: var(--w-out);
+    }
+
+    .danger:hover {
+        border-color: var(--w-out);
+        background: color-mix(in srgb, var(--w-out) 10%, var(--w-sheet));
     }
 
     .button:disabled {

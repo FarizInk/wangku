@@ -40,8 +40,9 @@ type itemForm struct {
 	LineTotal string `json:"line_total"`
 }
 
-// invalidError is a form the "Failed to save" page explains.
-type invalidError struct{ msg string }
+// invalidError is a form the slip sends back, its message shown under the
+// field.
+type invalidError struct{ field, msg string }
 
 func (e *invalidError) Error() string { return e.msg }
 
@@ -72,15 +73,15 @@ func readForm(r *web.Request, userID, id string) (transactions.Input, error) {
 		arah = "in"
 	}
 	if !tanggalPattern.MatchString(f.Tanggal) {
-		return transactions.Input{}, &invalidError{"invalid date (YYYY-MM-DD)"}
+		return transactions.Input{}, &invalidError{"tanggal", "Enter a valid date."}
 	}
 	amount, ok := wholeNumber(f.Amount)
 	if !ok {
-		return transactions.Input{}, &invalidError{"amount must be a whole number ≥ 0"}
+		return transactions.Input{}, &invalidError{"amount", "Amount must be a whole number, 0 or more."}
 	}
 	for _, it := range items {
 		if !(it.Qty > 0) {
-			return transactions.Input{}, &invalidError{"item qty must be > 0"}
+			return transactions.Input{}, &invalidError{"items", "Item quantity must be more than 0."}
 		}
 	}
 	kategori, err := category(r, userID, arah, f.Kategori, f.KategoriBaru)
@@ -118,12 +119,12 @@ func readItem(row itemForm) (transactions.Item, error) {
 	}
 	var ok bool
 	if it.UnitPrice, ok = wholeNumber(row.UnitPrice); !ok {
-		return it, &invalidError{"item price must be a whole number ≥ 0"}
+		return it, &invalidError{"items", "Item price must be a whole number, 0 or more."}
 	}
 	if strings.TrimSpace(row.LineTotal) != "" {
 		total, ok := wholeNumber(row.LineTotal)
 		if !ok {
-			return it, &invalidError{"item subtotal must be a whole number ≥ 0"}
+			return it, &invalidError{"items", "Item subtotal must be a whole number, 0 or more."}
 		}
 		it.LineTotal = &total
 	}
@@ -150,7 +151,7 @@ func category(ctx context.Context, userID, arah, picked, typed string) (*string,
 		}
 	}
 
-	return nil, &invalidError{err.Error()}
+	return nil, &invalidError{"kategori_baru", err.Error()}
 }
 
 // number reads text as JavaScript's Number did: surrounding space ignored,

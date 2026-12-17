@@ -21,6 +21,8 @@
     --w-soft: #5e5578;
     --w-rule: #d9d2ec;
     --w-bar: #c9bfe6;
+    /* the fill of input fields: a shade under the page ground */
+    --w-sunken: #ece7f7;
 
     /* money */
     --w-out: #c13a63;
@@ -87,6 +89,7 @@
     --w-soft: #a79fc0;
     --w-rule: #342b52;
     --w-bar: #4a3f72;
+    --w-sunken: #120e22;
 
     --w-out: #f093b1;
     --w-in: #57c7b4;

@@ -3,7 +3,7 @@
 The web app is the Laravel Go backend (`backend/`). It is moving page by page
 from server-rendered `html/template` + htmx + Tailwind (the Galaxy mapping,
 now **legacy**) to **Inertia + Svelte 5** in the **passbook** system below.
-Migrated pages: Error, Recap, Home, Landing. Until the removal step, unmigrated pages keep
+Migrated pages: Error, Recap, Home, Landing, Record / Edit (the slip). Until the removal step, unmigrated pages keep
 `layout.html` + `/app.css` and the legacy sections further down still apply
 to them.
 
@@ -17,7 +17,7 @@ The month reads like a printed page of a bank passbook. Tokens are listed in
 | tokens | `--w-*` custom properties in `backend/resources/css/tokens.css` (`:root` + `:root.dark`) — **every colour comes from a token**; category hues are `--w-hue-0…6` |
 | base | `backend/resources/css/base.css`: fonts, reset, body type (Archivo 15/20, `tabular-nums`), focus ring, `::selection`, `.figures`, `.sr-only`, reduced motion |
 | fonts | self-hosted through Vite, Latin only, **two files**: Archivo variable (`wdth` + `wght`, text and display) and Doto 800 (dot-matrix figures). Never a CDN |
-| components | `backend/resources/js/components/` — `Statement`, `Stamp`, `MonthStepper`, `CategoryList`, `Button` |
+| components | `backend/resources/js/components/` — `Statement`, `Stamp`, `MonthStepper`, `CategoryList`, `Button` (primary, secondary, danger), `Slip`, `ConfirmDialog` |
 | layout | `backend/resources/js/layouts/Shell.svelte`, the default layout for every page whose `auth.user` is set (`app.ts` `layout` callback) |
 | styles | component-scoped `<style>` in each `.svelte` file, reading tokens; no utility classes |
 
@@ -168,12 +168,78 @@ back title → party → category → "Untitled".
   header "Entries" + "N entries · newest first · amounts in Rp"; columns
   Entry · Out · In; detail is the party (unless it already titles the row),
   else the category. Each row opens `/trx/{id}/edit`. Delete asks "Delete
-  "…"?" (native confirm, as htmx's `hx-confirm` did), then posts
+  "…"?" in a `ConfirmDialog`, then posts
   `/trx/{id}/delete` by Inertia visit; the server redirects back to the
   same month with the toast "Entry deleted.". There's no closing line and no
   stamp.
 - **Empty month:** "No entries this month yet." plus blank ruled lines,
   totals at "Rp 0".
+
+## Slip (`/baru`, `/trx/{id}/edit`, `Slip.svelte`)
+
+Props (`handlers/web/trx`): `action`, `values` (the posted field names, all
+text: `arah`, `tanggal`, `amount`, `kategori`, `kategori_baru`, `title`,
+`pihak`, `dompet`, `catatan`, `photo`, `source`, `items[]` of `nama`, `qty`,
+`unit_price`, `line_total`), `categories[]` (`id`, `name`, `arah`, both
+directions), `wallets[]`, `photoId` (the stored receipt), `submitLabel`;
+Edit adds `id`. Validation errors arrive in `errors.<field>` (`tanggal`,
+`amount`, `kategori`, `kategori_baru`, `photo`, `items`, `form`); a good
+save redirects Home with the toast "Entry saved.". The scan page will reuse
+`Slip` with its own `heading`.
+
+The slip is one ruled form, no card and no shadow. Page title 28px / 700
+(24px on phones) over a 32px gap; then a two-column grid like Home's.
+
+- **Main column:**
+  1. **Direction**: an Out | In segmented control, two 44px segments, each
+     with an arrow icon (`arrow-up-right` / `arrow-down-left`). The chosen
+     one takes its colour (`out` / `in`) as a 2px border, text and a 10%
+     tint over `sunken`; colour is never the only cue.
+  2. **Amount**: the one display figure of the page. A `sunken` band with
+     `Rp` on the left and the figure right-aligned in Doto 800, 48px / 56px
+     (40 / 48 on phones), coloured by the direction. The field is a text
+     input with `inputmode="numeric"` that keeps digits only.
+  3. Pairs of fields, 24px apart: Date | Wallet (datalist of the user's
+     wallets), Category | New category, Store (From whom when In) | Title;
+     then Note (2 rows). Changing direction swaps the category list and
+     keeps the pick when it still exists.
+  4. **Items**: "Items" in the section heading style with "Add item" at the
+     right of its ink rule. Rows: name, Qty, Price, Subtotal (right-aligned
+     figures) and a 44px remove button; column heads in 13px `soft`. Until
+     the amount is typed by hand (or arrives filled) the rows sum into it
+     (subtotal, else qty × price).
+- **Margin column (360px; 300px between 900 and 1200px):** an alert line
+  when a save came back with errors (icon + "Not saved." + the form-level
+  messages, `out`), then Save (primary), Cancel (secondary, back to Home),
+  Delete on Edit (danger, opens `ConfirmDialog`), and "Receipt attached ·
+  view photo" when a photo is stored. Phone: the margin follows the fields.
+- **Phone (< 600px):** pairs become one column; an item row folds into the
+  name (with its remove button) over Qty, Price and Subtotal.
+- **Errors:** under the field, 13px `out`; the field's rule turns `out`,
+  `aria-invalid` and `aria-describedby` point at the message; after a
+  rejected save focus goes to the first invalid field and the draft is kept.
+- **Type:** 28 title, 13 labels and errors, 15 fields, the 48 amount.
+
+### Input recipe
+
+Fields are a `sunken` fill (`--w-sunken`) written on a ruled line: no box
+border, a one-pixel `soft` rule under the field (3:1 against the ground, so
+the edge is findable), square corners. Min height 44px (`--w-tap`), padding
+10 / 12, placeholder in `soft`. Label above, 13px `soft`, 4px gap. Focus turns
+the rule `brand` and shows the global focus ring; invalid turns it `out`.
+Select: the same field with `appearance: none` and a Lucide chevron, 40px
+padding right. The segmented control and the amount band use the same
+fill. Inline admin inputs keep their own 40px floor.
+
+### ConfirmDialog
+
+A native `<dialog>` opened with `showModal()`: focus is trapped, the page is
+inert, Esc closes, a click on the backdrop closes. Width 420px (full width
+minus 32px on phones), `sheet` fill, `ink` hairline, 4px radius, no shadow;
+the backdrop is `ink` at 45%. Title in the section heading style over an
+`ink` rule, the question in `soft`, then Cancel (takes the initial focus, so
+Enter never deletes) and the danger action side by side. Rises 8px in once
+(`--w-base`, `--w-ease`). Used by Home and the edit slip.
 
 ## Landing (`/` guest, `Landing.svelte`)
 
@@ -309,7 +375,7 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
 | `views/landing.tsx`, login page in `routes/web.tsx` | migrated: `Landing.svelte`; `login.html` |
 | `views/home.tsx` | migrated: `resources/js/pages/Home.svelte` (`handlers/web/home`) |
-| `views/form.tsx` | `form.html` + `components/tx_form.html` (shared with the scan prefill) |
+| `views/form.tsx` | migrated: `Trx/Create.svelte`, `Trx/Edit.svelte`, `Slip.svelte` (`handlers/web/trx`); `components/tx_form.html` stays only for the scan prefill |
 | `views/scan.tsx` | `scan.html`; htmx swaps render fragments `scan.result` / `scan.problem` |
 | `views/rekap.tsx` (+ `KAT_COLORS`) | migrated: `resources/js/pages/Recap.svelte` (hue index from `handlers/web/rekap`, colours `--w-hue-N`) |
 | admin pages in `routes/admin.tsx` | `resources/views/admin/*.html` (`admin/shell.html` = `AdminShell` head) |

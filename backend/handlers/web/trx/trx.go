@@ -5,7 +5,9 @@ package trx
 import (
 	"errors"
 	"net/http"
+	"net/url"
 
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
@@ -16,31 +18,37 @@ import (
 	"app/transactions"
 )
 
-// Failed is the data of the "Failed to save" page.
-type Failed struct {
-	Message string
-	Link    *Link
+// CreateProps are the Trx/Create page's props.
+type CreateProps struct{ Slip }
+
+// Component names the page file.
+func (CreateProps) Component() string { return "Trx/Create" }
+
+// EditProps are the Trx/Edit page's props: the slip plus the transaction's
+// id, which the delete button posts to.
+type EditProps struct {
+	Slip
+	ID string `json:"id"`
 }
 
-// Link is a way back from the failed page.
-type Link struct {
-	Href, Label string
-}
+// Component names the page file.
+func (EditProps) Component() string { return "Trx/Edit" }
 
 func Create(r *web.Request) *web.Response {
 	form, err := NewForm(r, models.CurrentUser(r).ID, "/trx", nil)
 	if err != nil {
 		return web.Fail(err)
 	}
+	head.Merge(r, head.Head{Title: "Record"})
 
-	return web.View("form", Page{Title: "Add", Heading: "Add transaction", Form: form})
+	return inertia.RenderPage(CreateProps{form.Slip("Save")})
 }
 
 func Store(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	in, err := readForm(r, user.ID, str.UUID())
 	if rejected, ok := errors.AsType[*invalidError](err); ok {
-		return failed(rejected.Error(), &Link{Href: "/baru", Label: "try again"})
+		return web.Invalid(rejected.field, rejected.msg)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -63,7 +71,9 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("form", Page{Title: "Edit", Heading: "Edit transaction", Form: form})
+	head.Merge(r, head.Head{Title: "Edit entry"})
+
+	return inertia.RenderPage(EditProps{Slip: form.Slip("Save changes"), ID: tx.ID})
 }
 
 func Update(r *web.Request) *web.Response {
@@ -77,7 +87,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	in, err := readForm(r, user.ID, tx.ID)
 	if rejected, ok := errors.AsType[*invalidError](err); ok {
-		return failed(rejected.Error(), nil)
+		return web.Invalid(rejected.field, rejected.msg)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -89,19 +99,29 @@ func Update(r *web.Request) *web.Response {
 // Destroy soft-deletes the user's transaction; another user's or an unknown
 // id changes nothing. htmx gets an empty body, which removes the row.
 func Destroy(r *web.Request) *web.Response {
-	if _, err := transactions.SoftDelete(r, models.CurrentUser(r).ID, r.PathValue("id"), clock.ISO(r)); err != nil {
+	id := r.PathValue("id")
+	if _, err := transactions.SoftDelete(r, models.CurrentUser(r).ID, id, clock.ISO(r)); err != nil {
 		return web.Fail(err)
 	}
 	if r.Header.Get("HX-Request") != "" {
 		return web.HTML("")
 	}
-	// The Home page deletes by Inertia visit: back to the month it showed.
-	if r.Header.Get("X-Inertia") != "" {
-		inertia.Flash(r, "toast", "Entry deleted.")
+	inertia.Flash(r, "toast", "Entry deleted.")
+	// Home deletes by Inertia visit: back to the month it showed. The edit
+	// slip can't go back to the entry it just deleted, so it lands on Home.
+	if r.Header.Get("X-Inertia") != "" && !fromEditSlip(r, id) {
 		return web.Back()
 	}
 
 	return web.Redirect("/")
+}
+
+// fromEditSlip is whether the request comes from the edit page of the
+// transaction.
+func fromEditSlip(r *web.Request, id string) bool {
+	from, err := url.Parse(r.Header.Get("Referer"))
+
+	return err == nil && from.Path == "/trx/"+id+"/edit"
 }
 
 // save upserts like the API does; a write that loses last-write-wins is
@@ -109,15 +129,36 @@ func Destroy(r *web.Request) *web.Response {
 func save(r *web.Request, userID string, in transactions.Input) *web.Response {
 	_, err := transactions.Upsert(r, userID, in)
 	if rejected, ok := errors.AsType[*transactions.RejectedError](err); ok {
-		return failed(rejected.Error(), &Link{Href: "/", Label: "back"})
+		return web.Invalid(rejectedField(rejected), rejectedMessage(rejected))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
+	inertia.Flash(r, "toast", "Entry saved.")
 
 	return web.Redirect("/")
 }
 
-func failed(message string, link *Link) *web.Response {
-	return web.View("failed", Failed{Message: message, Link: link}).WithStatus(http.StatusBadRequest)
+// rejectedField is the slip field a service rejection belongs under; the
+// rest show above the Save button, under "form".
+func rejectedField(err *transactions.RejectedError) string {
+	switch err {
+	case transactions.ErrInvalidPhoto:
+		return "photo"
+	case transactions.ErrInvalidCategory:
+		return "kategori"
+	}
+
+	return "form"
+}
+
+func rejectedMessage(err *transactions.RejectedError) string {
+	switch err {
+	case transactions.ErrInvalidPhoto:
+		return "The attached receipt photo is not available."
+	case transactions.ErrInvalidCategory:
+		return "Pick a category from the list."
+	}
+
+	return err.Error()
 }

@@ -92,3 +92,43 @@ export type HomeProps = SharedProps & {
     summary: MonthTotals;
     entries: HomeEntry[];
 };
+
+/** One receipt row of the slip; every field is text, as it is posted. */
+export type TxItem = {
+    nama: string;
+    qty: string;
+    unit_price: string;
+    line_total: string;
+};
+
+/** The slip's fields under the names the handlers bind. */
+export type TxValues = {
+    arah: Direction;
+    tanggal: string;
+    amount: string;
+    kategori: string;
+    kategori_baru: string;
+    title: string;
+    pihak: string;
+    dompet: string;
+    catatan: string;
+    photo: string;
+    source: string;
+    items: TxItem[];
+};
+
+export type SlipCategory = { id: string; name: string; arah: Direction };
+
+export type SlipProps = {
+    action: string;
+    values: TxValues;
+    categories: SlipCategory[];
+    wallets: string[];
+    /** The stored receipt photo the slip links to. */
+    photoId?: string;
+    submitLabel: string;
+};
+
+export type CreateProps = SharedProps & SlipProps;
+
+export type EditProps = SharedProps & SlipProps & { id: string };

@@ -3,6 +3,7 @@
     import Plus from '@lucide/svelte/icons/plus';
     import ScanLine from '@lucide/svelte/icons/scan-line';
     import Button from '../components/Button.svelte';
+    import ConfirmDialog from '../components/ConfirmDialog.svelte';
     import MonthStepper from '../components/MonthStepper.svelte';
     import Statement from '../components/Statement.svelte';
     import type { HomeEntry, HomeProps } from '../lib/types';
@@ -25,11 +26,18 @@
         return category !== title ? category : '';
     }
 
-    function remove(entry: HomeEntry) {
-        router.post(`/trx/${entry.id}/delete`, {}, {
-            preserveScroll: true,
-            onBefore: () => confirm(`Delete “${entry.title}”?`),
-        });
+    // The entry whose delete is waiting for a yes in the dialog.
+    let pending: HomeEntry | null = $state(null);
+    let confirming = $state(false);
+
+    function ask(entry: HomeEntry) {
+        pending = entry;
+        confirming = true;
+    }
+
+    function remove() {
+        if (!pending) return;
+        router.post(`/trx/${pending.id}/delete`, {}, { preserveScroll: true });
     }
 </script>
 
@@ -73,11 +81,19 @@
                 balance={false}
                 byDay
                 {detail}
-                onremove={remove}
+                onremove={ask}
             />
         </div>
     </div>
 </div>
+
+<ConfirmDialog
+    bind:open={confirming}
+    title="Delete entry"
+    message="Delete “{pending?.title ?? ''}”? This can’t be undone."
+    confirmLabel="Delete"
+    onconfirm={remove}
+/>
 
 <style>
     .home {
