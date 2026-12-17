@@ -13,8 +13,8 @@
     import X from '@lucide/svelte/icons/x';
     import type { AuthUser } from '../lib/types';
 
-    // The signed-in frame: the passbook cover as a left rail on desktop, a
-    // cover band plus bottom nav on phones. Links are Inertia visits (use:inertia),
+    // The signed-in frame: a violet sidebar on desktop, a cover band plus
+    // bottom nav on phones. Links are Inertia visits (use:inertia),
     // so the shell stays mounted between pages.
     let { children }: { children: Snippet } = $props();
 
@@ -177,7 +177,8 @@
     }
 
     .wordmark {
-        font-size: 22px;
+        color: var(--w-on-cover);
+        font-size: 24px;
         font-weight: 800;
         font-stretch: 112%;
         line-height: 28px;
@@ -202,7 +203,7 @@
         width: 100%;
         height: var(--w-tap);
         padding: 0 12px;
-        border-radius: var(--w-radius);
+        border-radius: var(--w-radius-pill);
         font-size: 15px;
         font-weight: 600;
         line-height: 20px;
@@ -217,9 +218,11 @@
         background: var(--w-cover-rule);
     }
 
+    /* The active pill is white with cover text in both themes (the cover
+       is the same violet in both), 12.3:1. */
     .rail nav a.on {
-        background: var(--w-tab);
-        color: var(--w-tab-ink);
+        background: var(--w-on-cover);
+        color: var(--w-cover);
     }
 
     .rail :global(svg) {
@@ -280,11 +283,10 @@
         align-items: center;
         gap: 8px;
         max-width: min(420px, calc(100vw - 32px));
-        padding: 0 4px 0 16px;
-        border: var(--w-hair) solid var(--w-ink);
-        border-radius: var(--w-radius);
-        background: var(--w-sheet);
-        color: var(--w-ink);
+        padding: 0 4px 0 22px;
+        border-radius: var(--w-radius-pill);
+        background: var(--w-cover);
+        color: var(--w-on-cover);
         animation: toast-in var(--w-base) var(--w-ease) both;
     }
 
@@ -298,7 +300,8 @@
         place-items: center;
         width: var(--w-tap);
         height: var(--w-tap);
-        color: var(--w-soft);
+        border-radius: var(--w-radius-pill);
+        color: var(--w-cover-soft);
     }
 
     .toast :global(svg) {
@@ -349,13 +352,13 @@
             place-items: center;
             width: var(--w-tap);
             height: var(--w-tap);
-            border-radius: var(--w-radius);
+            border-radius: var(--w-radius-pill);
             color: var(--w-cover-ink);
         }
 
         .band-actions a.on {
-            background: var(--w-tab);
-            color: var(--w-tab-ink);
+            background: var(--w-on-cover);
+            color: var(--w-cover);
         }
 
         .band :global(svg) {
@@ -384,7 +387,7 @@
             justify-content: center;
             gap: 4px;
             height: 48px;
-            border-radius: var(--w-radius);
+            border-radius: var(--w-radius-pill);
             color: var(--w-cover-soft);
             font-size: 12px;
             font-weight: 600;
@@ -392,8 +395,8 @@
         }
 
         .bottom a.on {
-            background: var(--w-tab);
-            color: var(--w-tab-ink);
+            background: var(--w-on-cover);
+            color: var(--w-cover);
         }
 
         .bottom :global(svg) {

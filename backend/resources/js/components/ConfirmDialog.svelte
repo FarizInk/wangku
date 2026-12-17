@@ -54,8 +54,8 @@
     dialog {
         width: min(420px, calc(100vw - 32px));
         padding: 0;
-        border: var(--w-hair) solid var(--w-ink);
-        border-radius: var(--w-radius-sheet);
+        border: 0;
+        border-radius: var(--w-radius-panel);
         background: var(--w-sheet);
         color: var(--w-ink);
     }
@@ -75,13 +75,10 @@
     }
 
     h2 {
-        padding-bottom: 8px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 16px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
+        font-size: 22px;
+        font-weight: 800;
+        font-stretch: 108%;
+        line-height: 28px;
     }
 
     p {

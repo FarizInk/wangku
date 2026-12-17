@@ -49,19 +49,20 @@
         place-items: center;
         width: var(--w-tap);
         height: var(--w-tap);
-        border: var(--w-hair) solid var(--w-rule);
-        border-radius: var(--w-radius);
+        border: 1.5px solid var(--w-field-edge);
+        border-radius: var(--w-radius-pill);
         background: var(--w-sheet);
         color: var(--w-ink);
         transition: border-color var(--w-fast) var(--w-ease);
     }
 
     .stepper :global(a.step:hover) {
-        border-color: var(--w-soft);
+        border-color: var(--w-ink);
     }
 
     .stepper :global(.step[aria-disabled='true']) {
-        color: var(--w-rule);
+        color: var(--w-field-edge);
+        opacity: 0.5;
     }
 
     .stepper :global(.step svg) {

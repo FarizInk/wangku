@@ -1,5 +1,5 @@
 /*
- * Passbook base: self-hosted fonts (Latin only, two files), reset, body
+ * Banknote base: self-hosted fonts (Latin only, two files), reset, body
  * type, focus ring and reduced motion. Tokens come from tokens.css.
  */
 @font-face {
@@ -95,7 +95,6 @@ svg {
 :focus-visible {
     outline: 2px solid var(--w-link);
     outline-offset: 2px;
-    border-radius: 2px;
 }
 
 .sr-only {
@@ -117,6 +116,153 @@ svg {
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
     white-space: nowrap;
+}
+
+/*
+ * Fields (banknote look). Markup:
+ *   <div class="field">
+ *     <label class="field-label" for="x">Label</label>
+ *     <input id="x" class="field-input" />     (also select / date;
+ *                                               add .dense for 40px)
+ *     <p class="field-error">Message</p>
+ *   </div>
+ * <textarea class="field-input"> gets a 24px radius. aria-invalid="true"
+ * draws the 2px out border; focus draws the 2px brand border (no glow).
+ * .field itself only sets min-width, so existing scoped .field blocks
+ * (Login, Slip, admin) are not disturbed.
+ */
+.field {
+    min-width: 0;
+}
+
+.field-label {
+    display: block;
+    margin: 0 0 6px 18px;
+    color: var(--w-soft);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.field-input {
+    display: block;
+    width: 100%;
+    height: 48px;
+    padding: 0 18px;
+    border: 1.5px solid var(--w-field-edge);
+    border-radius: var(--w-radius-pill);
+    background: var(--w-sheet);
+    color: var(--w-ink);
+    font: inherit;
+    line-height: 20px;
+    transition: border-color var(--w-fast) var(--w-ease);
+}
+
+.field-input.dense {
+    height: 40px;
+}
+
+textarea.field-input {
+    height: auto;
+    min-height: 88px;
+    padding: 12px 18px;
+    border-radius: 24px;
+    resize: vertical;
+}
+
+select.field-input {
+    appearance: none;
+    padding-right: 44px;
+    text-overflow: ellipsis;
+}
+
+.field-input::placeholder {
+    color: var(--w-soft);
+    opacity: 1;
+}
+
+.field-input:focus,
+.field-input:focus-visible {
+    outline: none;
+    border: 2px solid var(--w-field-focus);
+    padding-inline: 17.5px;
+}
+
+textarea.field-input:focus {
+    padding: 11.5px 17.5px;
+}
+
+select.field-input:focus {
+    padding-right: 43.5px;
+}
+
+.field-input[aria-invalid='true'] {
+    border: 2px solid var(--w-out);
+    padding-inline: 17.5px;
+}
+
+.field-error {
+    margin: 6px 0 0 18px;
+    color: var(--w-out);
+    font-size: 13px;
+    line-height: 16px;
+}
+
+/*
+ * Segmented pill toggle. A .seg track holds .seg-option items (labels or
+ * buttons). The selected one is marked with aria-checked="true" (role=radio
+ * buttons) or the .on class; a radio inside a label can use
+ * .seg-option:has(:checked). Add .out / .in to give it the direction colour;
+ * the default selected fill is the cover.
+ */
+.seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0;
+    padding: 4px;
+    border-radius: var(--w-radius-pill);
+    background: var(--w-seg);
+}
+
+.seg-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: var(--w-radius-pill);
+    color: var(--w-soft);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color var(--w-fast) var(--w-ease),
+        color var(--w-fast) var(--w-ease);
+}
+
+.seg-option[aria-checked='true'],
+.seg-option.on,
+.seg-option:has(:checked) {
+    background: var(--w-button);
+    color: var(--w-on-cover);
+}
+
+.seg-option.out[aria-checked='true'],
+.seg-option.out.on,
+.seg-option.out:has(:checked) {
+    background: var(--w-out-fill);
+}
+
+.seg-option.in[aria-checked='true'],
+.seg-option.in.on,
+.seg-option.in:has(:checked) {
+    background: var(--w-in-fill);
+}
+
+.seg-option:has(:focus-visible) {
+    outline: 2px solid var(--w-link);
+    outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

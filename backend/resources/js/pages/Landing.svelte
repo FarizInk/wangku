@@ -95,6 +95,10 @@
     /* The cover is the same violet in both themes, so its controls are too:
        Sign in is a cover-ink plate (9.8:1), the download a hairline outline. */
     .ways :global(.button) {
+        border-width: var(--w-hair);
+        border-radius: var(--w-radius);
+        padding: 0 20px;
+        font-weight: 600;
         border-color: var(--w-cover-ink);
         background: var(--w-cover-ink);
         color: var(--w-cover);
