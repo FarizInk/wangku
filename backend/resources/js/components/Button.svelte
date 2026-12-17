@@ -77,7 +77,7 @@
 
     .danger:hover {
         border-color: var(--w-out);
-        background: color-mix(in srgb, var(--w-out) 10%, var(--w-sheet));
+        background: color-mix(in srgb, var(--w-out) 5%, var(--w-sheet));
     }
 
     .button:disabled {

@@ -397,15 +397,27 @@
         font-weight: 700;
     }
 
+    /* The label stays ink (12:1 on the tint); the tone is carried by the
+       border and the arrow, which need only 3:1. */
+    .direction .on {
+        color: var(--w-ink);
+    }
+
     .direction .out.on {
         border-color: var(--w-out);
         background: color-mix(in srgb, var(--w-out) 10%, var(--w-sunken));
-        color: var(--w-out);
     }
 
     .direction .in.on {
         border-color: var(--w-in);
         background: color-mix(in srgb, var(--w-in) 10%, var(--w-sunken));
+    }
+
+    .direction .out.on :global(svg) {
+        color: var(--w-out);
+    }
+
+    .direction .in.on :global(svg) {
         color: var(--w-in);
     }
 

@@ -193,8 +193,9 @@ The slip is one ruled form, no card and no shadow. Page title 28px / 700
 - **Main column:**
   1. **Direction**: an Out | In segmented control, two 44px segments, each
      with an arrow icon (`arrow-up-right` / `arrow-down-left`). The chosen
-     one takes its colour (`out` / `in`) as a 2px border, text and a 10%
-     tint over `sunken`; colour is never the only cue.
+     one takes its colour (`out` / `in`) as a 2px border, the arrow and a 10%
+     tint over `sunken`; its label stays `ink` (12:1 on the tint) and colour
+     is never the only cue.
   2. **Amount**: the one display figure of the page. A `sunken` band with
      `Rp` on the left and the figure right-aligned in Doto 800, 48px / 56px
      (40 / 48 on phones), coloured by the direction. The field is a text

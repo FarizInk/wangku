@@ -326,7 +326,7 @@ func TestUpdateInvalidInputGoesBackToTheEditSlip(t *testing.T) {
 	in := webTx()
 	upsert(t, client, user, in)
 
-	client.WithoutRedirects().WithHeader("Referer", "http://localhost/trx/"+in.ID+"/edit").
+	client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost/trx/"+in.ID+"/edit").
 		Post("/trx/"+in.ID, url.Values{"tanggal": {"x"}, "amount": {"1"}}).
 		AssertRedirect("/trx/"+in.ID+"/edit").
 		AssertInvalidMessage("tanggal", "Enter a valid date.")
@@ -376,4 +376,27 @@ func TestDeleteFromTheEditSlipGoesHome(t *testing.T) {
 		t.Errorf("tx = %+v, want deleted", tx)
 	}
 	client.Get("/").AssertInertia("Home").AssertFlash("toast", "Entry deleted.")
+}
+
+// The scan page is still a plain html/template form: without X-Inertia a
+// rejected save keeps the 400 "Failed to save" page and its message.
+func TestPlainFormRejectionKeepsTheFailedPage(t *testing.T) {
+	client, user := webUser(t, "budi")
+
+	client.Post("/trx", url.Values{"tanggal": {"bukan-tanggal"}, "amount": {"1"}}).
+		AssertStatus(http.StatusBadRequest).
+		AssertSee("Failed to save").
+		AssertSee("Enter a valid date.").
+		AssertSee(`<a href="/baru" class="text-w-brand underline">try again</a>`)
+	client.Post("/trx", url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "photo": {"someone-elses"}}).
+		AssertStatus(http.StatusBadRequest).
+		AssertSee("The attached receipt photo is not available.").
+		AssertSee(`<a href="/" class="text-w-brand underline">back</a>`)
+
+	in := webTx()
+	upsert(t, client, user, in)
+	client.Post("/trx/"+in.ID, url.Values{"tanggal": {"x"}, "amount": {"1"}}).
+		AssertStatus(http.StatusBadRequest).
+		AssertSee("Enter a valid date.").
+		AssertDontSee("try again")
 }
