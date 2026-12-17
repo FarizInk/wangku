@@ -92,6 +92,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// also record /photo/… as the session's previous URL; that is harmless
 	// because web.Back prefers the Referer header, which browsers send on
 	// every same-origin form post (the app sets no Referrer-Policy).
+	//
+	// Trade-off: a bearer request also starts a session, so each Android
+	// thumbnail (Retrofit keeps no cookies) writes a sessions row and gets a
+	// Set-Cookie. The rows are cleaned by the session lottery once they
+	// expire. Skipping StartSession for bearer requests would mean replacing
+	// the framework's web-group StartSession with a wrapper around its
+	// private store; at ~20 users the rows are not worth that.
 	route.Middleware(auth.Via(apitokens.UserOrSession)).Get("/photo/{id}", photos.Show)
 
 	route.Fallback(func(*web.Request) *web.Response {

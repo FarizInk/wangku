@@ -63,8 +63,10 @@ in the admin panel right after the first sign-in, then
 ## API surface
 
 JSON under `/api`, `Authorization: Bearer <token>` (from `/api/auth/login`).
-Guests get `401 {"error":"unauthorized"}`; every error body is
-`{"error": "<message>"}`. Field names are Indonesian and contractual
+Guests get `401 {"error":"unauthorized"}`; every error the app answers
+itself is `{"error": "<message>"}`. Errors the framework answers before a
+handler runs (`404` unknown route, `405`, `413` body too large, `503` route
+timeout) keep the framework's own JSON shape. Field names are Indonesian and contractual
 (`nama`, `arah`, `tanggal`, `pihak`, `dompet`, `kategori_id`, `catatan`,
 `serverTime`, …) — renaming them breaks the Android client.
 

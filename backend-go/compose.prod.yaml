@@ -37,6 +37,9 @@ x-app: &app
     SESSION_COOKIE: wangku_session
     SESSION_LIFETIME: "43200"
     SESSION_SECURE_COOKIE: "true"
+    # One process: the login and scan rate limits live in memory and reset
+    # on restart. Acceptable for ~20 invited users; a second replica would
+    # need a shared store (CACHE_STORE=database).
     CACHE_STORE: memory
     QUEUE_CONNECTION: sync
     MAIL_MAILER: log
