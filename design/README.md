@@ -1,8 +1,8 @@
 # Galaxy — the Wangku design language
 
 Galaxy is the source of truth for how Wangku looks, moves, and speaks on
-**Android** (Jetpack Compose). The **web** uses the **passbook** system (Inertia +
-Svelte, `--w-*` CSS tokens), specified in `02-tokens.md` "Web: passbook" and
+**Android** (Jetpack Compose). The **web** uses the **banknote** system (Inertia +
+Svelte, `--w-*` CSS tokens), specified in `02-tokens.md` "Web: banknote" and
 `06-web.md`; Android keeps Galaxy.
 This folder is the *north star*, not a code library: it holds principles,
 tokens, component anatomy, and patterns. Implementation lives in each app;
@@ -24,7 +24,7 @@ its native idiom.
 | [03-components.md](03-components.md) | Anatomy of every component. Inputs get the most detail. |
 | [04-patterns.md](04-patterns.md) | Forms, lists + inline edit, feedback, empty states, data display. |
 | [05-android.md](05-android.md) | Mapping to Jetpack Compose (theme, recipes, motion). |
-| [06-web.md](06-web.md) | Mapping to the passbook system: CSS vars + Svelte (what the backend ships). |
+| [06-web.md](06-web.md) | Mapping to the banknote system: CSS vars + Svelte (what the backend ships). |
 
 ## Golden rules
 

@@ -1,9 +1,10 @@
 # 04 — Patterns
 
-> **Web differs.** Lists on the web are the statement (ruled rows, no cards),
-> forms are the slip (ruled fields, one display amount), feedback is a toast
-> plus the stamp, and the shell is a cover rail with a bottom nav on phones;
-> see `06-web.md`. The Galaxy patterns below stay the Android spec.
+> **Web differs.** Month totals are the violet banknote panel, lists are the
+> statement (a white panel of ruled rows with category chips), forms are the
+> slip (pill fields, a segmented Out | In, one amount pill), feedback is a
+> toast, and the shell is a violet sidebar with a top band and bottom tab bar
+> on phones; see `06-web.md`. The Galaxy patterns below stay the Android spec.
 
 Cross-platform flows. Each pattern names the layout rules that both web and
 Android must follow.
@@ -119,7 +120,7 @@ Both: tappable items ≥ 44; active state always paired with the icon.
 
 The app is desktop-oriented but every page stays one column on phones.
 Breakpoint plan (Galaxy: 1024px as the main switch, tablets get half-steps; the web
-passbook switches at 900px, see `06-web.md`):
+banknote look switches at 900px, see `06-web.md`):
 
 - **Home:** hero summary spans full width; below it, tx list takes ~7/12 and
   a sticky "this month at a glance" column (Recap-lite: totals, top 3

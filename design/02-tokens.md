@@ -3,7 +3,7 @@
 The vocabulary. Every implementation maps 1:1 to these tables. When a value
 isn't here, it doesn't exist.
 
-Two systems live here: **Galaxy** (Android `WangkuTheme` only) and **Web: passbook** (the
+Two systems live here: **Galaxy** (Android `WangkuTheme` only) and **Web: banknote** (the
 Inertia + Svelte web pages, see the end of this file and `06-web.md`).
 Android stays Galaxy.
 
@@ -106,52 +106,66 @@ Shadow color darkens in dark theme (see 06-web). Cards in dark get a hairline
 
 Reduced motion: every animated value above renders in its end state instantly.
 
-## Web: passbook
+## Web: banknote
 
 The Inertia + Svelte web pages. CSS custom properties in
-`backend/resources/css/tokens.css`; colours come only from these.
+`backend/resources/css/tokens.css`; colours come only from these (category
+hues are the allowed exception and live there too). Some token names predate
+the banknote look and are kept (`--w-cover`, `--w-tab`).
 
 ### Colour
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--w-cover` | `#3A1E86` | `#3A1E86` | Passbook cover: rail, phone band, bottom nav |
+| `--w-cover` | `#3A1E86` | `#3A1E86` | The violet: sidebar, phone band and tab bar, banknote panel, toast, selected segment |
 | `--w-cover-ink` | `#E9E2FF` | `#E9E2FF` | Text and guilloche on the cover |
-| `--w-cover-soft` | `#C4B5F0` | `#C4B5F0` | Secondary text on the cover (6.6:1) |
-| `--w-cover-rule` | `#5B42A3` | `#5B42A3` | Hairlines and hover fill on the cover |
-| `--w-ground` | `#F4F1FB` | `#110D1D` | Page ground |
-| `--w-sheet` | `#FBFAFE` | `#1A1530` | Statement sheet, buttons, toast |
-| `--w-tab` / `--w-tab-ink` | `#FBFAFE` / `#3A1E86` | `#1A1530` / `#E9E2FF` | Active rail row |
-| `--w-ink` | `#1D1638` | `#EDE9F7` | Text, figures, heading rules |
-| `--w-soft` | `#5E5578` | `#A79FC0` | Secondary text (≥ 6:1 on ground and sheet) |
-| `--w-rule` | `#D9D2EC` | `#342B52` | Row hairlines, bar tracks |
+| `--w-cover-soft` | `#C4B5F0` | `#C4B5F0` | Secondary text and the rosette on the cover (6.6:1) |
+| `--w-cover-rule` | `#5B42A3` | `#5B42A3` | Hairlines, panel border, hover fill on the cover |
+| `--w-on-cover` | `#FFFFFF` | `#FFFFFF` | Text on the cover and on filled pills |
+| `--w-ground` | `#F6F4FB` | `#110D1D` | Page ground |
+| `--w-sheet` | `#FBFAFE` | `#1A1530` | White panels, statement, fields, dialog |
+| `--w-tab` / `--w-tab-ink` | `#FBFAFE` / `#3A1E86` | `#1A1530` / `#E9E2FF` | Legacy pair, defined but no longer read by any page |
+| `--w-ink` | `#1D1638` | `#EDE9F7` | Text, headings, hover border |
+| `--w-soft` | `#5E5578` | `#A79FC0` | Secondary text, labels |
+| `--w-rule` | `#D9D2EC` | `#342B52` | Row hairlines, panel borders, bar tracks |
 | `--w-bar` | `#C9BFE6` | `#4A3F72` | Trend bars (unselected) |
-| `--w-sunken` | `#ECE7F7` | `#120E22` | Fill of input fields |
-| `--w-out` | `#C13A63` | `#F093B1` | Money out |
-| `--w-in` | `#1E7A6C` | `#57C7B4` | Money in |
-| `--w-brand` | `#6D3FD4` | `#6D3FD4` | Primary button fill (white text 7:1) |
-| `--w-brand-strong` | `#5B32B4` | `#7C4FE0` | Primary hover |
-| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand |
-| `--w-link` | `#6D3FD4` | `#B79CFF` | Links, focus ring |
+| `--w-field-edge` | `#8A82A6` | `#7B719D` | Field, button and stepper borders (3.5:1 on the sheet, 3.3:1 on the ground) |
+| `--w-field-focus` | `#6D3FD4` | `#B79CFF` | Focus border and ring on fields |
+| `--w-seg` | `#F1EEF8` | `#0F0B1C` | Segmented track, hover fill of icon buttons |
+| `--w-button` / `--w-button-hover` | `#3A1E86` / `#2D1769` | `#6D3FD4` / `#7C4FE0` | Primary pill (the cover violet would vanish on the dark ground) |
+| `--w-out` / `--w-in` | `#C13A63` / `#1E7A6C` | `#F093B1` / `#57C7B4` | Money out / in as text, borders, bars |
+| `--w-out-fill` / `--w-in-fill` | `#C13A63` / `#1E7A6C` | `#C13A63` / `#1E7A6C` | Direction fills that carry white text (5.2:1 in both modes) |
+| `--w-brand` / `--w-brand-strong` | `#6D3FD4` / `#5B32B4` | `#6D3FD4` / `#7C4FE0` | Selected trend bar, upload progress, Login's button (hover `brand-strong`) |
+| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand (Login) |
+| `--w-link` | `#6D3FD4` | `#B79CFF` | Links, global focus ring |
 | `--w-selection` | `#DDD2F8` | `#4A3A85` | Text selection |
-| `--w-stamp` | `#C13A63` | `#F093B1` | Rubber stamp ink (opacity 1 light with multiply / .85 dark; words ≥ 4.5:1 in both) |
-| `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category bars (the allowed exception), slot by name hash |
+| `--w-sunken` | `#ECE7F7` | `#120E22` | Legacy: only Login still fills its inputs with it |
+| `--w-chip-mix` | `80%` | `55%` | Share of the hue kept when a chip mixes it with black, so white text is at least 4.5:1 |
+| `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category hues (chips, bars), slot by name hash |
+
+The cover is the same violet in both modes, so everything on it (sidebar,
+banknote, toast, selected segment) is also the same in both modes.
 
 ### Type
 
-Archivo variable (self-hosted, Latin): body 15/20, small 13/16, section
-heading 13/16 700 caps +0.12em, month title 28/32 700 width 90%, wordmark
-22/28 800 width 112%. Doto 800 for figures (`.figures`): statement and
-category totals 15 (the size of the text beside them), trend 13, month net
-28–44, stamp 20. Tabular numerals everywhere. At most two sizes per region.
+Archivo Variable only (self-hosted, Latin, `wdth` + `wght` axes). Body 15/20,
+small 13/16. Section heading 13/16 700, caps, +0.12em. Page and month title
+28/32 700 at width 90% (24/28 on phones). Wordmark 24/28 800 at width 112%
+(20 on phones). Dialog title 22/28 800 at width 108%. Tabular numerals
+everywhere.
+
+Money (`.money`): 700, width 90%, tabular, +0.01em. The banknote amount is the
+one display figure: `clamp(48px, 8.5cqi, 68px)` 800 at width 78%, with a
+26px `Rp` unit; its side figures are 22/28 700 at width 90%.
 
 ### Form
 
-`--w-hair` 1px (0.5px at ≥ 2dppx) · `--w-radius` 8 (buttons, tabs) ·
-`--w-radius-sheet` 4 · `--w-tap` 44 · `--w-rail` 232 · `--w-band` 56 · 4px
-baseline · no shadows.
+`--w-hair` 1px (0.5px at ≥ 2dppx) · `--w-radius` 8 · `--w-radius-sheet` 4 ·
+`--w-radius-pill` 999 · `--w-radius-panel` 24 · `--w-tap` 44 · `--w-rail`
+232 · `--w-band` 56 · 4px baseline · no shadows. White panels (statement,
+category lists, admin ledgers, Download, Error) are 16px; the Slip sheet is 18.
 
 ### Motion
 
-`--w-ease` `cubic-bezier(0.22, 1, 0.36, 1)` (the Galaxy `ease`) · `--w-fast` 160ms · `--w-base` 200ms.
-Reduced motion: nothing animates.
+`--w-ease` `cubic-bezier(0.22, 1, 0.36, 1)` (the Galaxy `ease`) · `--w-fast`
+160ms · `--w-base` 200ms. Reduced motion: nothing animates.

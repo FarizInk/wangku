@@ -1,10 +1,10 @@
 # 03 — Components
 
-> **Web differs.** The Galaxy anatomy below is Android's. The web passbook has
-> no cards or shadows (hairlines and one bordered statement sheet), inputs are
-> `sunken` fills on a ruled line (min 44px, 40px dense inline), and money
-> states are shown by the `Stamp`; see `06-web.md` ("Input recipe", "Slip",
-> "ConfirmDialog").
+> **Web differs.** The Galaxy anatomy below is Android's. The web banknote look
+> has no shadows: white hairline panels, pill buttons and fields (48px, 40px
+> dense inline, 1.5px `field-edge` border, `sheet` fill), a segmented pill for
+> Out | In, and category chips; see `06-web.md` ("Shared classes", "Chip",
+> "Button", "Banknote", "Statement", "Slip", "ConfirmDialog").
 
 Anatomy over screenshots: each component lists its parts, states, and size
 floor. Inputs are specified most carefully — the compact default is history.
