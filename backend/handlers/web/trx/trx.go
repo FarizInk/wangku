@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/str"
 	"go.laravel.com/web"
 
-	"app/apierr"
 	"app/clock"
 	"app/models"
 	"app/transactions"
@@ -64,7 +63,7 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if tx == nil {
-		return apierr.JSON(http.StatusNotFound, "not found")
+		return web.Abort(http.StatusNotFound)
 	}
 	form, err := NewForm(r, user.ID, "/trx/"+tx.ID, tx)
 	if err != nil {
@@ -83,7 +82,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if tx == nil {
-		return apierr.JSON(http.StatusNotFound, "not found")
+		return web.Abort(http.StatusNotFound)
 	}
 	in, err := readForm(r, user.ID, tx.ID)
 	if rejected, ok := errors.AsType[*invalidError](err); ok {

@@ -3,6 +3,7 @@ package kategori
 
 import (
 	"errors"
+	"strings"
 
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
@@ -43,13 +44,27 @@ func Index(r *web.Request) *web.Response {
 	return inertia.RenderPage(Props{Out: out, In: in})
 }
 
+// categoryForm is the add and rename form, posted as JSON by the Inertia
+// client.
+type categoryForm struct {
+	Arah string `json:"arah"`
+	Nama string `json:"nama"`
+}
+
 // Store adds a global category. Anything but "in" is an expense category.
 func Store(r *web.Request) *web.Response {
+	in, err := r.Bind[categoryForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if strings.TrimSpace(in.Nama) == "" {
+		return web.Invalid("nama", "Enter a category name.")
+	}
 	arah := "out"
-	if r.FormValue("arah") == "in" {
+	if in.Arah == "in" {
 		arah = "in"
 	}
-	err := categories.CreateGlobal(r, models.CurrentUser(r).ID, arah, r.FormValue("nama"))
+	err = categories.CreateGlobal(r, models.CurrentUser(r).ID, arah, in.Nama)
 	if errors.Is(err, categories.ErrExists) {
 		return web.Invalid("nama", "Category already exists.")
 	}
@@ -64,7 +79,14 @@ func Store(r *web.Request) *web.Response {
 
 // Update renames a global category.
 func Update(r *web.Request) *web.Response {
-	err := categories.RenameGlobal(r, r.PathValue("id"), r.FormValue("nama"))
+	in, err := r.Bind[categoryForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if strings.TrimSpace(in.Nama) == "" {
+		return web.Invalid("nama", "Enter a category name.")
+	}
+	err = categories.RenameGlobal(r, r.PathValue("id"), in.Nama)
 	switch {
 	case errors.Is(err, categories.ErrExists):
 		return web.Invalid("nama", "Category already exists.")

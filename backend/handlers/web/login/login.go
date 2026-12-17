@@ -31,11 +31,22 @@ func Create(r *web.Request) *web.Response {
 	return inertia.RenderPage(Props{Username: username})
 }
 
+// credentials is the sign-in form. The Inertia client posts it as JSON, a
+// plain form as urlencoded; Bind reads both.
+type credentials struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
 // Store signs the user in. A failure goes back to the form with Bun's
 // message on the username field.
 func Store(r *web.Request) *web.Response {
-	username := strings.TrimSpace(r.FormValue("username"))
-	password := r.FormValue("password")
+	in, err := r.Bind[credentials]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	username := strings.TrimSpace(in.Username)
+	password := in.Password
 	key := loginthrottle.Key(r, username)
 
 	tooMany, err := loginthrottle.TooMany(r, key)

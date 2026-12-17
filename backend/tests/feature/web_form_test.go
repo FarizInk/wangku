@@ -228,8 +228,11 @@ func TestEditSlipIsFilledAndOwnerOnly(t *testing.T) {
 	sari := client.NewBrowser()
 	makeUser(t, client, "sari", "pw123456")
 	signIn(sari, "sari", "pw123456").AssertAuthenticated()
-	assertError(t, sari.Get("/trx/"+in.ID+"/edit"), 404, "not found")
-	assertError(t, sari.Post("/trx/"+in.ID, url.Values{"arah": {"out"}, "tanggal": {"2026-11-07"}, "amount": {"1"}}), 404, "not found")
+	// A missing or foreign entry renders the Error page, as an Inertia visit
+	// or a full load, not raw JSON.
+	sari.Get("/trx/"+in.ID+"/edit").AssertStatus(404).AssertInertia("Error").AssertProp("error.status", 404)
+	sari.WithHeader("X-Inertia", "true").Post("/trx/"+in.ID, url.Values{"arah": {"out"}, "tanggal": {"2026-11-07"}, "amount": {"1"}}).
+		AssertStatus(404).AssertInertia("Error").AssertProp("error.status", 404)
 	if after, _ := transactions.Get(client.Context(), user.ID, in.ID); after.Amount != 123000 {
 		t.Errorf("sari changed admin's transaction: %+v", after)
 	}

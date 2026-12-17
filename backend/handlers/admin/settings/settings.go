@@ -39,16 +39,27 @@ func Edit(r *web.Request) *web.Response {
 	return inertia.RenderPage(props)
 }
 
+// form is the settings form, posted as JSON by the Inertia client.
+type form struct {
+	BaseURL string `json:"base_url"`
+	Model   string `json:"model"`
+	APIKey  string `json:"api_key"`
+}
+
 // Update stores the three settings as typed; an empty API key keeps the
 // saved one.
 func Update(r *web.Request) *web.Response {
-	if err := settings.Set(r, "ai_base_url", r.FormValue("base_url")); err != nil {
+	in, err := r.Bind[form]()
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := settings.Set(r, "ai_model", r.FormValue("model")); err != nil {
+	if err := settings.Set(r, "ai_base_url", in.BaseURL); err != nil {
 		return web.Fail(err)
 	}
-	if key := r.FormValue("api_key"); key != "" {
+	if err := settings.Set(r, "ai_model", in.Model); err != nil {
+		return web.Fail(err)
+	}
+	if key := in.APIKey; key != "" {
 		if err := settings.Set(r, "ai_api_key", key); err != nil {
 			return web.Fail(err)
 		}

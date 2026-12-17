@@ -15,6 +15,11 @@ import (
 	"app/models"
 )
 
+// newPassword is the reset form, posted as JSON by the Inertia client.
+type newPassword struct {
+	Password string `json:"password"`
+}
+
 // Update sets a new password and revokes the user's Android tokens. The new
 // hash logs the user out of every web session, except that an admin
 // resetting their own password stays signed in on this device. An unknown
@@ -29,7 +34,14 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = setPassword(r, &user, r.FormValue("password"))
+	in, err := r.Bind[newPassword]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if in.Password == "" {
+		return web.Invalid("password", "Enter a new password.")
+	}
+	err = setPassword(r, &user, in.Password)
 	if errors.Is(err, hash.ErrTooLong) {
 		return web.Invalid("password", hash.ErrTooLong.Error())
 	}
