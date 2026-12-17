@@ -14,7 +14,7 @@ class TxFactoryTest {
 
     @Test
     fun `newTx starts blank with a fresh uuid and manual source`() {
-        val tx = TxFactory.newTx()
+        val tx = TxFactory.newTx(clock = { NOW })
         assertTrue(IdRegex.matches(tx.id))
         assertEquals("out", tx.arah)
         assertEquals("manual", tx.source)
@@ -39,7 +39,7 @@ class TxFactoryTest {
     @Test
     fun `draft without total keeps amount zero without crashing`() {
         val draft = ScanDraft(arah = null, tanggal = null, total = null, merchant = "Warung", metodeBayar = null, items = emptyList())
-        val tx = TxFactory.fromScanDraft(draft, photoId = null)
+        val tx = TxFactory.fromScanDraft(draft, photoId = null, clock = { NOW })
         assertEquals(0L, tx.amount)
         assertEquals(TODAY, tx.tanggal) // falls back to today
     }
@@ -62,5 +62,6 @@ class TxFactoryTest {
 
     private companion object {
         val TODAY = "2026-11-10"
+        val NOW = "2026-11-10T03:00:00.000Z"
     }
 }
