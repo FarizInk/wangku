@@ -292,6 +292,28 @@ Shell.
     "The APK is not uploaded yet".
 - The plate rises 8px in once (`--w-base`, `--w-ease`).
 
+## Login (`/login`, `Login.svelte`)
+
+Props: `username` (the old input after a rejection) besides the shared
+ones; no Shell.
+
+- The same `cover` violet, guilloche and inset hairline frame as Landing.
+  A 40px "Wangku" mark (links home) sits above one sheet block, 380px max.
+- The block is the account-holder block: a `sheet` panel on a `rule`
+  hairline with a 4px radius, an "ACCOUNT HOLDER" caption (13px, `soft`,
+  caps), then ruled fields (Username, Password) like the slip's, and a
+  full-width primary Sign in button (44px). The page uses two sizes.
+- A rejection (wrong password, inactive user, throttle) goes back through
+  `web.Invalid` and shows its message under the fields in `out`, on
+  `errors.username`; the username stays, the password is cleared.
+
+## Download (`/unduh`, `Download.svelte`)
+
+Props: `apkAvailable`, `sizeLabel` ("5.5 MB"), `url` (`/unduh/apk`). Inside
+the Shell: the h1 "Get the app", one line of instructions and a primary
+`Button` as a plain `<a href>` (the APK is a file). Without an upload it
+says the app is not uploaded yet and shows no button.
+
 ## Legacy: Galaxy mapping (html/template pages until removal)
 
 ### Where things live
@@ -401,7 +423,7 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | Bun (retired, `src/…`) | Laravel Go (`backend/…`) |
 |---|---|
 | `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
-| `views/landing.tsx`, login page in `routes/web.tsx` | migrated: `Landing.svelte`; `login.html` |
+| `views/landing.tsx`, login page in `routes/web.tsx` | migrated: `Landing.svelte`, `Login.svelte` (`handlers/web/login`); `Download.svelte` (`handlers/web/unduh`) |
 | `views/home.tsx` | migrated: `resources/js/pages/Home.svelte` (`handlers/web/home`) |
 | `views/form.tsx` | migrated: `Trx/Create.svelte`, `Trx/Edit.svelte`, `Slip.svelte` (`handlers/web/trx`) |
 | `views/scan.tsx` | migrated: `Scan.svelte` (`handlers/web/scan`) |

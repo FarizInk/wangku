@@ -363,7 +363,7 @@ func TestAPILoginIsThrottled(t *testing.T) {
 	}
 	assertError(t, apiLogin(client, "Admin", "pw123456"), http.StatusTooManyRequests, "too many attempts, try again in a minute")
 	// The web form counts against the same key.
-	signIn(client, "admin", "pw123456").AssertStatus(http.StatusTooManyRequests)
+	attempt(client, "admin", "pw123456").AssertInvalidMessage("username", "Too many sign-in attempts. Try again in a minute.")
 	// Another IP is not held back.
 	apiLogin(client.NewBrowser().WithIP("203.0.113.7"), "admin", "pw123456").AssertOK()
 

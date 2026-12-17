@@ -4,7 +4,6 @@ package feature_test
 // throttling and layout structure that the Go port adds.
 
 import (
-	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -35,17 +34,37 @@ func TestWebLoginRedirectsHomeWithSessionCookie(t *testing.T) {
 	}
 }
 
-func TestWebLoginWrongPasswordIs401WithError(t *testing.T) {
+// attempt posts the sign-in form the way the Login page does: an Inertia
+// visit from /login that is not followed, so the redirect can be read.
+func attempt(client *laraveltest.Client, username, password string) *webtest.Response {
+	return signIn(client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost/login"), username, password)
+}
+
+// A rejected sign-in goes back to /login with the message on the username
+// field, whatever was wrong, and signs nobody in.
+func TestWebLoginRejectionGoesBackWithTheMessage(t *testing.T) {
 	client := tests.New(t)
 	makeUser(t, client, "admin", "pw123456")
 
-	signIn(client, "admin", "salahpassword").
-		AssertStatus(http.StatusUnauthorized).
-		AssertSee("Incorrect username or password").
-		AssertSee(`value="admin"`).
-		AssertGuest()
-	signIn(client, "nobody", "pw123456").AssertStatus(http.StatusUnauthorized).AssertSee("Incorrect username or password")
-	signIn(client, "", "").AssertStatus(http.StatusUnauthorized).AssertSee("Incorrect username or password")
+	for _, c := range [][2]string{{"admin", "salahpassword"}, {"nobody", "pw123456"}, {"", ""}} {
+		attempt(client, c[0], c[1]).
+			AssertRedirect("/login").
+			AssertInvalidMessage("username", "Incorrect username or password").
+			AssertGuest()
+	}
+}
+
+// The old username comes back in the Login page's props; the password never.
+func TestWebLoginRejectionKeepsTheUsername(t *testing.T) {
+	client := tests.New(t)
+	makeUser(t, client, "admin", "pw123456")
+
+	attempt(client, "admin", "salahpassword").AssertRedirect("/login")
+	client.Get("/login").AssertOK().
+		AssertInertia("Login").
+		AssertProp("username", "admin").
+		AssertProp("errors.username", "Incorrect username or password").
+		AssertDontSee("salahpassword")
 }
 
 func TestWebLoginRejectsInactiveUser(t *testing.T) {
@@ -53,7 +72,7 @@ func TestWebLoginRejectsInactiveUser(t *testing.T) {
 	user := makeUser(t, client, "budi", "pw123456")
 	deactivate(t, client, &user)
 
-	signIn(client, "budi", "pw123456").AssertStatus(http.StatusUnauthorized).AssertGuest()
+	attempt(client, "budi", "pw123456").AssertRedirect("/login").AssertInvalid("username").AssertGuest()
 }
 
 func TestWebLoginTrimsUsername(t *testing.T) {
@@ -81,14 +100,22 @@ func TestLogoutEndsTheSessionAndShowsTheLanding(t *testing.T) {
 	client.Get("/").AssertOK().AssertInertia("Landing").AssertProp("auth.user", nil)
 }
 
-func TestLoginPageHasTheForm(t *testing.T) {
+func TestLoginPageIsTheCover(t *testing.T) {
 	client := tests.New(t)
 
 	client.Get("/login").AssertOK().
-		AssertSee(`name="username"`).
-		AssertSee(`name="password"`).
-		AssertSee(`name="_token"`).
-		AssertSee("<title>Sign in · Wangku</title>")
+		AssertInertia("Login").
+		AssertProp("auth.user", nil).
+		AssertSee("Sign in · Wangku")
+}
+
+// A guest's Inertia visit to a signed-in page ends on the Login component.
+func TestGuestVisitToRecapEndsOnLogin(t *testing.T) {
+	client := tests.New(t)
+
+	stale := client.WithoutRedirects().WithHeader("X-Inertia", "true").Get("/rekap")
+	client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", stale.Header.Get("X-Inertia-Version")).
+		Get("/rekap").AssertOK().AssertInertia("Login")
 }
 
 func TestLoginPageSendsSignedInUsersHome(t *testing.T) {
@@ -121,11 +148,11 @@ func TestWebLoginIsThrottled(t *testing.T) {
 	user := makeUser(t, client, "admin", "pw123456")
 
 	for range 5 {
-		signIn(client, "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+		attempt(client, "admin", "wrong").AssertInvalidMessage("username", "Incorrect username or password")
 	}
-	signIn(client, "admin", "pw123456").
-		AssertStatus(http.StatusTooManyRequests).
-		AssertSee("Too many sign-in attempts. Try again in a minute.").
+	attempt(client, "admin", "pw123456").
+		AssertRedirect("/login").
+		AssertInvalidMessage("username", "Too many sign-in attempts. Try again in a minute.").
 		AssertGuest()
 	// Another IP is not held back.
 	signIn(client.NewBrowser().WithIP("203.0.113.7"), "admin", "pw123456").AssertAuthenticatedAs(&user)
@@ -138,8 +165,8 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
-	// /unduh is still an html/template page in layout.html.
-	res := client.ActingAs(&admin).Get("/unduh").AssertOK()
+	// /admin is the last html/template page in layout.html (until Tasks 8-9).
+	res := client.ActingAs(&admin).Get("/admin").AssertOK()
 	for _, fragment := range []string{
 		`<html lang="en">`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1">`,
@@ -162,15 +189,6 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	}
 	assertCSRFWired(t, res.Body)
 
-	regular := client.Create(factories.User)
-	client.ActingAs(&regular).Get("/unduh").AssertOK().AssertDontSee(`href="/admin"`)
-}
-
-func TestGuestLayoutIsFullWidth(t *testing.T) {
-	res := tests.New(t).Get("/login").AssertOK().
-		AssertSee(`<main class="max-w-6xl mx-auto px-4 md:px-8 py-6">`).
-		AssertDontSee("<aside")
-	assertCSRFWired(t, res.Body)
 }
 
 // assertCSRFWired checks that htmx requests carry the session's CSRF token

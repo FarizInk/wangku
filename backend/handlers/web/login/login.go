@@ -3,28 +3,36 @@
 package login
 
 import (
-	"net/http"
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/loginthrottle"
 	"app/models"
 )
 
-// Page is the data of the login view.
-type Page struct {
-	Username string
-	Error    string
+// Props are the Login page's props: the username a rejected attempt typed,
+// so the form comes back filled in. The password never returns.
+type Props struct {
+	Username string `json:"username,omitempty"`
 }
+
+// Component names the page file.
+func (Props) Component() string { return "Login" }
 
 func Create(r *web.Request) *web.Response {
-	return web.View("login", Page{})
+	head.Merge(r, head.Head{Title: "Sign in"})
+	old, _ := r.Session().OldInput("username")
+	username, _ := old.(string)
+
+	return inertia.RenderPage(Props{Username: username})
 }
 
-// Store signs the user in. A failure re-renders the form with Bun's message
-// and a 401, instead of the framework's redirect-back.
+// Store signs the user in. A failure goes back to the form with Bun's
+// message on the username field.
 func Store(r *web.Request) *web.Response {
 	username := strings.TrimSpace(r.FormValue("username"))
 	password := r.FormValue("password")
@@ -35,7 +43,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if tooMany {
-		return failed(username, "Too many sign-in attempts. Try again in a minute.", http.StatusTooManyRequests)
+		return web.Invalid("username", "Too many sign-in attempts. Try again in a minute.")
 	}
 
 	var user *models.User
@@ -50,7 +58,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		return failed(username, "Incorrect username or password", http.StatusUnauthorized)
+		return web.Invalid("username", "Incorrect username or password")
 	}
 
 	if err := auth.Login(r, user, false); err != nil {
@@ -70,8 +78,4 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	return web.Redirect("/login")
-}
-
-func failed(username, message string, status int) *web.Response {
-	return web.View("login", Page{Username: username, Error: message}).WithStatus(status)
 }

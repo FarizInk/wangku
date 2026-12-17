@@ -67,9 +67,9 @@ func TestTrustedProxyGivesLoginThrottleTheVisitorIP(t *testing.T) {
 
 	attacker := client.WithHeader("X-Forwarded-For", "203.0.113.7")
 	for range 5 {
-		signIn(attacker, "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+		attempt(attacker, "admin", "wrong").AssertInvalidMessage("username", "Incorrect username or password")
 	}
-	signIn(attacker, "admin", "pw123456").AssertStatus(http.StatusTooManyRequests)
+	attempt(attacker, "admin", "pw123456").AssertInvalidMessage("username", "Too many sign-in attempts. Try again in a minute.")
 
 	signIn(client.NewBrowser().WithHeader("X-Forwarded-For", "198.51.100.9"), "admin", "pw123456").
 		AssertAuthenticatedAs(&user)
@@ -82,10 +82,10 @@ func TestUntrustedForwardedForIsIgnored(t *testing.T) {
 	makeUser(t, client, "admin", "pw123456")
 
 	for range 5 {
-		signIn(client.WithHeader("X-Forwarded-For", "203.0.113.7"), "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+		attempt(client.WithHeader("X-Forwarded-For", "203.0.113.7"), "admin", "wrong").AssertInvalidMessage("username", "Incorrect username or password")
 	}
-	signIn(client.NewBrowser().WithHeader("X-Forwarded-For", "198.51.100.9"), "admin", "pw123456").
-		AssertStatus(http.StatusTooManyRequests)
+	attempt(client.NewBrowser().WithHeader("X-Forwarded-For", "198.51.100.9"), "admin", "pw123456").
+		AssertInvalidMessage("username", "Too many sign-in attempts. Try again in a minute.")
 }
 
 // The container healthcheck: distroless has no curl, so the binary probes its

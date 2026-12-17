@@ -20,6 +20,7 @@ import (
 	"app/models"
 	"app/tests"
 	"app/transactions"
+	"app/uploads"
 )
 
 // adminClient seeds the default categories, makes the admin "boss" and signs
@@ -141,13 +142,13 @@ func TestAdminCreatesDisablesResetsUsers(t *testing.T) {
 
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/disable", nil).
 		AssertFound().AssertHeader("Location", "/admin/users?ok=pengguna-nonaktif")
-	signIn(client.NewBrowser(), "sari", "pw123456").AssertStatus(http.StatusUnauthorized)
+	attempt(client.NewBrowser(), "sari", "pw123456").AssertInvalidMessage("username", "Incorrect username or password")
 
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/enable", nil).
 		AssertFound().AssertHeader("Location", "/admin/users?ok=pengguna-aktif")
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).
 		AssertFound().AssertHeader("Location", "/admin/users?ok=password-direset")
-	signIn(client.NewBrowser().WithoutRedirects(), "sari", "pw123456").AssertStatus(http.StatusUnauthorized)
+	attempt(client.NewBrowser().WithoutRedirects(), "sari", "pw123456").AssertInvalidMessage("username", "Incorrect username or password")
 	signIn(client.NewBrowser().WithoutRedirects(), "sari", "passwordbaru9").AssertFound()
 
 	client.Get("/admin/users?ok=password-direset").AssertOK().AssertSee("Password reset.")
@@ -379,11 +380,23 @@ func TestUnduhPageNeedsLogin(t *testing.T) {
 	assertToLogin(t, client.WithoutRedirects().Get("/unduh"))
 
 	user := client.Create(factories.User)
-	res := client.ActingAs(&user).Get("/unduh").AssertOK().
-		AssertSee("<title>Download · Wangku</title>").
-		AssertSee(`<h1 class="text-xl font-bold mb-4">Download the Android app</h1>`).
-		AssertSee(`<a href="/unduh/apk" class="inline-block bg-w-brand text-white rounded-lg px-4 py-2 font-semibold hover:bg-w-brand-strong">Download APK</a>`)
-	assertCSRFWired(t, res.Body)
+	acting := client.ActingAs(&user)
+	acting.Get("/unduh").AssertOK().
+		AssertInertia("Download").
+		AssertProp("apkAvailable", false).
+		AssertProp("url", "/unduh/apk").
+		AssertSee("Download · Wangku")
+
+	// Once an APK is uploaded the page says how big it is.
+	if err := uploads.Disk().Put(client.Context(), "apk/wangku.apk", make([]byte, 5*1024*1024+512*1024)); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
+		t.Fatal(err)
+	}
+	acting.Get("/unduh").AssertOK().
+		AssertProp("apkAvailable", true).
+		AssertProp("sizeLabel", "5.5 MB")
 }
 
 func TestAdminOverviewCountsThirtyDays(t *testing.T) {
