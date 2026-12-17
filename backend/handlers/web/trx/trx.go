@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
 
@@ -93,6 +94,11 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	if r.Header.Get("HX-Request") != "" {
 		return web.HTML("")
+	}
+	// The Home page deletes by Inertia visit: back to the month it showed.
+	if r.Header.Get("X-Inertia") != "" {
+		inertia.Flash(r, "toast", "Entry deleted.")
+		return web.Back()
 	}
 
 	return web.Redirect("/")

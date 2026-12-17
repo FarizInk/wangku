@@ -3,7 +3,7 @@
 The web app is the Laravel Go backend (`backend/`). It is moving page by page
 from server-rendered `html/template` + htmx + Tailwind (the Galaxy mapping,
 now **legacy**) to **Inertia + Svelte 5** in the **passbook** system below.
-Migrated pages: Error, Recap. Until the removal step, unmigrated pages keep
+Migrated pages: Error, Recap, Home, Landing. Until the removal step, unmigrated pages keep
 `layout.html` + `/app.css` and the legacy sections further down still apply
 to them.
 
@@ -34,7 +34,8 @@ Form rules (all pages):
   column heads, party · wallet, closing label, note); the month-net block
   is 15 + the display figure; category lists and the trend strip are
   13 + 15 / 13 only; the rail is 22 (wordmark) + 15; the bottom nav 12;
-  the stamp 13 + 20.
+  the stamp 13 + 20; Home's totals block 13 + 15; the Landing cover the
+  wordmark (64–160px) + 15.
 - Amounts and dates set in `.figures` (Doto 800, tabular, right-aligned in
   columns). Statement cells drop the repeated `Rp` of the server's label
   visually (the sheet header says "amounts in Rp"; screen readers get the
@@ -122,6 +123,68 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
 - **Empty month:** "No entries this month yet." in the sheet plus blank
   lines, zero closing, net "Rp 0", "No expenses yet." / "No income yet.",
   flat trend.
+
+## Statement variants
+
+`Statement` is generic over its entry type (`T extends StatementEntry`);
+Recap uses the defaults. Props that change it:
+
+- `balance={false}` drops the Balance column (the sheet gets `.compact`).
+- `byDay` drops the Date column and heads each day's rows with a day row
+  (`<tbody>` per day, `<th scope="rowgroup">` carrying the entry's
+  `dayLabel`: "Today", "Yesterday", "Thu, 5 Nov 2026"), 36px, 13px / 600
+  caps `soft`, in the column heads' voice.
+- `detail(entry)` is the 13px `soft` text after the title (default party ·
+  wallet).
+- `onremove(entry)` adds a trailing 44px delete button (Lucide `trash-2`
+  16px, `soft`, `out` on hover) and lifts rows to 44px. The button sits
+  above the row-wide edit link.
+- Phone, compact: one line per entry (title · detail, amount right,
+  delete), at least 48px tall; day rows become 13px caps bands.
+
+## Home (`/` signed in, `Home.svelte`)
+
+Props (`handlers/web/home`): `month`, `monthLabel` ("November 2026"),
+`prev`/`next`, `summary` `{out, in, net, outLabel, inLabel, netLabel}`
+(`netLabel` signed "+" when kept), `entries[]` newest first: the Recap
+entry without `balance`, plus `dayLabel` and `category`. The title falls
+back title → party → category → "Untitled".
+
+- **Top row (44px):** `MonthStepper` (links `/?month=…`).
+- **Grid:** as the Recap, `1fr 360px`, gap 48 (300 / 32 between 900 and
+  1200px). Phone: one column with the margin column first, so the order is
+  totals → actions → entries.
+- **Margin column:** "Month totals" (13px caps heading over an `ink`
+  rule), then three 44px ruled lines: Expenses (`out` figure), Income
+  (`in`), Net (label `ink` 700; figure `in` / `out` / `ink`, ruled off with
+  a double rule like the statement's closing). Labels and Doto figures
+  are all 15px: there's no hero number. Under it the two actions, side by
+  side and equal width: Record (primary, `/baru`) and Scan receipt
+  (secondary, `/scan`).
+- **Entries sheet:** `Statement` with `balance={false} byDay onremove`:
+  header "Entries" + "N entries · newest first · amounts in Rp"; columns
+  Entry · Out · In; detail is the party (unless it already titles the row),
+  else the category. Each row opens `/trx/{id}/edit`. Delete asks "Delete
+  "…"?" (native confirm, as htmx's `hx-confirm` did), then posts
+  `/trx/{id}/delete` by Inertia visit; the server redirects back to the
+  same month with the toast "Entry deleted.". There's no closing line and no
+  stamp.
+- **Empty month:** "No entries this month yet." plus blank ruled lines,
+  totals at "Rp 0".
+
+## Landing (`/` guest, `Landing.svelte`)
+
+No props beyond the shared ones; no Shell.
+
+- Full-bleed `cover` violet (100dvh) with the rail's guilloche, masked to
+  sit at the edges (radial mask, clear centre), and a `cover-rule`
+  hairline frame inset 24px (12px on phones), like the embossed border of
+  a passbook cover.
+- Centred plate: the wordmark "Wangku" (h1, `clamp(64px, 12vw, 160px)`,
+  800, width 112%, `cover-ink`), one line "Type less. Snap receipts. Know
+  your money." (15px `cover-soft`, ≥ 4.5:1 on cover), and Sign in
+  (`Button` in the tab colours, `--w-tab` / `--w-tab-ink`, with a chevron)
+  to `/login`. The plate rises 8px in once (`--w-base`, `--w-ease`).
 
 ## Legacy: Galaxy mapping (html/template pages until removal)
 
@@ -232,8 +295,8 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | Bun (retired, `src/…`) | Laravel Go (`backend/…`) |
 |---|---|
 | `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
-| `views/landing.tsx`, login page in `routes/web.tsx` | `landing.html`, `login.html` |
-| `views/home.tsx` | `home.html` (`handlers/web/home`) |
+| `views/landing.tsx`, login page in `routes/web.tsx` | migrated: `Landing.svelte`; `login.html` |
+| `views/home.tsx` | migrated: `resources/js/pages/Home.svelte` (`handlers/web/home`) |
 | `views/form.tsx` | `form.html` + `components/tx_form.html` (shared with the scan prefill) |
 | `views/scan.tsx` | `scan.html`; htmx swaps render fragments `scan.result` / `scan.problem` |
 | `views/rekap.tsx` (+ `KAT_COLORS`) | migrated: `resources/js/pages/Recap.svelte` (hue index from `handlers/web/rekap`, colours `--w-hue-N`) |

@@ -1,8 +1,7 @@
 package feature_test
 
-// Ported from backend/tests/web.home.test.ts, plus the structure of the
-// home page and its delete button that the Go port checks against Bun's
-// markup.
+// Ported from backend/tests/web.home.test.ts: the Home and Landing Inertia
+// pages' props, and the delete action the home list posts.
 
 import (
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
+	"go.laravel.com/webtest"
 
 	"app/models"
 	"app/tests"
@@ -89,19 +89,27 @@ func TestHomeSummaryDayGroupsMonthLinksAndTitleFallback(t *testing.T) {
 	}
 
 	client.Get("/?month=2026-11").AssertOK().
-		AssertSee("Rp 40.000").
-		AssertDontSee("BIG DELETED").
-		AssertDontSee("999.000").
-		AssertSee("Thu, 5 Nov 2026").
-		AssertSee("Yesterday").
-		AssertSee("Makan siang").
-		AssertSee("Food").
-		AssertSee("?month=2026-10").
-		AssertSee("?month=2026-12").
-		AssertSee("NOVEMBER 2026").
-		AssertSee("/baru").
-		AssertSee("Add").
-		AssertSee("<title>Home · Wangku</title>")
+		AssertInertia("Home").
+		AssertTitle("Home · Wangku").
+		AssertProp("month", "2026-11").
+		AssertProp("monthLabel", "November 2026").
+		AssertProp("prev", "2026-10").
+		AssertProp("next", "2026-12").
+		AssertProp("summary.out", 40000).
+		AssertProp("summary.outLabel", "Rp 40.000").
+		// Newest first; the deleted 999000 is in no row and no total.
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("entries", 2).
+				Each("entries", func(e *webtest.JSON) { e.Where("amount", func(a int) bool { return a != 999000 }).Etc() })
+		}).
+		AssertProp("entries.0.date", "2026-11-09").
+		AssertProp("entries.0.dayLabel", "Yesterday").
+		// No title and no party: the category names the row.
+		AssertProp("entries.0.title", "Food").
+		AssertProp("entries.0.category", "Food").
+		AssertProp("entries.1.dayLabel", "Thu, 5 Nov 2026").
+		AssertProp("entries.1.title", "Makan siang").
+		AssertProp("entries.1.party", "Warteg")
 }
 
 func TestHomeMonthNavigationWrapsTheYear(t *testing.T) {
@@ -109,36 +117,38 @@ func TestHomeMonthNavigationWrapsTheYear(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC))
 
 	client.Get("/?month=2026-12").AssertOK().
-		AssertSee("?month=2026-11").
-		AssertSee("?month=2027-01").
-		AssertSee("DECEMBER 2026")
+		AssertInertia("Home").
+		AssertProp("prev", "2026-11").
+		AssertProp("next", "2027-01").
+		AssertProp("monthLabel", "December 2026")
 }
 
 func TestHomeDefaultsToTheClockMonth(t *testing.T) {
 	client, _ := webUser(t, "budi")
 	client.TravelTo(time.Date(2026, 7, 4, 0, 0, 0, 0, time.UTC))
 
-	client.Get("/").AssertOK().AssertSee("JULY 2026")
+	client.Get("/").AssertOK().AssertProp("month", "2026-07").AssertProp("monthLabel", "July 2026")
 	// Not a month: falls back to the clock's.
-	client.Get("/?month=2026-7").AssertOK().AssertSee("JULY 2026")
-	client.Get("/?month=2026-13").AssertOK().AssertSee("JULY 2026")
+	client.Get("/?month=2026-7").AssertOK().AssertProp("month", "2026-07")
+	client.Get("/?month=2026-13").AssertOK().AssertProp("month", "2026-07")
 }
 
 func TestHomeTodayLabelEmptyStateAndOtherUsers(t *testing.T) {
 	client, user := webUser(t, "budi")
 	client.TravelTo(time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC))
 
-	client.Get("/").AssertOK().AssertSee("No transactions this month yet.")
+	client.Get("/").AssertOK().AssertProp("entries", []any{})
 
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Tanggal, in.Pihak = "2026-11-10", ptrTo("Indomaret") }))
 	sari := makeUser(t, client, "sari", "pw123456")
 	upsert(t, client, sari, webTx(func(in *transactions.Input) { in.Title = ptrTo("Punya Sari") }))
 
 	client.Get("/").AssertOK().
-		AssertSee("Today").
-		AssertSee("Indomaret").
-		AssertDontSee("Punya Sari").
-		AssertDontSee("No transactions this month yet.")
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("entries", 1) }).
+		AssertProp("entries.0.dayLabel", "Today").
+		// No title: the party names the row.
+		AssertProp("entries.0.title", "Indomaret").
+		AssertProp("entries.0.party", "Indomaret")
 }
 
 func TestHomeRowFallsBackToUntitledAndShowsSubtitle(t *testing.T) {
@@ -149,59 +159,60 @@ func TestHomeRowFallsBackToUntitledAndShowsSubtitle(t *testing.T) {
 		in.Title, in.Pihak, in.Arah, in.Amount = ptrTo("Gaji"), ptrTo("PT Maju"), "in", 7500000
 	}))
 
-	res := client.Get("/").AssertOK().AssertSee("Untitled")
-	for _, fragment := range []string{
-		`<a href="/trx/`,
-		`class="block truncate font-medium leading-snug hover:underline">Gaji</a>`,
-		`<div class="text-xs text-w-faint truncate">PT Maju</div>`,
-		`<span class="shrink-0 font-semibold tabular-nums text-w-income">`,
-		`bg-w-income-bg text-w-income`,
-		`+ Rp 7.500.000 income`,
-		`<span class="text-w-soft">Net</span>`,
-	} {
-		if !strings.Contains(res.Body, fragment) {
-			t.Errorf("home lacks %s", fragment)
-		}
-	}
+	res := client.Get("/").AssertOK().
+		AssertInertia("Home").
+		AssertProp("summary", map[string]any{
+			"out": 25000, "in": 7500000, "net": 7475000,
+			"outLabel": "Rp 25.000", "inLabel": "Rp 7.500.000", "netLabel": "+Rp 7.475.000",
+		}).
+		// Same day: the later one first.
+		AssertProp("entries.1.title", "Untitled").
+		AssertProp("entries.1.wallet", "").
+		AssertProp("entries.1.direction", "out")
+	res.AssertProp("entries.0", map[string]any{
+		"id": res.Prop[string]("entries.0.id"), "date": "2026-11-05", "dateLabel": "05.11", "dayLabel": "Thu, 5 Nov 2026",
+		"title": "Gaji", "party": "PT Maju", "wallet": "Tunai", "category": "", "direction": "in",
+		"amount": 7500000, "amountLabel": "Rp 7.500.000",
+	})
 }
 
-func TestHomeMatchesBunMarkup(t *testing.T) {
+// An overspent month carries a signed net; no balance is sent per row.
+func TestHomeProps(t *testing.T) {
 	client, user := webUser(t, "budi")
 	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
 	in := webTx(func(in *transactions.Input) { in.Title = ptrTo("Makan siang") })
 	upsert(t, client, user, in)
 
-	res := client.Get("/?month=2026-11").AssertOK()
-	for _, fragment := range []string{
-		`<a href="/?month=2026-10" class="w-9 h-9 flex items-center justify-center text-w-soft hover:bg-w-halo rounded-full text-lg w-motion-sm" aria-label="Previous month"><i data-lucide="chevron-left" class="w-5 h-5"></i></a>`,
-		`<span class="font-bold text-sm tracking-widest">NOVEMBER 2026</span>`,
-		`<div class="bg-nebula-950 bg-[radial-gradient(120%_140%_at_20%_0%,#4A2595_0%,#241649_60%)] text-white rounded-2xl p-5 md:p-6 mb-5 shadow-sm w-fade flex flex-wrap items-center gap-x-6 gap-y-3">`,
-		`<div class="text-3xl font-bold tabular-nums tracking-tight">Rp 25.000</div>`,
-		`<div class="text-sm text-nebula-200">spent in november 2026</div>`,
-		`<div class="grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-8 items-start">`,
-		`<h2 class="text-xs font-semibold text-w-faint uppercase tracking-wide mb-1.5 px-1">Thu, 5 Nov 2026</h2>`,
-		`<ul class="bg-w-surface rounded-2xl divide-y divide-w-halo shadow-sm">`,
-		`<span class="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-lg w-motion-sm bg-w-expense-bg text-w-expense">`,
-		`<a href="/trx/` + in.ID + `/edit" class="block truncate font-medium leading-snug hover:underline">Makan siang</a>`,
-		`<span class="shrink-0 font-semibold tabular-nums text-w-ink">`,
-		`<form method="post" action="/trx/` + in.ID + `/delete"`,
-		`hx-post="/trx/` + in.ID + `/delete"`,
-		`hx-confirm="Delete this transaction?"`,
-		`hx-target="closest li" hx-swap="outerHTML"`,
-		`<button type="submit" class="text-w-faint hover:text-w-expense hover:bg-w-expense-bg w-motion-sm p-1.5 rounded-full" aria-label="Delete">`,
-		`<aside class="hidden lg:block lg:sticky lg:top-6 space-y-4">`,
-		`<h2 class="text-title-sm font-bold mb-3">At a glance</h2>`,
-		`<span class="font-bold tabular-nums text-w-expense">`,
-		`-Rp 25.000`,
-		`<a href="/baru" class="w-motion-sm inline-flex items-center gap-2 bg-w-brand text-white rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-w-brand-strong">`,
-		`<i data-lucide="scan-line" class="w-4 h-4"></i>Scan receipt`,
-		`<a href="/baru" class="lg:hidden fixed bottom-24 right-5 bg-w-brand text-white w-14 h-14 rounded-2xl shadow-lg shadow-nebula-600/30 flex items-center justify-center hover:bg-w-brand-strong hover:shadow-xl active:scale-95 transition-all duration-200" aria-label="Add transaction">`,
-	} {
-		if !strings.Contains(res.Body, fragment) {
-			t.Errorf("home lacks %s", fragment)
-		}
-	}
-	assertCSRFWired(t, res.Body)
+	client.Get("/?month=2026-11").AssertOK().
+		AssertInertia("Home").
+		AssertProp("summary.net", -25000).
+		AssertProp("summary.netLabel", "-Rp 25.000").
+		AssertProp("entries.0.id", in.ID).
+		AssertProp("entries.0.amountLabel", "Rp 25.000").
+		AssertPropMissing("entries.0.balance").
+		AssertPropMissing("entries.0.balanceLabel")
+}
+
+// A new user or a future month: zeros and no entries.
+func TestHomeOfAnEmptyMonth(t *testing.T) {
+	client, user := webUser(t, "budi")
+	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
+	upsert(t, client, user, webTx())
+
+	client.Get("/?month=2030-01").AssertOK().
+		AssertInertia("Home").
+		AssertProp("entries", []any{}).
+		AssertProp("summary", map[string]any{
+			"out": 0, "in": 0, "net": 0,
+			"outLabel": "Rp 0", "inLabel": "Rp 0", "netLabel": "Rp 0",
+		})
+}
+
+func TestGuestHomeIsTheLanding(t *testing.T) {
+	tests.New(t).Get("/").AssertOK().
+		AssertInertia("Landing").
+		AssertProp("auth.user", nil).
+		AssertProp("appName", "Wangku")
 }
 
 func TestDeleteSoftDeletesOwnTransaction(t *testing.T) {
@@ -228,6 +239,27 @@ func TestDeleteViaHtmxAnswersAnEmptyBody(t *testing.T) {
 	if res.Body != "" {
 		t.Errorf("body = %q, want empty (htmx removes the row)", res.Body)
 	}
+	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
+		t.Errorf("tx = %+v, want deleted", tx)
+	}
+}
+
+// An Inertia visit returns to the page it came from (the month the user
+// was on) with a toast, instead of jumping to the current month.
+func TestDeleteFromAnInertiaVisitGoesBack(t *testing.T) {
+	client, user := webUser(t, "budi")
+	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
+	in := webTx(func(in *transactions.Input) { in.Tanggal = "2026-10-05" })
+	upsert(t, client, user, in)
+
+	res := client.WithoutRedirects().
+		WithHeader("X-Inertia", "true").
+		WithHeader("Referer", "http://localhost/?month=2026-10").
+		Post("/trx/"+in.ID+"/delete", nil)
+	if res.Status != http.StatusFound && res.Status != http.StatusSeeOther {
+		t.Fatalf("status = %d, want a redirect", res.Status)
+	}
+	res.AssertRedirect("/?month=2026-10")
 	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
 		t.Errorf("tx = %+v, want deleted", tx)
 	}

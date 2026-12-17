@@ -1,60 +1,67 @@
-// Package home serves "/": the public landing for guests, the app's home for
-// signed-in users (backend/src/views/home.tsx).
+// Package home serves "/": the Landing page for guests, and for signed-in
+// users the Home page, this month's open page of the passbook.
 package home
 
 import (
+	"time"
+
 	"go.laravel.com/date"
-	"go.laravel.com/model"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/calendar"
 	"app/categories"
 	"app/models"
+	"app/rupiah"
 	"app/transactions"
-	"app/uploads"
 )
 
-// Landing is the data of the landing view.
-type Landing struct {
-	APKAvailable bool
+// Props are the Home page's props.
+type Props struct {
+	Month      string  `json:"month"`
+	MonthLabel string  `json:"monthLabel"`
+	Prev       string  `json:"prev"`
+	Next       string  `json:"next"`
+	Summary    Summary `json:"summary"`
+	Entries    []Entry `json:"entries"`
 }
 
-// Page is the data of the home view: one month of the user's money.
-type Page struct {
-	MonthLabel       string
-	Prev, Next       string
-	Today, Yesterday string
-	Keluar, Masuk    int64
-	Days             []Day
+// Component names the page file.
+func (Props) Component() string { return "Home" }
+
+// Summary is the month so far: total out, total in and the net. NetLabel
+// carries a plus sign when the month kept money.
+type Summary struct {
+	Out      int64  `json:"out"`
+	In       int64  `json:"in"`
+	Net      int64  `json:"net"`
+	OutLabel string `json:"outLabel"`
+	InLabel  string `json:"inLabel"`
+	NetLabel string `json:"netLabel"`
 }
 
-// Net is the month's income minus its spending.
-func (p Page) Net() int64 { return p.Masuk - p.Keluar }
-
-// Day is the transactions of one date, newest first.
-type Day struct {
-	Tanggal string
-	Rows    []Row
-}
-
-// Row is one transaction as the list shows it.
-type Row struct {
-	ID       string
-	Arah     string
-	Label    string
-	Subtitle string
-	Amount   int64
+// Entry is one row of the home list, newest first: a Recap entry without
+// the running balance, plus the day it falls under ("Today", "Yesterday",
+// "Thu, 5 Nov 2026") and its category's name.
+type Entry struct {
+	ID          string `json:"id"`
+	Date        string `json:"date"`
+	DateLabel   string `json:"dateLabel"`
+	DayLabel    string `json:"dayLabel"`
+	Title       string `json:"title"`
+	Party       string `json:"party"`
+	Wallet      string `json:"wallet"`
+	Category    string `json:"category"`
+	Direction   string `json:"direction"`
+	Amount      int64  `json:"amount"`
+	AmountLabel string `json:"amountLabel"`
 }
 
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
-		apk, err := model.Query[models.Setting]().WhereEq("key", uploads.APKSetting).Exists(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-
-		return web.View("landing", Landing{APKAvailable: apk})
+		return inertia.Render("Landing")
 	}
 
 	now := date.Now(r).UTC()
@@ -66,7 +73,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	summary, err := transactions.MonthSummary(r, user.ID, month)
+	sum, err := transactions.MonthSummary(r, user.ID, month)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,53 +86,96 @@ func Show(r *web.Request) *web.Response {
 		names[c.ID] = c.Nama
 	}
 
-	return web.View("home", Page{
-		MonthLabel: calendar.MonthLabel(month),
+	head.Merge(r, head.Head{Title: "Home"})
+
+	days := dayLabels{
+		today:     now.Format(time.DateOnly),
+		yesterday: now.AddDate(0, 0, -1).Format(time.DateOnly),
+	}
+	entries := make([]Entry, len(txs))
+	for i, tx := range txs {
+		entries[i] = entry(tx, names, days)
+	}
+
+	return inertia.RenderPage(Props{
+		Month:      month,
+		MonthLabel: monthTitle(month),
 		Prev:       calendar.ShiftMonth(month, -1),
 		Next:       calendar.ShiftMonth(month, 1),
-		Today:      now.Format("2006-01-02"),
-		Yesterday:  now.AddDate(0, 0, -1).Format("2006-01-02"),
-		Keluar:     summary.Keluar,
-		Masuk:      summary.Masuk,
-		Days:       byDay(txs, names),
+		Summary:    summary(sum),
+		Entries:    entries,
 	})
 }
 
-// byDay groups the list, already sorted by date, into days.
-func byDay(txs []transactions.JSON, categoryNames map[string]string) []Day {
-	var days []Day
-	for _, tx := range txs {
-		if len(days) == 0 || days[len(days)-1].Tanggal != tx.Tanggal {
-			days = append(days, Day{Tanggal: tx.Tanggal})
-		}
-		day := &days[len(days)-1]
-		day.Rows = append(day.Rows, row(tx, categoryNames))
+func summary(s transactions.Summary) Summary {
+	net := s.Masuk - s.Keluar
+	netLabel := rupiah.Format(net)
+	if net > 0 {
+		netLabel = "+" + netLabel
 	}
 
-	return days
+	return Summary{
+		Out: s.Keluar, In: s.Masuk, Net: net,
+		OutLabel: rupiah.Format(s.Keluar), InLabel: rupiah.Format(s.Masuk), NetLabel: netLabel,
+	}
 }
 
-// row labels a transaction by its title, else its party, else its category
-// (spec §16.12); the subtitle is the party under a title, else the category.
-func row(tx transactions.JSON, categoryNames map[string]string) Row {
-	title, pihak, category := text(tx.Title), text(tx.Pihak), ""
-	if tx.KategoriID != nil {
-		category = categoryNames[*tx.KategoriID]
-	}
-	r := Row{ID: tx.ID, Arah: tx.Arah, Amount: tx.Amount, Label: "Untitled", Subtitle: category}
-	switch {
-	case title != "":
-		r.Label = title
-	case pihak != "":
-		r.Label = pihak
-	case category != "":
-		r.Label = category
-	}
-	if pihak != "" && title != "" {
-		r.Subtitle = pihak
+type dayLabels struct{ today, yesterday string }
+
+func (d dayLabels) of(day string) string {
+	switch day {
+	case d.today:
+		return "Today"
+	case d.yesterday:
+		return "Yesterday"
 	}
 
-	return r
+	return calendar.DayLabel(day)
+}
+
+// entry titles a transaction by its title, else its party, else its
+// category, else "Untitled" (spec §16.12).
+func entry(tx transactions.JSON, categoryNames map[string]string, days dayLabels) Entry {
+	e := Entry{
+		ID: tx.ID, Date: tx.Tanggal, DateLabel: dayMonth(tx.Tanggal), DayLabel: days.of(tx.Tanggal),
+		Party: text(tx.Pihak), Wallet: text(tx.Dompet), Direction: tx.Arah,
+		Amount: tx.Amount, AmountLabel: rupiah.Format(tx.Amount),
+	}
+	if tx.KategoriID != nil {
+		e.Category = categoryNames[*tx.KategoriID]
+	}
+	switch title := text(tx.Title); {
+	case title != "":
+		e.Title = title
+	case e.Party != "":
+		e.Title = e.Party
+	case e.Category != "":
+		e.Title = e.Category
+	default:
+		e.Title = "Untitled"
+	}
+
+	return e
+}
+
+// monthTitle renders a month as "November 2026".
+func monthTitle(month string) string {
+	t, err := time.Parse("2006-01", month)
+	if err != nil {
+		return month
+	}
+
+	return t.Format("January 2006")
+}
+
+// dayMonth renders a day as the passbook's "05.11".
+func dayMonth(day string) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return day
+	}
+
+	return t.Format("02.01")
 }
 
 func text(s *string) string {

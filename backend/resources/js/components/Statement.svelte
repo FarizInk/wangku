@@ -1,10 +1,14 @@
-<script lang="ts">
+<script lang="ts" generics="T extends StatementEntry">
     import type { Snippet } from 'svelte';
-    import type { Closing, Entry } from '../lib/types';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
+    import type { Closing, StatementEntry } from '../lib/types';
 
     // A printed statement sheet: dated rows with Out / In / Balance, an
     // optional closing line, and blank ruled lines so a short month still
     // reads as a page. The stamp snippet is inked over the lower right.
+    // Variants: `balance={false}` drops the Balance column; `byDay` heads
+    // each day's rows with its dayLabel instead of a Date column; `onremove`
+    // adds a delete button to each row.
     let {
         heading,
         meta,
@@ -12,26 +16,49 @@
         closing,
         empty,
         minRows = 4,
-        editHref = (entry: Entry) => `/trx/${entry.id}/edit`,
+        balance = true,
+        byDay = false,
+        editHref = (entry: T) => `/trx/${entry.id}/edit`,
+        detail = (entry: T) => [entry.party, entry.wallet].filter(Boolean).join(' · '),
+        onremove,
         note,
         stamp,
     }: {
         heading: string;
         meta: string;
-        entries: Entry[];
+        entries: T[];
         closing?: Closing;
         empty: string;
         minRows?: number;
-        editHref?: (entry: Entry) => string;
+        balance?: boolean;
+        byDay?: boolean;
+        editHref?: (entry: T) => string;
+        detail?: (entry: T) => string;
+        onremove?: (entry: T) => void;
         note?: string;
         stamp?: Snippet;
     } = $props();
 
     const filled = $derived(entries.length || 1);
     const blanks = $derived(Math.max(minRows - filled, 0));
+    const dates = $derived(!byDay);
+    const cols = $derived(3 + Number(dates) + Number(balance) + Number(!!onremove));
 
-    function sign(n: number): string {
-        return n < 0 ? 'out' : '';
+    // One group per day when grouped, else a single unlabelled group.
+    const groups = $derived.by(() => {
+        if (!byDay) return [{ key: 'all', label: '', rows: entries }];
+        const list: { key: string; label: string; rows: T[] }[] = [];
+        for (const entry of entries) {
+            const last = list[list.length - 1];
+            if (last && last.key === entry.date) last.rows.push(entry);
+            else list.push({ key: entry.date, label: entry.dayLabel ?? entry.dateLabel, rows: [entry] });
+        }
+
+        return list;
+    });
+
+    function sign(n: number | undefined): string {
+        return (n ?? 0) < 0 ? 'out' : '';
     }
 
     // The columns are headed in Rupiah, so cells drop the repeated "Rp"
@@ -44,7 +71,38 @@
 {#snippet figure(label: string)}<span aria-hidden="true">{bare(label)}</span><span class="sr-only">{label}</span
     >{/snippet}
 
-<section class="sheet" aria-labelledby="statement-heading">
+{#snippet row(entry: T)}
+    {@const more = detail(entry)}
+    <tr class="row">
+        {#if dates}
+            <td class="date figures"><time datetime={entry.date}>{entry.dateLabel}</time></td>
+        {/if}
+        <td class="entry">
+            <a href={editHref(entry)}>
+                <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
+            </a>
+        </td>
+        {#if entry.direction === 'out'}
+            <td class="num figures out">{@render figure(entry.amountLabel)}</td>
+            <td class="num blank"></td>
+        {:else}
+            <td class="num blank"></td>
+            <td class="num figures in">{@render figure(entry.amountLabel)}</td>
+        {/if}
+        {#if balance}
+            <td class="num figures balance {sign(entry.balance)}">{@render figure(entry.balanceLabel ?? '')}</td>
+        {/if}
+        {#if onremove}
+            <td class="act">
+                <button type="button" aria-label="Delete {entry.title}" onclick={() => onremove(entry)}>
+                    <Trash2 strokeWidth={1.8} />
+                </button>
+            </td>
+        {/if}
+    </tr>
+{/snippet}
+
+<section class="sheet" class:compact={!balance} class:removable={!!onremove} aria-labelledby="statement-heading">
     <header>
         <h2 id="statement-heading">{heading}</h2>
         <span>{meta}</span>
@@ -52,50 +110,46 @@
     <table>
         <thead>
             <tr>
-                <th scope="col" class="date">Date</th>
+                {#if dates}<th scope="col" class="date">Date</th>{/if}
                 <th scope="col" class="entry">Entry</th>
                 <th scope="col" class="num">Out</th>
                 <th scope="col" class="num">In</th>
-                <th scope="col" class="num balance">Balance</th>
+                {#if balance}<th scope="col" class="num balance">Balance</th>{/if}
+                {#if onremove}<td class="act"></td>{/if}
             </tr>
         </thead>
-        <tbody>
-            {#each entries as entry (entry.id)}
-                <tr class="row">
-                    <td class="date figures"><time datetime={entry.date}>{entry.dateLabel}</time></td>
-                    <td class="entry">
-                        <a href={editHref(entry)}>
-                            <span class="title">{entry.title}</span>{#if entry.party || entry.wallet}<span
-                                    class="party"
-                                    >{[entry.party, entry.wallet].filter(Boolean).join(' · ')}</span
-                                >{/if}
-                        </a>
-                    </td>
-                    {#if entry.direction === 'out'}
-                        <td class="num figures out">{@render figure(entry.amountLabel)}</td>
-                        <td class="num blank"></td>
-                    {:else}
-                        <td class="num blank"></td>
-                        <td class="num figures in">{@render figure(entry.amountLabel)}</td>
+        {#if entries.length}
+            {#each groups as group (group.key)}
+                <tbody>
+                    {#if group.label}
+                        <tr class="day">
+                            <th scope="rowgroup" colspan={cols}>
+                                <time datetime={group.key}>{group.label}</time>
+                            </th>
+                        </tr>
                     {/if}
-                    <td class="num figures balance {sign(entry.balance)}">{@render figure(entry.balanceLabel)}</td>
-                </tr>
-            {:else}
+                    {#each group.rows as entry (entry.id)}
+                        {@render row(entry)}
+                    {/each}
+                </tbody>
+            {/each}
+        {:else}
+            <tbody>
                 <tr class="row none">
-                    <td class="date"></td>
-                    <td class="entry" colspan="4">{empty}</td>
+                    {#if dates}<td class="date"></td>{/if}
+                    <td class="entry" colspan={cols - Number(dates)}>{empty}</td>
                 </tr>
-            {/each}
-            {#each { length: blanks } as _}
-                <tr class="row filler" aria-hidden="true">
-                    <td class="date"></td>
-                    <td class="entry"></td>
-                    <td class="num"></td>
-                    <td class="num"></td>
-                    <td class="num balance"></td>
-                </tr>
-            {/each}
-        </tbody>
+            </tbody>
+        {/if}
+        {#if blanks}
+            <tbody aria-hidden="true">
+                {#each { length: blanks } as _}
+                    <tr class="row filler">
+                        <td class="entry" colspan={cols}></td>
+                    </tr>
+                {/each}
+            </tbody>
+        {/if}
         {#if closing}
             <tfoot>
                 <tr class="closing">
@@ -257,8 +311,61 @@
         color: var(--w-in);
     }
 
-    tbody tr:last-child td {
+    tbody:last-of-type tr:last-child td {
         border-bottom-color: var(--w-ink);
+    }
+
+    /* Home: a day heads its rows, in the column heads' voice. */
+    .day th {
+        height: 36px;
+        padding-top: 12px;
+        padding-bottom: 4px;
+        color: var(--w-soft);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 16px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        vertical-align: bottom;
+    }
+
+    /* Rows that carry a delete button keep a 44px target. */
+    .removable .row td {
+        height: var(--w-tap);
+    }
+
+    .act {
+        width: 1%;
+        padding-left: 0;
+    }
+
+    td:last-child.act,
+    thead .act:last-child {
+        padding-right: 12px;
+    }
+
+    .act button {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: var(--w-tap);
+        height: var(--w-tap);
+        border-radius: var(--w-radius);
+        color: var(--w-soft);
+        transition:
+            color var(--w-fast) var(--w-ease),
+            background-color var(--w-fast) var(--w-ease);
+    }
+
+    .act button:hover {
+        background: var(--w-sheet);
+        color: var(--w-out);
+    }
+
+    .act :global(svg) {
+        width: 16px;
+        height: 16px;
     }
 
     .closing td,
@@ -402,7 +509,7 @@
             border-bottom: 0;
         }
 
-        tbody tr:last-child {
+        tbody:last-of-type tr:last-child {
             border-bottom-color: var(--w-ink);
         }
 
@@ -435,6 +542,49 @@
 
         .stamp {
             margin-top: 0;
+        }
+    }
+
+    /* Phone, compact (no balance): one line per entry, amount right. */
+    @media (max-width: 899.98px) {
+        .compact .row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 48px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+        }
+
+        .compact .row .entry {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .compact .row .out,
+        .compact .row .in {
+            text-align: right;
+        }
+
+        .removable .row {
+            padding-right: 4px;
+        }
+
+        .compact .filler {
+            min-height: 48px;
+        }
+
+        .day {
+            display: block;
+            padding: 16px 16px 4px;
+            border-bottom: var(--w-hair) solid var(--w-rule);
+        }
+
+        .day th {
+            display: block;
+            height: auto;
+            padding: 0;
+            border: 0;
         }
     }
 </style>

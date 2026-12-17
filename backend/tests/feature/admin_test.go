@@ -172,7 +172,7 @@ func TestResetPasswordLogsUserOutEverywhere(t *testing.T) {
 
 	client.Post("/admin/users/"+sari.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).AssertOK()
 
-	browser.Get("/").AssertOK().AssertGuest().AssertSee("Download for Android")
+	browser.Get("/").AssertOK().AssertGuest().AssertInertia("Landing")
 	assertError(t, api.GetJSON("/api/categories?arah=out"), http.StatusUnauthorized, "unauthorized")
 	if n, err := model.Query[models.APIToken]().WhereEq("user_id", sari.ID).Count(client.Context()); err != nil || n != 0 {
 		t.Errorf("sari has %d tokens (err %v), want 0", n, err)

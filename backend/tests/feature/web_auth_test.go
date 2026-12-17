@@ -11,39 +11,15 @@ import (
 	"time"
 
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
-	"app/models"
 	"app/tests"
 )
 
 // signIn posts the real login form, as a browser does.
 func signIn(client *laraveltest.Client, username, password string) *webtest.Response {
 	return client.Post("/login", url.Values{"username": {username}, "password": {password}})
-}
-
-func TestGuestHomeIsTheLanding(t *testing.T) {
-	client := tests.New(t)
-
-	client.Get("/").AssertOK().
-		AssertSee("Wangku").
-		AssertSee("Download for Android").
-		AssertSee("coming soon").
-		AssertSee("Rp 412.500").
-		AssertSee("Rp 7.500.000").
-		AssertDontSee("/unduh/apk").
-		AssertDontSee("Log out")
-}
-
-func TestLandingLinksTheAPKOnceUploaded(t *testing.T) {
-	client := tests.New(t)
-	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
-		t.Fatal(err)
-	}
-
-	client.Get("/").AssertOK().AssertSee(`href="/unduh/apk"`).AssertDontSee("coming soon")
 }
 
 func TestWebLoginRedirectsHomeWithSessionCookie(t *testing.T) {
@@ -92,9 +68,8 @@ func TestSignedInHomeShowsTheShell(t *testing.T) {
 	makeUser(t, client, "admin", "pw123456")
 
 	signIn(client, "admin", "pw123456").AssertOK().
-		AssertSee("Wangku").
-		AssertSee("Log out").
-		AssertDontSee("Download for Android")
+		AssertInertia("Home").
+		AssertProp("auth.user.username", "admin")
 }
 
 func TestLogoutEndsTheSessionAndShowsTheLanding(t *testing.T) {
@@ -103,7 +78,7 @@ func TestLogoutEndsTheSessionAndShowsTheLanding(t *testing.T) {
 	signIn(client, "admin", "pw123456").AssertAuthenticated()
 
 	client.WithoutRedirects().Post("/logout", nil).AssertFound().AssertHeader("Location", "/login").AssertGuest()
-	client.Get("/").AssertOK().AssertSee("Download for Android").AssertDontSee("Log out")
+	client.Get("/").AssertOK().AssertInertia("Landing").AssertProp("auth.user", nil)
 }
 
 func TestLoginPageHasTheForm(t *testing.T) {
@@ -163,7 +138,8 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.Admin)
 
-	res := client.ActingAs(&admin).Get("/").AssertOK()
+	// /baru is still an html/template page in layout.html.
+	res := client.ActingAs(&admin).Get("/baru").AssertOK()
 	for _, fragment := range []string{
 		`<html lang="en">`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1">`,
@@ -187,7 +163,7 @@ func TestLayoutMatchesBunShell(t *testing.T) {
 	assertCSRFWired(t, res.Body)
 
 	regular := client.Create(factories.User)
-	client.ActingAs(&regular).Get("/").AssertOK().AssertDontSee(`href="/admin"`)
+	client.ActingAs(&regular).Get("/baru").AssertOK().AssertDontSee(`href="/admin"`)
 }
 
 func TestGuestLayoutIsFullWidth(t *testing.T) {

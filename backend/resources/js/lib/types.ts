@@ -67,3 +67,27 @@ export type RecapProps = SharedProps & {
     categoriesIn: Category[];
     trend: TrendBar[];
 };
+
+/** What a Statement row needs: a Recap entry, or a Home entry without the balance. */
+export type StatementEntry = Omit<Entry, 'balance' | 'balanceLabel'> & {
+    balance?: number;
+    balanceLabel?: string;
+    /** "Today", "Yesterday", "Thu, 5 Nov 2026": heads the day when rows are grouped by day. */
+    dayLabel?: string;
+};
+
+export type Summary = Closing;
+
+export type HomeEntry = Omit<Entry, 'balance' | 'balanceLabel'> & {
+    dayLabel: string;
+    category: string;
+};
+
+export type HomeProps = SharedProps & {
+    month: string;
+    monthLabel: string;
+    prev: string;
+    next: string;
+    summary: Summary;
+    entries: HomeEntry[];
+};
