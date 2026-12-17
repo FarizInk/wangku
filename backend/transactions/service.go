@@ -255,6 +255,77 @@ func MonthSummary(ctx context.Context, userID, month string) (Summary, error) {
 	return Summary{Keluar: keluar, Masuk: masuk}, err
 }
 
+// StatementEntry is one line of a month statement, with the balance after it.
+type StatementEntry struct {
+	ID, Tanggal, Title, Pihak, Dompet, Arah string
+	Amount, Balance                         int64
+}
+
+// StatementPage is a month statement, oldest first, with the month's totals.
+type StatementPage struct {
+	Entries      []StatementEntry
+	Out, In, Net int64
+}
+
+// Statement lists the user's live transactions of month (YYYY-MM) oldest
+// first, each with the running balance (income adds, spending subtracts)
+// starting from zero at the month's first line. A line without a title takes
+// its category's name, else "Untitled".
+func Statement(ctx context.Context, userID, month string) (StatementPage, error) {
+	rows, err := inMonth(userID, month).OrderBy("tanggal").OrderBy("created_at").Get(ctx)
+	if err != nil {
+		return StatementPage{}, err
+	}
+
+	var ids []string
+	for _, row := range rows {
+		if row.KategoriID != nil {
+			ids = append(ids, *row.KategoriID)
+		}
+	}
+	names := map[string]string{}
+	if len(ids) > 0 {
+		cats, err := model.Query[models.Category]().WhereIn("id", ids).Get(ctx)
+		if err != nil {
+			return StatementPage{}, err
+		}
+		for _, c := range cats {
+			names[c.ID] = c.Nama
+		}
+	}
+
+	str := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+
+		return *s
+	}
+	page := StatementPage{Entries: make([]StatementEntry, 0, len(rows))}
+	for _, row := range rows {
+		title := str(row.Title)
+		if title == "" && row.KategoriID != nil {
+			title = names[*row.KategoriID]
+		}
+		if title == "" {
+			title = "Untitled"
+		}
+		if row.Arah == "in" {
+			page.In += row.Amount
+			page.Net += row.Amount
+		} else {
+			page.Out += row.Amount
+			page.Net -= row.Amount
+		}
+		page.Entries = append(page.Entries, StatementEntry{
+			ID: row.ID, Tanggal: row.Tanggal, Title: title, Pihak: str(row.Pihak), Dompet: str(row.Dompet),
+			Arah: row.Arah, Amount: row.Amount, Balance: page.Net,
+		})
+	}
+
+	return page, nil
+}
+
 // CategoryTotal is what a month moved through one category; transactions
 // without one total as "Uncategorized".
 type CategoryTotal struct {

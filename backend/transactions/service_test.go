@@ -480,3 +480,83 @@ func TestTotalsByCategoryOfAMonth(t *testing.T) {
 		t.Errorf("empty month = %#v, %v; want an empty list", none, err)
 	}
 }
+
+func TestStatementOrdersOldestFirstWithRunningBalance(t *testing.T) {
+	ctx, budi, _ := setup(t)
+	mk := func(id, arah, day string, amount int64) {
+		upsert(t, ctx, budi.ID, mkTx(id, func(in *transactions.Input) { in.Arah, in.Tanggal, in.Amount = arah, day, amount }))
+	}
+	mk("s4", "in", "2026-12-15", 8500000)
+	mk("s2", "out", "2026-12-05", 210000)
+	mk("s1", "in", "2026-12-03", 750000)
+	mk("s3", "out", "2026-12-14", 450000)
+
+	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int64
+	for _, e := range page.Entries {
+		got = append(got, e.Balance)
+	}
+	if !slices.Equal(got, []int64{750000, 540000, 90000, 8590000}) {
+		t.Fatalf("balances = %v", got)
+	}
+	if page.Out != 660000 || page.In != 9250000 || page.Net != 8590000 {
+		t.Fatalf("totals = %+v", page)
+	}
+	if e := page.Entries[0]; e.ID != "s1" || e.Arah != "in" || e.Amount != 750000 || e.Pihak != "Warteg Bu Siti" || e.Dompet != "Tunai" {
+		t.Fatalf("first entry = %+v", e)
+	}
+}
+
+func TestStatementTiesOnTheSameDayFollowCreatedAt(t *testing.T) {
+	ctx, budi, _ := setup(t)
+	same := func(in *transactions.Input) { in.Tanggal = "2026-12-05" }
+	upsert(t, ctx, budi.ID, mkTx("late", same, updatedAt("2026-12-05T10:00:00.200Z")))
+	upsert(t, ctx, budi.ID, mkTx("early", same, updatedAt("2026-12-05T10:00:00.100Z")))
+
+	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
+	if err != nil || len(page.Entries) != 2 || page.Entries[0].ID != "early" || page.Entries[1].ID != "late" {
+		t.Fatalf("page = %+v, err = %v", page, err)
+	}
+}
+
+func TestStatementSkipsDeletedAndOtherMonthsAndUsers(t *testing.T) {
+	ctx, budi, sari := setup(t)
+	upsert(t, ctx, budi.ID, mkTx("keep", func(in *transactions.Input) { in.Tanggal = "2026-12-02" }))
+	upsert(t, ctx, budi.ID, mkTx("gone", func(in *transactions.Input) { in.Tanggal = "2026-12-03" }))
+	softDelete(t, ctx, budi.ID, "gone", "2026-12-04T00:00:00.000Z")
+	upsert(t, ctx, budi.ID, mkTx("nov", func(in *transactions.Input) { in.Tanggal = "2026-11-30" }))
+	upsert(t, ctx, sari.ID, mkTx("other", func(in *transactions.Input) { in.Tanggal = "2026-12-02" }))
+
+	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
+	if err != nil || len(page.Entries) != 1 || page.Entries[0].ID != "keep" {
+		t.Fatalf("page = %+v, err = %v", page, err)
+	}
+}
+
+func TestStatementTitleFallsBackToCategoryThenUntitled(t *testing.T) {
+	client := tests.New(t)
+	ctx, budi := client.Context(), client.Create(factories.User)
+	food := client.Create(factories.Category, func(c *models.Category) { c.Nama, c.Arah = "Food", "out" })
+	upsert(t, ctx, budi.ID, mkTx("a", func(in *transactions.Input) { in.Tanggal, in.Title, in.KategoriID = "2026-12-01", nil, &food.ID }))
+	upsert(t, ctx, budi.ID, mkTx("b", func(in *transactions.Input) { in.Tanggal, in.Title = "2026-12-02", nil }))
+	upsert(t, ctx, budi.ID, mkTx("c", func(in *transactions.Input) { in.Tanggal, in.Title = "2026-12-03", ptr("Lunch") }))
+
+	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
+	if err != nil || len(page.Entries) != 3 {
+		t.Fatalf("page = %+v, err = %v", page, err)
+	}
+	if page.Entries[0].Title != "Food" || page.Entries[1].Title != "Untitled" || page.Entries[2].Title != "Lunch" {
+		t.Fatalf("titles = %+v", page.Entries)
+	}
+}
+
+func TestStatementOfAnEmptyMonth(t *testing.T) {
+	ctx, budi, _ := setup(t)
+	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
+	if err != nil || page.Entries == nil || len(page.Entries) != 0 || page.Out != 0 || page.In != 0 || page.Net != 0 {
+		t.Fatalf("page = %+v, err = %v", page, err)
+	}
+}
