@@ -134,7 +134,7 @@ error page) get the bare page.
   receipt `/scan`, Recap `/rekap`, Get the app `/unduh`; admins also get
   Admin `/admin` below a hairline. The active row (path prefix; `/` only
   exact) is a **white pill with cover-coloured text** (12.3:1), the same in
-  both themes; hover fills `cover-rule`. Bottom cluster above a `cover-rule`
+  both themes; hover fills `cover-rule`. Focus rings on the cover (sidebar, band, tab bar, toast) use `cover-ink` (9.8:1 on the violet) instead of the link violet (1.9:1). Bottom cluster above a `cover-rule`
   hairline: theme toggle, Log out (an Inertia `POST /logout`, which carries
   the current XSRF token), "Signed in as …". Main column padding 32 / 48.
 - **Phone (< 900px):** the sidebar becomes a 56px violet band on top
@@ -292,6 +292,9 @@ a margin column (360px; 300px between 900 and 1200px).
 - **Errors:** `.field-error` under the field; the border turns `out`,
   `aria-invalid` and `aria-describedby` point at the message; after a rejected
   save focus goes to the first invalid field and the draft is kept.
+  The Slip's amount pill, whose border already carries the direction, adds a
+  10% `out` tint fill, ink figures and a 2px `out` outer ring, so a rejected
+  amount reads the same in Out and In.
 
 ## Scan (`/scan`, `/scan-upload`, `Scan.svelte`)
 
@@ -465,8 +468,6 @@ record; these are candidates for a later pass, not licences.
   `--w-sunken`, uses the square ruled-field recipe and an 8px-radius button;
   Landing's two buttons are 8px-radius too. Both keep the cover violet,
   guilloche and frame.
-- **Unused tokens.** `--w-tab` and `--w-tab-ink` are defined but no page reads
-  them.
 - **Admin Dashboard** uses three type sizes in one region: the 32px activity
   count, the 15px section title and the 13px descriptions and count labels.
 - **Contrast** (≥ 4.5:1 text, ≥ 3:1 non-text) is documented for the cover

@@ -14,7 +14,7 @@
     }
 </script>
 
-<!-- The passbook's cover again, opened to the account-holder block. -->
+<!-- The cover again, opened to the account-holder block. -->
 <main class="cover">
     <div class="plate">
         <a class="mark" href="/" use:inertia>Wangku</a>

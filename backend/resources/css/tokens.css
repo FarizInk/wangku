@@ -1,5 +1,5 @@
 /*
- * Banknote tokens (passbook names kept where pages still use them). Every colour the
+ * Banknote tokens. Every colour the
  * Svelte pages use comes from these properties; category hues are the one
  * allowed exception and still live here as --w-hue-0…6.
  */
@@ -13,8 +13,6 @@
     --w-cover-rule: #5b42a3;
     --w-ground: #f6f4fb;
     --w-sheet: #fbfafe;
-    --w-tab: #fbfafe;
-    --w-tab-ink: #3a1e86;
 
     /* text and rules */
     --w-ink: #1d1638;
@@ -92,8 +90,6 @@
     --w-cover-rule: #5b42a3;
     --w-ground: #110d1d;
     --w-sheet: #1a1530;
-    --w-tab: #1a1530;
-    --w-tab-ink: #e9e2ff;
 
     --w-ink: #ede9f7;
     --w-soft: #a79fc0;

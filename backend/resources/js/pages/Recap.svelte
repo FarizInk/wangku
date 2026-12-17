@@ -127,9 +127,15 @@
         color: var(--w-soft);
     }
 
+    .trend {
+        overflow: hidden;
+        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 16px;
+        background: var(--w-sheet);
+    }
+
     .trend h2 {
-        padding-bottom: 8px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
+        padding: 20px 24px 12px;
         font-size: 13px;
         font-weight: 700;
         line-height: 16px;
@@ -140,7 +146,7 @@
     .trend ol {
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        border-top: var(--w-hair) solid var(--w-rule);
     }
 
     .trend li + li {

@@ -141,6 +141,15 @@
         min-height: 100dvh;
     }
 
+    /* Focus rings on the cover use cover-ink (9.8:1 on the violet; the link
+       violet is 1.9:1). */
+    .rail,
+    .band,
+    .bottom,
+    .toast {
+        --w-link: var(--w-cover-ink);
+    }
+
     /* Cover violet with a faint guilloche, fading out below the nav. */
     .rail,
     .band,

@@ -12,7 +12,7 @@
     import Button from './Button.svelte';
     import Rosette from './Rosette.svelte';
 
-    // The deposit / withdrawal slip: one ruled form for recording and
+    // The banknote slip: one form of pill fields for recording and
     // editing an entry. `extra` adds buttons under Cancel (Edit's Delete).
     // Errors arrive in the page's `errors` prop, keyed by field name.
     let {
@@ -396,8 +396,15 @@
         color: var(--w-in);
     }
 
+    /* Error: a --w-out tint fill, a --w-out outer ring and ink figures, so it
+       reads the same in Out and In and in both themes (ink on the tint is
+       well above 4.5:1; the border alone could not tell Out from bad). */
     .amount.bad {
         border-color: var(--w-out);
+        background: color-mix(in srgb, var(--w-out) 10%, var(--w-sheet));
+        color: var(--w-ink);
+        outline: 2px solid var(--w-out);
+        outline-offset: 2px;
     }
 
     .amount:has(input:focus-visible) {
@@ -445,7 +452,7 @@
         outline: none;
     }
 
-    /* Items: the same heading as the other sheets, a rule under it. */
+    /* Items: the same section heading as the other panels. */
     .items {
         display: grid;
         gap: 8px;

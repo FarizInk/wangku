@@ -99,7 +99,7 @@
 <style>
     .full {
         flex-basis: 100%;
-        margin: 0;
+        margin: 0 0 0 18px;
     }
 
     .count {

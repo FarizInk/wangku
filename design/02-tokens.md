@@ -111,7 +111,7 @@ Reduced motion: every animated value above renders in its end state instantly.
 The Inertia + Svelte web pages. CSS custom properties in
 `backend/resources/css/tokens.css`; colours come only from these (category
 hues are the allowed exception and live there too). Some token names predate
-the banknote look and are kept (`--w-cover`, `--w-tab`).
+the banknote look and are kept (`--w-cover`).
 
 ### Colour
 
@@ -124,7 +124,6 @@ the banknote look and are kept (`--w-cover`, `--w-tab`).
 | `--w-on-cover` | `#FFFFFF` | `#FFFFFF` | Text on the cover and on filled pills |
 | `--w-ground` | `#F6F4FB` | `#110D1D` | Page ground |
 | `--w-sheet` | `#FBFAFE` | `#1A1530` | White panels, statement, fields, dialog |
-| `--w-tab` / `--w-tab-ink` | `#FBFAFE` / `#3A1E86` | `#1A1530` / `#E9E2FF` | Legacy pair, defined but no longer read by any page |
 | `--w-ink` | `#1D1638` | `#EDE9F7` | Text, headings, hover border |
 | `--w-soft` | `#5E5578` | `#A79FC0` | Secondary text, labels |
 | `--w-rule` | `#D9D2EC` | `#342B52` | Row hairlines, panel borders, bar tracks |

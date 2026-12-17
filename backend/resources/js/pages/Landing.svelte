@@ -6,7 +6,7 @@
     let { apkAvailable }: { apkAvailable: boolean } = $props();
 </script>
 
-<!-- The passbook's cover, closed: no shell, one way in. -->
+<!-- The cover, closed: no shell, one way in. -->
 <main class="cover">
     <div class="plate">
         <h1>Wangku</h1>
@@ -27,7 +27,7 @@
 
 <style>
     /* Cover violet with the rail's guilloche, full bleed; a hairline frame
-       inset like the embossed border of a passbook cover. */
+       inset like the embossed border of a banknote cover. */
     .cover {
         position: relative;
         isolation: isolate;
