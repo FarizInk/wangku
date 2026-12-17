@@ -2,37 +2,41 @@
 package settings
 
 import (
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"app/handlers/admin"
 	"app/settings"
 )
 
-// Page is the data of the admin.settings view. The API key itself is never
-// rendered, only whether one is saved.
-type Page struct {
-	Shell    admin.Shell
-	BaseURL  string
-	Model    string
-	KeySaved bool
+// Props are the Admin/Settings page's props. The API key itself is never
+// sent, only whether one is saved.
+type Props struct {
+	BaseURL string `json:"baseUrl"`
+	Model   string `json:"model"`
+	HasKey  bool   `json:"hasKey"`
 }
 
+// Component names the page file.
+func (Props) Component() string { return "Admin/Settings" }
+
 func Edit(r *web.Request) *web.Response {
-	page := Page{Shell: admin.NewShell(r, "ai", "AI settings", "Receipt scans via your 9Router.")}
+	head.Merge(r, head.Head{Title: "Settings"})
+	var props Props
 	var err error
-	if page.BaseURL, err = settings.Get(r, "ai_base_url"); err != nil {
+	if props.BaseURL, err = settings.Get(r, "ai_base_url"); err != nil {
 		return web.Fail(err)
 	}
-	if page.Model, err = settings.Get(r, "ai_model"); err != nil {
+	if props.Model, err = settings.Get(r, "ai_model"); err != nil {
 		return web.Fail(err)
 	}
 	key, err := settings.Get(r, "ai_api_key")
 	if err != nil {
 		return web.Fail(err)
 	}
-	page.KeySaved = key != ""
+	props.HasKey = key != ""
 
-	return web.View("admin.settings", page)
+	return inertia.RenderPage(props)
 }
 
 // Update stores the three settings as typed; an empty API key keeps the
@@ -49,6 +53,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	inertia.Flash(r, "toast", "AI settings saved.")
 
-	return web.Redirect("/admin/settings?ok=ai-tersimpan")
+	return web.Redirect("/admin/settings")
 }

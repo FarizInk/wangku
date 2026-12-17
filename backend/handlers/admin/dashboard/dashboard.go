@@ -3,23 +3,28 @@ package dashboard
 
 import (
 	"go.laravel.com/date"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/clock"
-	"app/handlers/admin"
 	"app/models"
 )
 
-// Page is the data of the admin.dashboard view.
-type Page struct {
-	Shell        admin.Shell
-	Users        int
-	Transactions int
-	Scans        int
+// Props are the Admin/Dashboard page's props: the counts of the last 30 days
+// (users is every account).
+type Props struct {
+	Users        int `json:"users"`
+	Transactions int `json:"transactions"`
+	Scans        int `json:"scans"`
 }
 
+// Component names the page file.
+func (Props) Component() string { return "Admin/Dashboard" }
+
 func Show(r *web.Request) *web.Response {
+	head.Merge(r, head.Head{Title: "Admin"})
 	since := date.Now(r).UTC().AddDate(0, 0, -30)
 	users, err := model.Query[models.User]().Count(r)
 	if err != nil {
@@ -36,10 +41,5 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("admin.dashboard", Page{
-		Shell:        admin.NewShell(r, "home", "Admin panel", "Manage Wangku from one place."),
-		Users:        users,
-		Transactions: txs,
-		Scans:        scans,
-	})
+	return inertia.RenderPage(Props{Users: users, Transactions: txs, Scans: scans})
 }

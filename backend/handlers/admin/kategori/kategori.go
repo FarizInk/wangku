@@ -4,20 +4,32 @@ package kategori
 import (
 	"errors"
 
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/categories"
-	"app/handlers/admin"
 	"app/models"
 )
 
-// Page is the data of the admin.kategori view.
-type Page struct {
-	Shell   admin.Shell
-	Out, In []categories.Category
+// Row is one global category in a ledger.
+type Row struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
+// Props are the Admin/Categories page's props: the global categories by
+// direction.
+type Props struct {
+	Out []Row `json:"out"`
+	In  []Row `json:"in"`
+}
+
+// Component names the page file.
+func (Props) Component() string { return "Admin/Categories" }
+
 func Index(r *web.Request) *web.Response {
+	head.Merge(r, head.Head{Title: "Categories"})
 	userID := models.CurrentUser(r).ID
 	out, err := globals(r, userID, "out")
 	if err != nil {
@@ -28,11 +40,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("admin.kategori", Page{
-		Shell: admin.NewShell(r, "kategori", "Global categories", "Available to all users in the picker."),
-		Out:   out,
-		In:    in,
-	})
+	return inertia.RenderPage(Props{Out: out, In: in})
 }
 
 // Store adds a global category. Anything but "in" is an expense category.
@@ -43,13 +51,15 @@ func Store(r *web.Request) *web.Response {
 	}
 	err := categories.CreateGlobal(r, models.CurrentUser(r).ID, arah, r.FormValue("nama"))
 	if errors.Is(err, categories.ErrExists) {
-		return admin.Failed("Category already exists.")
+		return web.Invalid("nama", "Category already exists.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/kategori?ok=kategori-ditambah")
+	inertia.Flash(r, "toast", "Category added.")
+
+	return web.Redirect("/admin/kategori")
 }
 
 // Update renames a global category.
@@ -57,25 +67,27 @@ func Update(r *web.Request) *web.Response {
 	err := categories.RenameGlobal(r, r.PathValue("id"), r.FormValue("nama"))
 	switch {
 	case errors.Is(err, categories.ErrExists):
-		return admin.Failed("Category already exists.")
+		return web.Invalid("nama", "Category already exists.")
 	case errors.Is(err, categories.ErrNotGlobal):
-		return admin.Failed("Only global categories can be renamed.")
+		return web.Invalid("nama", "Only global categories can be renamed.")
 	case err != nil:
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/kategori?ok=kategori-dinama")
+	inertia.Flash(r, "toast", "Category renamed.")
+
+	return web.Redirect("/admin/kategori")
 }
 
-func globals(r *web.Request, userID, arah string) ([]categories.Category, error) {
+func globals(r *web.Request, userID, arah string) ([]Row, error) {
 	all, err := categories.List(r, userID, &arah)
 	if err != nil {
 		return nil, err
 	}
-	var out []categories.Category
+	out := []Row{}
 	for _, c := range all {
 		if !c.Mine {
-			out = append(out, c)
+			out = append(out, Row{ID: c.ID, Name: c.Nama})
 		}
 	}
 

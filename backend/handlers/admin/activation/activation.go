@@ -2,6 +2,7 @@
 package activation
 
 import (
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -15,7 +16,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/users?ok=pengguna-aktif")
+	inertia.Flash(r, "toast", "User activated.")
+
+	return web.Redirect("/admin/users")
 }
 
 // Destroy deactivates the account and revokes its Android tokens; its web
@@ -29,7 +32,9 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/users?ok=pengguna-nonaktif")
+	inertia.Flash(r, "toast", "User deactivated.")
+
+	return web.Redirect("/admin/users")
 }
 
 func setActive(r *web.Request, active bool) error {

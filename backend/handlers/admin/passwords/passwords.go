@@ -7,11 +7,11 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/apitokens"
-	"app/handlers/admin"
 	"app/models"
 )
 
@@ -22,14 +22,16 @@ import (
 func Update(r *web.Request) *web.Response {
 	user, err := model.Find[models.User](r, r.PathValue("id"))
 	if db.IsNotFound(err) {
-		return web.Redirect("/admin/users?ok=password-direset")
+		inertia.Flash(r, "toast", "Password reset.")
+
+		return web.Redirect("/admin/users")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	err = setPassword(r, &user, r.FormValue("password"))
 	if errors.Is(err, hash.ErrTooLong) {
-		return admin.Failed(hash.ErrTooLong.Error())
+		return web.Invalid("password", hash.ErrTooLong.Error())
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -38,7 +40,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/users?ok=password-direset")
+	inertia.Flash(r, "toast", "Password reset.")
+
+	return web.Redirect("/admin/users")
 }
 
 func setPassword(r *web.Request, user *models.User, password string) error {

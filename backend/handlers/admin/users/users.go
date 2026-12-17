@@ -6,30 +6,34 @@ import (
 	"strings"
 
 	"go.laravel.com/hash"
+	"go.laravel.com/head"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/handlers/admin"
 	"app/models"
 )
 
-// Page is the data of the admin.users view.
-type Page struct {
-	Shell admin.Shell
-	Users []Row
+// Row is one account in the ledger.
+type Row struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	Initial  string `json:"initial"`
+	Admin    bool   `json:"admin"`
+	Active   bool   `json:"active"`
+	Self     bool   `json:"self"`
 }
 
-// Row is one account in the list.
-type Row struct {
-	ID       string
-	Username string
-	Initial  string
-	Admin    bool
-	Active   bool
-	Self     bool
+// Props are the Admin/Users page's props.
+type Props struct {
+	Users []Row `json:"users"`
 }
+
+// Component names the page file.
+func (Props) Component() string { return "Admin/Users" }
 
 func Index(r *web.Request) *web.Response {
+	head.Merge(r, head.Head{Title: "Users"})
 	rows, err := model.Query[models.User]().OrderByDesc("active").OrderBy("username").Get(r)
 	if err != nil {
 		return web.Fail(err)
@@ -40,10 +44,7 @@ func Index(r *web.Request) *web.Response {
 		list[i] = Row{ID: u.ID, Username: u.Username, Initial: initial(u.Username), Admin: u.Role == "admin", Active: u.IsActive(), Self: u.Username == me.Username}
 	}
 
-	return web.View("admin.users", Page{
-		Shell: admin.NewShell(r, "users", "Users", "Create accounts, reset passwords, activate or deactivate."),
-		Users: list,
-	})
+	return inertia.RenderPage(Props{Users: list})
 }
 
 type newUser struct {
@@ -62,11 +63,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if taken {
-		return admin.Failed(`username "` + in.Username + `" is already taken`)
+		return web.Invalid("username", `username "`+in.Username+`" is already taken`)
 	}
 	hashed, err := hash.Make(r, in.Password)
 	if errors.Is(err, hash.ErrTooLong) {
-		return admin.Failed(hash.ErrTooLong.Error())
+		return web.Invalid("password", hash.ErrTooLong.Error())
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -75,7 +76,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/admin/users?ok=user-dibuat")
+	inertia.Flash(r, "toast", "User created.")
+
+	return web.Redirect("/admin/users")
 }
 
 func initial(username string) string {

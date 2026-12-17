@@ -91,6 +91,12 @@ func assertToLogin(t *testing.T, res *webtest.Response) {
 	}
 }
 
+// back is a client that posts the way the Svelte pages do: an Inertia visit
+// from the page at path, so a rejection redirects back to it.
+func back(client *laraveltest.Client, path string) *laraveltest.Client {
+	return client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost"+path)
+}
+
 var adminPages = []string{"/admin", "/admin/users", "/admin/kategori", "/admin/settings", "/admin/apk"}
 
 func TestNonAdminGets403OnAdmin(t *testing.T) {
@@ -133,7 +139,7 @@ func TestAdminCreatesDisablesResetsUsers(t *testing.T) {
 	client, _ := adminClient(t)
 
 	client.WithoutRedirects().Post("/admin/users", url.Values{"username": {"sari"}, "password": {"pw123456"}}).
-		AssertFound().AssertHeader("Location", "/admin/users?ok=user-dibuat")
+		AssertFound().AssertHeader("Location", "/admin/users")
 	sari := userNamed(t, client, "sari")
 	if sari.Role != "user" || !sari.IsActive() || sari.Password == "pw123456" || !strings.HasPrefix(sari.Password, "$2") {
 		t.Errorf("created user = %+v, want an active bcrypt-hashed member", sari)
@@ -141,26 +147,51 @@ func TestAdminCreatesDisablesResetsUsers(t *testing.T) {
 	signIn(client.NewBrowser().WithoutRedirects(), "sari", "pw123456").AssertFound()
 
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/disable", nil).
-		AssertFound().AssertHeader("Location", "/admin/users?ok=pengguna-nonaktif")
+		AssertFound().AssertHeader("Location", "/admin/users")
 	attempt(client.NewBrowser(), "sari", "pw123456").AssertInvalidMessage("username", "Incorrect username or password")
 
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/enable", nil).
-		AssertFound().AssertHeader("Location", "/admin/users?ok=pengguna-aktif")
+		AssertFound().AssertHeader("Location", "/admin/users")
 	client.WithoutRedirects().Post("/admin/users/"+sari.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).
-		AssertFound().AssertHeader("Location", "/admin/users?ok=password-direset")
+		AssertFound().AssertHeader("Location", "/admin/users")
 	attempt(client.NewBrowser().WithoutRedirects(), "sari", "pw123456").AssertInvalidMessage("username", "Incorrect username or password")
 	signIn(client.NewBrowser().WithoutRedirects(), "sari", "passwordbaru9").AssertFound()
 
-	client.Get("/admin/users?ok=password-direset").AssertOK().AssertSee("Password reset.")
+}
+
+// Every success flashes today's copy as a toast on the page it lands on.
+func TestAdminActionsToastTheirSuccess(t *testing.T) {
+	client, _ := adminClient(t)
+
+	client.Post("/admin/users", url.Values{"username": {"sari"}, "password": {"pw123456"}}).
+		AssertOK().AssertInertia("Admin/Users").AssertFlash("toast", "User created.")
+	sari := userNamed(t, client, "sari")
+	client.Post("/admin/users/"+sari.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).
+		AssertOK().AssertInertia("Admin/Users").AssertFlash("toast", "Password reset.")
+	client.Post("/admin/users/"+sari.ID+"/disable", nil).
+		AssertOK().AssertInertia("Admin/Users").AssertFlash("toast", "User deactivated.")
+	client.Post("/admin/users/"+sari.ID+"/enable", nil).
+		AssertOK().AssertInertia("Admin/Users").AssertFlash("toast", "User activated.")
+
+	food := categoryID(t, client, "out", "Food")
+	client.Post("/admin/kategori", url.Values{"arah": {"out"}, "nama": {"Pets"}}).
+		AssertOK().AssertInertia("Admin/Categories").AssertFlash("toast", "Category added.")
+	client.Post("/admin/kategori/"+food, url.Values{"nama": {"Kuliner"}}).
+		AssertOK().AssertInertia("Admin/Categories").AssertFlash("toast", "Category renamed.")
+	client.Post("/admin/settings", url.Values{"base_url": {"https://r.example/v1"}, "model": {"m"}}).
+		AssertOK().AssertInertia("Admin/Settings").AssertFlash("toast", "AI settings saved.")
+	uploadAPK(client, []byte{1}).AssertOK().AssertInertia("Admin/Apk").AssertFlash("toast", "APK ready to download.")
 }
 
 func TestCreateUserTakenUsernameIs400(t *testing.T) {
 	client, _ := adminClient(t)
 
-	client.Post("/admin/users", url.Values{"username": {"boss"}, "password": {"pw123456"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee(`<p class="text-w-expense">username &#34;boss&#34; is already taken</p>`).
-		AssertSee("<title>Error · Wangku</title>")
+	back(client, "/admin/users").Post("/admin/users", url.Values{"username": {"boss"}, "password": {"pw123456"}}).
+		AssertRedirect("/admin/users").
+		AssertInvalidMessage("username", `username "boss" is already taken`)
+	if n, err := model.Query[models.User]().WhereEq("username", "boss").Count(client.Context()); err != nil || n != 1 {
+		t.Errorf("%d users named boss (err %v), want 1", n, err)
+	}
 }
 
 func TestResetPasswordLogsUserOutEverywhere(t *testing.T) {
@@ -191,7 +222,7 @@ func TestAdminResettingOwnPasswordStaysSignedIn(t *testing.T) {
 	api := client.NewBrowser().WithToken(login(t, client.NewBrowser(), "boss", "pw123456"))
 
 	client.WithoutRedirects().Post("/admin/users/"+admin.ID+"/reset-password", url.Values{"password": {"passwordbaru9"}}).
-		AssertFound().AssertHeader("Location", "/admin/users?ok=password-direset")
+		AssertFound().AssertHeader("Location", "/admin/users")
 
 	client.WithoutRedirects().Get("/admin/users").AssertOK().AssertAuthenticatedAs(&admin)
 	other.Get("/").AssertOK().AssertGuest()
@@ -206,7 +237,8 @@ func TestDeactivateRevokesTokens(t *testing.T) {
 	signIn(browser, "sari", "pw123456").AssertAuthenticatedAs(&sari)
 	api := client.NewBrowser().WithToken(login(t, client.NewBrowser(), "sari", "pw123456"))
 
-	client.Post("/admin/users/"+sari.ID+"/disable", nil).AssertOK().AssertSee("User deactivated.").AssertSee("inactive")
+	client.Post("/admin/users/"+sari.ID+"/disable", nil).AssertOK().AssertInertia("Admin/Users").
+		AssertProp("users.2.active", false)
 
 	if n, err := model.Query[models.APIToken]().WhereEq("user_id", sari.ID).Count(client.Context()); err != nil || n != 0 {
 		t.Errorf("sari has %d tokens (err %v), want 0", n, err)
@@ -222,7 +254,7 @@ func TestAdminRenamesGlobalCategory(t *testing.T) {
 	food := categoryID(t, client, "out", "Food")
 
 	client.WithoutRedirects().Post("/admin/kategori/"+food, url.Values{"nama": {"Kuliner"}}).
-		AssertFound().AssertHeader("Location", "/admin/kategori?ok=kategori-dinama")
+		AssertFound().AssertHeader("Location", "/admin/kategori")
 
 	api := client.NewBrowser().WithToken(login(t, client.NewBrowser(), "boss", "pw123456"))
 	if names := categoryNames(t, api, "out"); !contains(names, "Kuliner") || contains(names, "Food") {
@@ -234,9 +266,9 @@ func TestAdminRenameToATakenNameSaysItExists(t *testing.T) {
 	client, _ := adminClient(t)
 	food := categoryID(t, client, "out", "Food")
 
-	client.Post("/admin/kategori/"+food, url.Values{"nama": {"Transport"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee(`<p class="text-w-expense">Category already exists.</p>`)
+	back(client, "/admin/kategori").Post("/admin/kategori/"+food, url.Values{"nama": {"Transport"}}).
+		AssertRedirect("/admin/kategori").
+		AssertInvalidMessage("nama", "Category already exists.")
 }
 
 func TestAdminCannotRenameAUsersOwnCategory(t *testing.T) {
@@ -246,16 +278,16 @@ func TestAdminCannotRenameAUsersOwnCategory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.Post("/admin/kategori/"+own.ID, url.Values{"nama": {"Renamed"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee(`<p class="text-w-expense">Only global categories can be renamed.</p>`)
+	back(client, "/admin/kategori").Post("/admin/kategori/"+own.ID, url.Values{"nama": {"Renamed"}}).
+		AssertRedirect("/admin/kategori").
+		AssertInvalidMessage("nama", "Only global categories can be renamed.")
 }
 
 func TestAdminAddsGlobalCategory(t *testing.T) {
 	client, _ := adminClient(t)
 
 	client.WithoutRedirects().Post("/admin/kategori", url.Values{"arah": {"out"}, "nama": {"Peliharaan"}}).
-		AssertFound().AssertHeader("Location", "/admin/kategori?ok=kategori-ditambah")
+		AssertFound().AssertHeader("Location", "/admin/kategori")
 
 	// Global: another user sees it too, not as their own.
 	other, _ := apiUser(t, client, "budi")
@@ -267,9 +299,9 @@ func TestAdminAddsGlobalCategory(t *testing.T) {
 		t.Errorf("category = %+v (err %v), want a global expense category", cat, err)
 	}
 
-	client.Post("/admin/kategori", url.Values{"arah": {"out"}, "nama": {"Peliharaan"}}).
-		AssertStatus(http.StatusBadRequest).
-		AssertSee(`<p class="text-w-expense">Category already exists.</p>`)
+	back(client, "/admin/kategori").Post("/admin/kategori", url.Values{"arah": {"out"}, "nama": {"Peliharaan"}}).
+		AssertRedirect("/admin/kategori").
+		AssertInvalidMessage("nama", "Category already exists.")
 	// Anything but "in" is an expense category.
 	client.Post("/admin/kategori", url.Values{"arah": {"sideways"}, "nama": {"Odd"}}).AssertOK()
 	if cat, err := model.Query[models.Category]().WhereEq("nama", "Odd").First(client.Context()); err != nil || cat.Arah != "out" {
@@ -277,41 +309,52 @@ func TestAdminAddsGlobalCategory(t *testing.T) {
 	}
 }
 
-func TestAdminSettingsStoresKeysAndNeverShowsTheAPIKey(t *testing.T) {
+func TestAdminSettingsStoresKeysAndKeepsTheSavedOne(t *testing.T) {
 	client, _ := adminClient(t)
 
 	client.WithoutRedirects().Post("/admin/settings", url.Values{
 		"base_url": {"https://9router.example/v1"},
 		"model":    {"gpt-4o-mini"},
 		"api_key":  {"sk-RAHASIA-123"},
-	}).AssertFound().AssertHeader("Location", "/admin/settings?ok=ai-tersimpan")
+	}).AssertFound().AssertHeader("Location", "/admin/settings")
 	for key, want := range map[string]string{"ai_base_url": "https://9router.example/v1", "ai_model": "gpt-4o-mini", "ai_api_key": "sk-RAHASIA-123"} {
 		if got := setting(t, client, key); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
 	}
 
-	client.Get("/admin/settings").AssertOK().
-		AssertDontSee("sk-RAHASIA-123").
-		AssertSee("https://9router.example/v1").
-		AssertSee("gpt-4o-mini").
-		AssertSee(`placeholder="••••••••"`).
-		AssertSee(">saved</span>")
-
 	// An empty API key keeps the saved one.
 	client.Post("/admin/settings", url.Values{"base_url": {"https://9router.example/v1"}, "model": {"gpt-4o-mini"}, "api_key": {""}}).
-		AssertOK().AssertSee("AI settings saved.")
+		AssertOK().AssertInertia("Admin/Settings").AssertFlash("toast", "AI settings saved.").
+		AssertDontSee("sk-RAHASIA-123")
 	if got := setting(t, client, "ai_api_key"); got != "sk-RAHASIA-123" {
 		t.Errorf("ai_api_key = %q, want it kept", got)
 	}
 }
 
-func TestSettingsPageWithoutKeyAsksForOne(t *testing.T) {
+// The stored key never reaches the browser: not as a prop, not in the page
+// markup, only as the fact that one is saved.
+func TestSettingsNeverSendsTheAPIKey(t *testing.T) {
 	client, _ := adminClient(t)
+	client.Get("/admin/settings").AssertOK().AssertInertia("Admin/Settings").
+		AssertProp("hasKey", false).
+		AssertProp("baseUrl", "").
+		AssertProp("model", "")
 
-	client.Get("/admin/settings").AssertOK().
-		AssertSee(`placeholder="paste API key here"`).
-		AssertDontSee(">saved</span>")
+	client.Post("/admin/settings", url.Values{
+		"base_url": {"https://9router.example/v1"},
+		"model":    {"gpt-4o-mini"},
+		"api_key":  {"sk-RAHASIA-123"},
+	}).AssertOK().AssertDontSee("sk-RAHASIA-123")
+
+	client.Get("/admin/settings").AssertOK().AssertInertia("Admin/Settings").
+		AssertProp("hasKey", true).
+		AssertProp("baseUrl", "https://9router.example/v1").
+		AssertProp("model", "gpt-4o-mini").
+		AssertPropMissing("apiKey").
+		AssertPropMissing("api_key").
+		AssertPropMissing("settings.apiKey").
+		AssertDontSee("sk-RAHASIA-123")
 }
 
 func uploadAPK(client *laraveltest.Client, content []byte) *webtest.Response {
@@ -320,17 +363,15 @@ func uploadAPK(client *laraveltest.Client, content []byte) *webtest.Response {
 
 func TestUploadedAPKIsPublicDownload(t *testing.T) {
 	client, _ := adminClient(t)
-	client.Get("/admin/apk").AssertOK().AssertSee("No APK installed yet.")
+	client.Get("/admin/apk").AssertOK().AssertInertia("Admin/Apk").AssertProp("installed", false)
 
 	uploadAPK(client.WithoutRedirects(), []byte{1, 2, 3}).
-		AssertFound().AssertHeader("Location", "/admin/apk?ok=apk-terpasang")
+		AssertFound().AssertHeader("Location", "/admin/apk")
 	client.Disk("uploads").AssertContents("apk/wangku.apk", "\x01\x02\x03")
 	if got := setting(t, client, "apk_filename"); got != "wangku.apk" {
 		t.Errorf("apk_filename = %q", got)
 	}
-	client.Get("/admin/apk?ok=apk-terpasang").AssertOK().
-		AssertSee("APK ready to download.").
-		AssertSee("APK installed — users download it at")
+	client.Get("/admin/apk").AssertOK().AssertInertia("Admin/Apk").AssertProp("installed", true)
 
 	for name, dl := range map[string]*laraveltest.Client{"admin": client, "guest": client.NewBrowser()} {
 		res := dl.Get("/unduh/apk").AssertOK()
@@ -411,19 +452,28 @@ func TestAdminOverviewCountsThirtyDays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res := client.Get("/admin").AssertOK().
-		AssertSee("<title>Admin · Wangku</title>").
-		AssertSee("Users").
-		AssertSee("30-day activity")
 	// bootstrap admin + boss = 2 users; one live transaction in 30 days; no scans.
-	assertFragments(t, "overview", res.Body,
-		`<div class="text-3xl font-bold tabular-nums">2</div>`,
-		`<div class="text-3xl font-bold tabular-nums">1</div>`,
-		`<div class="text-3xl font-bold tabular-nums">0</div>`,
-	)
+	client.Get("/admin").AssertOK().
+		AssertInertia("Admin/Dashboard").
+		AssertTitle("Admin · Wangku").
+		AssertProp("users", 2).
+		AssertProp("transactions", 1).
+		AssertProp("scans", 0)
 }
 
-func TestAdminPagesMatchBunMarkup(t *testing.T) {
+// A regular user's Inertia visit to /admin gets today's 403, as the Error page.
+func TestAdminAsRegularUserByInertiaVisit(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	version := client.WithoutRedirects().WithHeader("X-Inertia", "true").Get("/rekap").Header.Get("X-Inertia-Version")
+	client.ActingAs(&user).WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get("/admin").
+		AssertStatus(http.StatusForbidden).
+		AssertInertia("Error").
+		AssertProp("error.status", 403)
+}
+
+func TestAdminPagesRenderTheirProps(t *testing.T) {
 	client, admin := adminClient(t)
 	makeUser(t, client, "sari", "pw123456")
 	off := makeUser(t, client, "zed", "pw123456")
@@ -432,47 +482,28 @@ func TestAdminPagesMatchBunMarkup(t *testing.T) {
 	for path, title := range map[string]string{
 		"/admin": "Admin", "/admin/users": "Users", "/admin/kategori": "Categories", "/admin/settings": "Settings", "/admin/apk": "APK",
 	} {
-		res := client.Get(path).AssertOK().AssertSee("<title>" + title + " · Wangku</title>")
-		assertCSRFWired(t, res.Body)
-		assertFragments(t, path, res.Body,
-			`<nav class="flex flex-wrap gap-1 bg-w-surface rounded-2xl border border-w-halo p-1.5 mb-5">`,
-			`<a href="/" class="shrink-0 text-sm text-w-soft hover:text-w-brand w-motion-sm flex items-center gap-1">`,
-		)
-		if !strings.Contains(res.Body, `href="`+path+`"
-               class="w-motion-sm flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium bg-w-brand text-white shadow-sm"
-               aria-current="page">`) {
-			t.Errorf("%s: its nav pill is not active", path)
-		}
+		client.Get(path).AssertOK().AssertTitle(title + " · Wangku")
 	}
 
-	users := client.Get("/admin/users").AssertOK().Body
-	assertFragments(t, "users", users,
-		`<form method="post" action="/admin/users" class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-fade p-4 mb-4 flex flex-wrap gap-3 items-end">`,
-		`<input name="password" type="text" required autocomplete="off" placeholder="user changes it later" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">`,
-		`<form method="post" action="/admin/users/`+off.ID+`/enable" class="contents">`,
-		`<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-w-expense-bg text-w-expense">inactive</span>`,
-		`<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-w-brand/10 text-w-brand">admin</span>`,
-		`onsubmit="return confirm('Deactivate this user?')"`,
-		`<form method="post" action="/admin/users/`+admin.ID+`/disable"
-              class="hidden">`,
-		`<p class="text-xs text-w-faint mt-3">Deactivated users can't log in; their data stays safe on the server.</p>`,
-	)
-	// Active users first, then by name: boss before sari, zed (inactive) last.
-	if b, s, z := strings.Index(users, ">B<"), strings.Index(users, ">S<"), strings.Index(users, ">Z<"); !(b < s && s < z) {
-		t.Errorf("user order boss=%d sari=%d zed=%d", b, s, z)
-	}
+	// Active users first, then by name: the bootstrap admin, boss, sari, and
+	// zed (inactive) last.
+	client.Get("/admin/users").AssertOK().AssertInertia("Admin/Users").
+		AssertProp("users.0.username", "admin").
+		AssertProp("users.0.self", false).
+		AssertProp("users.1.username", "boss").
+		AssertProp("users.1.id", admin.ID).
+		AssertProp("users.1.admin", true).
+		AssertProp("users.1.self", true).
+		AssertProp("users.1.initial", "B").
+		AssertProp("users.2.username", "sari").
+		AssertProp("users.2.admin", false).
+		AssertProp("users.3.username", "zed").
+		AssertProp("users.3.active", false)
 
-	kategori := client.Get("/admin/kategori").AssertOK().Body
-	assertFragments(t, "kategori", kategori,
-		`<div class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-stagger divide-y divide-w-halo overflow-hidden" data-arah="out">`,
-		`<h2 class="text-sm font-semibold mb-2 px-1">Expense <span class="text-w-faint font-normal">· 7</span></h2>`,
-		`<h2 class="text-sm font-semibold mb-2 px-1">Income <span class="text-w-faint font-normal">· 4</span></h2>`,
-		`<input name="nama" value="Food" required class="bg-w-sunken border border-w-halo rounded-lg px-3 py-2.5 text-sm text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-36 md:w-44">`,
-	)
-
-	apk := client.Get("/admin/apk").AssertOK().Body
-	assertFragments(t, "apk", apk,
-		`<form method="post" action="/admin/apk" enctype="multipart/form-data" class="space-y-3">`,
-		`<input type="file" name="apk" accept=".apk" required`,
-	)
+	client.Get("/admin/kategori").AssertOK().AssertInertia("Admin/Categories").
+		AssertProp("out.0.name", "Bills").
+		AssertProp("out.0.id", categoryID(t, client, "out", "Bills"))
+	client.Get("/admin/kategori").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("out", 7).Count("in", 4).Etc()
+	})
 }

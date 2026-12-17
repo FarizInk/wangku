@@ -314,6 +314,31 @@ the Shell: the h1 "Get the app", one line of instructions and a primary
 `Button` as a plain `<a href>` (the APK is a file). Without an upload it
 says the app is not uploaded yet and shows no button.
 
+## Admin (`/admin/*`, `pages/Admin/*.svelte`)
+
+The teller's ledger: the same passbook system at a denser setting, inside
+the same Shell (the rail's Admin row stays active on every admin page).
+`AdminPage.svelte` frames each page: title, a hairline tab strip (Overview,
+Users, Categories, Settings, APK; scrolls sideways on a phone) and the shared
+ledger styles.
+
+- Ledgers are hairline tables (`table.rows`), 13px column heads, 15px body,
+  tabular figures for counts. They scroll sideways inside their own `.scroll`
+  box at 390px, never the page.
+- Inline-edit inputs (reset password, rename) are 40px on `sunken` fill with
+  a ruled bottom edge, the one place below the 44px floor; their icon
+  buttons are 44px. Each row owns its own form, so a rejection reads under
+  that row (`errors.password`, `errors.nama`).
+- Rejections come back as field errors (`username`, `password`, `nama`);
+  successes as the Shell's toast, with the same copy as before.
+- Deactivating a user asks through `ConfirmDialog`; activating does not.
+- Settings never receives the saved Ollama/AI key: `hasKey` drives the
+  "saved" mark and the "leave blank to keep" hint.
+- APK upload is an Inertia form with a progress bar; its route keeps the
+  128 MB upload limit.
+- Colours only from tokens: `--w-link` marks admins, `--w-out` inactive
+  accounts and errors, `--w-in` a saved key or an installed APK.
+
 ## Legacy: Galaxy mapping (html/template pages until removal)
 
 ### Where things live
@@ -428,7 +453,7 @@ Views live in `backend/resources/views/` and are embedded in the binary
 | `views/form.tsx` | migrated: `Trx/Create.svelte`, `Trx/Edit.svelte`, `Slip.svelte` (`handlers/web/trx`) |
 | `views/scan.tsx` | migrated: `Scan.svelte` (`handlers/web/scan`) |
 | `views/rekap.tsx` (+ `KAT_COLORS`) | migrated: `resources/js/pages/Recap.svelte` (hue index from `handlers/web/rekap`, colours `--w-hue-N`) |
-| admin pages in `routes/admin.tsx` | `resources/views/admin/*.html` (`admin/shell.html` = `AdminShell` head) |
+| admin pages in `routes/admin.tsx` | migrated: `resources/js/pages/Admin/*.svelte` (`handlers/admin/*`) |
 | JSX components / props | `{{template "name" (dict …)}}` partials, typed `Page` structs per handler |
 | `rupiah()` / date label helpers | view funcs `rupiah`, `tanggalLabel` (`bootstrap.Options().ViewFuncs`) |
 | `class={cond ? "a" : "b"}` | `{{if …}}a{{else}}b{{end}}` inside `class="…"` — keep the class strings literal so Tailwind's content scan sees them |
