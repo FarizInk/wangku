@@ -21,7 +21,6 @@
     --w-soft: #5e5578;
     --w-rule: #d9d2ec;
     --w-bar: #c9bfe6;
-    /* the fill of input fields: a shade under the page ground */
     /* legacy: the old fill of input fields, kept until the pages restyle */
     --w-sunken: #ece7f7;
 
@@ -107,7 +106,7 @@
 
     --w-field-edge: #7b719d;
     --w-field-focus: #b79cff;
-    --w-seg: #251e40;
+    --w-seg: #0f0b1c;
     --w-on-cover: #ffffff;
     --w-button: #6d3fd4;
     --w-button-hover: #7c4fe0;
