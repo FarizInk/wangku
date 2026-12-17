@@ -15,7 +15,7 @@
         display: inline-grid;
         justify-items: center;
         gap: 4px;
-        padding: 8px 16px;
+        padding: 4px 12px;
         border: 2.5px solid var(--w-stamp);
         border-radius: 4px;
         outline: 1px solid var(--w-stamp);

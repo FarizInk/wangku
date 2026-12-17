@@ -52,10 +52,6 @@
         white-space: nowrap;
     }
 
-    .total {
-        font-size: 16px;
-    }
-
     .track {
         grid-column: 1 / -1;
         position: relative;

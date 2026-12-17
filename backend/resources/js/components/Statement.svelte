@@ -171,35 +171,34 @@
         padding-right: 24px;
     }
 
+    /* Two sizes in the sheet: 15 for entries and figures, 13 for the
+       header strip, column heads, party, closing label and note. */
     thead th {
         height: 32px;
         color: var(--w-soft);
-        font-size: 11px;
-        font-weight: 700;
+        font-size: 13px;
+        font-weight: 600;
         line-height: 16px;
-        letter-spacing: 0.12em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
+    }
+
+    /* Figures and dates take their content's width; Entry takes the rest. */
+    .num,
+    .date {
+        width: 1%;
     }
 
     .num {
         text-align: right;
     }
 
-    .date {
-        width: 1%;
-    }
-
     td.date {
         color: var(--w-soft);
-        font-size: 16px;
     }
 
     .row td {
         height: 40px;
-    }
-
-    .row .figures.num {
-        font-size: 16px;
     }
 
     .entry {
@@ -275,29 +274,24 @@
         text-transform: uppercase;
     }
 
-    .closing .num {
-        font-size: 16px;
-    }
-
-    .closing .balance {
-        font-size: 22px;
-    }
-
     .closing .balance:not(.out) {
         color: var(--w-ink);
     }
 
-    /* The stamp is inked lower right, its top edge biting into the closing line. */
-    footer {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 12px 24px 20px;
+    /* The closing balance is ruled off twice, as a ledger total is. */
+    .closing .balance [aria-hidden='true'] {
+        padding-bottom: 2px;
+        border-bottom: 3px double currentColor;
     }
 
-    footer.stamped {
-        min-height: 88px;
+    /* Note and stamp share one band under the closing line; the stamp's
+       top edge tucks into the closing line's lower margin. */
+    footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 4px 24px 16px;
     }
 
     footer p {
@@ -309,7 +303,7 @@
 
     .stamp {
         flex: none;
-        margin: -8px 4px 0 auto;
+        margin: -4px 4px 0 auto;
     }
 
     /* Phone: each entry folds into two lines. */
@@ -348,6 +342,7 @@
         .row td,
         .closing td,
         .closing th {
+            width: auto;
             height: auto;
             padding: 0;
             border: 0;
@@ -432,7 +427,6 @@
 
         .closing .balance {
             grid-area: balance;
-            font-size: 20px;
         }
 
         footer {
@@ -440,7 +434,7 @@
         }
 
         .stamp {
-            margin-top: -4px;
+            margin-top: 0;
         }
     }
 </style>

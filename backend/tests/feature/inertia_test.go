@@ -1,16 +1,23 @@
 package feature_test
 
 import (
+	"net/url"
+	"strings"
 	"testing"
 
 	"app/tests"
 )
 
 func TestUnknownWebURLRendersTheErrorPage(t *testing.T) {
-	tests.New(t).Get("/nope").
+	res := tests.New(t).Get("/nope").
 		AssertStatus(404).
 		AssertInertia("Error").
-		AssertProp("error.status", 404)
+		AssertProp("error.status", 404).
+		AssertTitle("Not Found · Wangku")
+	// The server owns the title; the page adds none of its own.
+	if n := strings.Count(res.Body, "<title"); n > 1 {
+		t.Errorf("%d <title> elements, want at most 1", n)
+	}
 }
 
 // Baseline recorded before Inertia was wired: the framework answers unknown
@@ -66,4 +73,25 @@ func TestSharedAuthUserForSignedInPages(t *testing.T) {
 		AssertProp("auth.user.username", "budi").
 		AssertProp("auth.user.is_admin", false).
 		AssertProp("appName", "Wangku")
+}
+
+// The Shell's Log out is a plain form posting the root view's csrf-token
+// meta as _token. Requests without Sec-Fetch-Site (plain HTTP, older
+// browsers) must carry it, and a missing token is refused.
+func TestShellLogoutPostsTheSessionToken(t *testing.T) {
+	client, user := webUser(t, "budi")
+	page := client.Get("/rekap").AssertOK().AssertInertia("Recap")
+	_, after, ok := strings.Cut(page.Body, `<meta name="csrf-token" content="`)
+	token, _, _ := strings.Cut(after, `"`)
+	if !ok || token == "" {
+		t.Fatalf("root view has no csrf-token meta")
+	}
+	browser := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site")
+
+	browser.Post("/logout", nil).AssertStatus(403).AssertAuthenticatedAs(&user)
+
+	browser.Post("/logout", url.Values{"_token": {token}}).
+		AssertFound().
+		AssertHeader("Location", "/login").
+		AssertGuest()
 }

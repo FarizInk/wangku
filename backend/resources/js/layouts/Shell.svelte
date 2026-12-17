@@ -1,6 +1,6 @@
 <script lang="ts">
     import { page } from '@inertiajs/svelte';
-    import type { Component, Snippet } from 'svelte';
+    import { onDestroy, type Component, type Snippet } from 'svelte';
     import ChartColumn from '@lucide/svelte/icons/chart-column';
     import Download from '@lucide/svelte/icons/download';
     import House from '@lucide/svelte/icons/house';
@@ -60,15 +60,17 @@
     let toast = $state('');
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    // A new flash restarts the timer; a later visit without one leaves the
+    // running timer alone, so the toast still goes after 5s.
     $effect(() => {
         const message = (page.flash as Record<string, unknown> | undefined)?.toast;
         if (typeof message !== 'string' || message === '') return;
         toast = message;
         clearTimeout(timer);
         timer = setTimeout(() => (toast = ''), 5000);
-
-        return () => clearTimeout(timer);
     });
+
+    onDestroy(() => clearTimeout(timer));
 </script>
 
 <div class="shell">

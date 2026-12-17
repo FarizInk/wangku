@@ -35,7 +35,7 @@
 
     /* stamp */
     --w-stamp: #c13a63;
-    --w-stamp-opacity: 0.9;
+    --w-stamp-opacity: 1;
     --w-stamp-blend: multiply;
 
     /* category hues: emerald, sky, amber, rose, violet, teal, orange */
@@ -60,7 +60,7 @@
     --w-band: 56px;
 
     /* motion */
-    --w-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --w-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --w-fast: 160ms;
     --w-base: 200ms;
 }
@@ -98,7 +98,7 @@
     --w-selection: #4a3a85;
 
     --w-stamp: #f093b1;
-    --w-stamp-opacity: 0.72;
+    --w-stamp-opacity: 0.85;
     --w-stamp-blend: normal;
 
     --w-hue-0: #34d399;

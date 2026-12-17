@@ -130,11 +130,12 @@
         container-type: inline-size;
     }
 
+    /* Two sizes: 15 for caption and summary, the display figure. */
     .net h2 {
         color: var(--w-soft);
-        font-size: 13px;
+        font-size: 15px;
         font-weight: 500;
-        line-height: 16px;
+        line-height: 20px;
     }
 
     .figure {
@@ -268,8 +269,5 @@
             width: 16px;
         }
 
-        .amount {
-            font-size: 12px;
-        }
     }
 </style>

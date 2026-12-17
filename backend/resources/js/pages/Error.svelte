@@ -1,10 +1,7 @@
 <script lang="ts">
+    // The title ("Not Found · Wangku") comes from the server's head metadata.
     let { error }: { error: { status: number; message: string } } = $props();
 </script>
-
-<svelte:head>
-    <title>{error.status} · Wangku</title>
-</svelte:head>
 
 <main class="error">
     <p class="figures status">{error.status}</p>

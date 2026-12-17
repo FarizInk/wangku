@@ -223,8 +223,12 @@ func TestRecapPerCategoryTotalsExcludeDeleted(t *testing.T) {
 		AssertProp("categoriesIn.0.totalLabel", "Rp 5.000.000").
 		AssertProp("closing.out", 48000).
 		AssertProp("closing.outLabel", "Rp 48.000").
-		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("entries", 4) }).
-		AssertDontSee("777")
+		// The deleted 777000 is in no total and no row.
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("entries", 4).
+				Each("entries", func(e *webtest.JSON) { e.Where("amount", func(a int) bool { return a != 777000 }).Etc() }).
+				Each("categoriesOut", func(c *webtest.JSON) { c.Where("total", func(a int) bool { return a != 777000 }).Etc() })
+		})
 }
 
 func TestRecapProps(t *testing.T) {
@@ -238,7 +242,6 @@ func TestRecapProps(t *testing.T) {
 
 	client.Get("/rekap?month=2026-11").AssertOK().
 		AssertInertia("Recap").
-		AssertDontSee("123").
 		AssertProp("month", "2026-11").
 		AssertProp("monthLabel", "November 2026").
 		AssertProp("prev", "2026-10").
@@ -254,6 +257,7 @@ func TestRecapProps(t *testing.T) {
 		// Six months, June to November; November is the selected one.
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("trend", 6) }).
 		AssertProp("trend.0", map[string]any{"month": "2026-06", "label": "JUN", "amountLabel": "", "height": 2, "selected": false}).
+		// October is budi's 12000 alone; sari's 123456 would make it 135k.
 		AssertProp("trend.4", map[string]any{"month": "2026-10", "label": "OCT", "amountLabel": "12k", "height": 25, "selected": false}).
 		AssertProp("trend.5", map[string]any{"month": "2026-11", "label": "NOV", "amountLabel": "48k", "height": 100, "selected": true})
 }

@@ -134,15 +134,16 @@ The Inertia + Svelte web pages. CSS custom properties in
 | `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand |
 | `--w-link` | `#6D3FD4` | `#B79CFF` | Links, focus ring |
 | `--w-selection` | `#DDD2F8` | `#4A3A85` | Text selection |
-| `--w-stamp` | `#C13A63` | `#F093B1` | Rubber stamp ink (opacity .9 light / .72 dark) |
+| `--w-stamp` | `#C13A63` | `#F093B1` | Rubber stamp ink (opacity 1 light with multiply / .85 dark; words ≥ 4.5:1 in both) |
 | `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category bars (the allowed exception), slot by name hash |
 
 ### Type
 
 Archivo variable (self-hosted, Latin): body 15/20, small 13/16, section
 heading 13/16 700 caps +0.12em, month title 28/32 700 width 90%, wordmark
-22/28 800 width 112%. Doto 800 for figures (`.figures`): statement 16,
-closing net 22, month net 28–44, stamp 20. Tabular numerals everywhere.
+22/28 800 width 112%. Doto 800 for figures (`.figures`): statement and
+category totals 15 (the size of the text beside them), trend 13, month net
+28–44, stamp 20. Tabular numerals everywhere. At most two sizes per region.
 
 ### Form
 
@@ -152,5 +153,5 @@ baseline · no shadows.
 
 ### Motion
 
-`--w-ease` `cubic-bezier(.2,.7,.2,1)` · `--w-fast` 160ms · `--w-base` 200ms.
+`--w-ease` `cubic-bezier(0.22, 1, 0.36, 1)` (the Galaxy `ease`, copied from `styles.css`) · `--w-fast` 160ms · `--w-base` 200ms.
 Reduced motion: nothing animates.

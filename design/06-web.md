@@ -29,7 +29,12 @@ Form rules (all pages):
 - Rules are one device pixel: `--w-hair` is `1px`, `0.5px` at ≥ 2dppx. Under
   a section heading the rule is `ink`; between rows it is `rule`.
 - 4px baseline: every spacing value is a multiple of 4.
-- At most two type sizes per region (statement body 15 + 13; rail 22 + 15).
+- At most two type sizes per region. As built: the statement sheet is 15
+  (titles, every figure and date, closing figures) + 13 (header strip,
+  column heads, party · wallet, closing label, note); the month-net block
+  is 15 + the display figure; category lists and the trend strip are
+  13 + 15 / 13 only; the rail is 22 (wordmark) + 15; the bottom nav 12;
+  the stamp 13 + 20.
 - Amounts and dates set in `.figures` (Doto 800, tabular, right-aligned in
   columns). Statement cells drop the repeated `Rp` of the server's label
   visually (the sheet header says "amounts in Rp"; screen readers get the
@@ -37,11 +42,13 @@ Form rules (all pages):
 - Money labels always come from the server (`rupiah.Format`); the client
   never formats Rupiah.
 - One rubber stamp per page at most (`Stamp`): rotated −5°, double border in
-  `--w-stamp`, multiply blend in light, reduced opacity in dark.
+  `--w-stamp`, full ink with multiply blend in light, 85% opacity in dark
+  (its 13px words stay ≥ 4.5:1 in both).
 - Section headings: 13px / 700, uppercase, +0.12em, `ink` rule below. No
   kicker or eyebrow labels above headings.
 - Tap targets ≥ 44px (`--w-tap`).
-- Motion: one curve `--w-ease` = `cubic-bezier(.2,.7,.2,1)`, ≤ 200ms
+- Motion: one curve `--w-ease` = `cubic-bezier(0.22, 1, 0.36, 1)` (the
+  keyframes' curve in `styles.css`), ≤ 200ms
   (`--w-fast` 160, `--w-base` 200): hover fills, the category-bar wipe, the
   toast rise. Nothing moves under `prefers-reduced-motion`.
 
@@ -89,20 +96,24 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
   one column, the margin column first.
 - **Statement sheet** (`Statement`): header "Statement" + "N entries ·
   amounts in Rp" over an `ink` rule; column heads Date · Entry · Out · In ·
-  Balance (11px caps, `soft`); rows 40px with date (`soft` figures), title
-  15px + party · wallet 13px `soft`, Out in `out`, In in `in`, running
-  balance (`out` when negative). Each row opens `/trx/{id}/edit`. Short
+  Balance (13px caps, `soft`); rows 40px with date (`soft` figures), title
+  and figures at 15px, party · wallet 13px `soft`, Out in `out`, In in
+  `in`, running balance (`out` when negative). Figure and date columns
+  shrink to their content (`width: 1%`); Entry takes the rest. Each row opens `/trx/{id}/edit`. Short
   months are padded with blank ruled lines to four. The last row's rule is
   `ink`; the closing row (64px) holds "Closing balance", total out, total
-  in, and the net at 22px. A footer carries the note "The balance runs from
-  Rp 0 on the first of the month." and, lower right, the **stamp** ("Kept"
-  or "Overspent", the signed net, "Dec 2026"); no stamp for an empty month.
+  in, and the net, all at 15px; the net is ruled off with a double rule (a
+  ledger total), not a larger size. One band under it carries the note "The
+  balance runs from Rp 0 on the first of the month." left and the
+  **stamp** right ("Kept" or "Overspent", the signed net, "Dec 2026"), its
+  top edge tucked 4px into the closing line's margin; no stamp for an
+  empty month.
   Phone: each row folds into two lines (title · party / date + amount,
   balance right).
 - **Margin column:** the month net at display size (Doto, 28–44px by
   container width; `in` when kept, `out` when overspent, `ink` at zero)
-  under "Kept this month" / "Overspent this month" / "Net this month", one
-  summary sentence, then `CategoryList` "Where it went" and "Where it came
+  under "Kept this month" / "Overspent this month" / "Net this month" (15px
+  `soft`), one 15px summary sentence, then `CategoryList` "Where it went" and "Where it came
   from": name + total, a 4px bar in the category hue on a `rule` track.
 - **Trend strip:** below the statement, "Six months of spending": six
   equal cells split by hairlines, each a link to that month's recap — the
