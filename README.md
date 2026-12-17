@@ -23,7 +23,7 @@ cd backend
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 cp .env.example .env
 docker compose run --rm app laravel key:generate
-docker compose run --rm app npm ci && docker compose run --rm app npm run css
+docker compose run --rm app npm ci && docker compose run --rm app npm run build
 docker compose run --rm app go test -count=1 ./...
 docker compose run --rm app laravel migrate --seed   # admin password printed once
 docker compose up            # http://localhost:3000
@@ -122,8 +122,9 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
 ## Small notes
 
 - **Form auto-sum**: adding item rows fills the amount with Σ items; once the
-  user edits the amount by hand, auto-sum stops (`data-manual`). Browser JS,
-  not unit-tested.
-- **htmx** and **lucide** are vendored in `backend/public/` — no CDN.
+  user edits the amount by hand, auto-sum stops (the `manual` flag in
+  `Slip.svelte`). Browser-side, not unit-tested.
+- **Front end**: Inertia + Svelte 5 in `backend/resources/js`, built by Vite
+  into `backend/public/build` (gitignored) — no CDN.
 - **Receipts**: `amount` is the receipt total (authoritative); items are
   detail only, and `sum(items)` may differ (discounts, VAT).
