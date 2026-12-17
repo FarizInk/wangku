@@ -29,6 +29,10 @@ services:
 
   # Vite dev server (HMR for resources/js); public/hot makes the app use it.
   vite:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
     image: wangku-go-dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /app

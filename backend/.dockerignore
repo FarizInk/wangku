@@ -7,3 +7,5 @@ public/app.css
 storage/logs/*.log
 /app
 /wangku
+public/hot
+public/build
