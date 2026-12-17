@@ -80,7 +80,7 @@
             <td class="date figures"><time datetime={entry.date}>{entry.dateLabel}</time></td>
         {/if}
         <td class="entry">
-            <a use:inertia={{ href: editHref(entry) }}>
+            <a href={editHref(entry)} use:inertia={{ href: editHref(entry) }}>
                 <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
             </a>
         </td>
