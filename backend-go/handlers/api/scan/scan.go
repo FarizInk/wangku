@@ -15,9 +15,6 @@ import (
 	"app/uploads"
 )
 
-// MaxPhotoBytes is the largest photo accepted (10 MB).
-const MaxPhotoBytes = 10 << 20
-
 // Store reads the "photo" upload and scans it. The photo's type comes from
 // its bytes (PNG, WebP, else JPEG), not from the client's header.
 func Store(r *web.Request) *web.Response {
@@ -27,7 +24,7 @@ func Store(r *web.Request) *web.Response {
 	if err := r.BindInto(&form); err != nil || form.Photo == nil {
 		return apierr.JSON(http.StatusBadRequest, "photo: photo field is required")
 	}
-	if form.Photo.Size > MaxPhotoBytes {
+	if form.Photo.Size > scan.MaxPhotoBytes {
 		return apierr.JSON(http.StatusBadRequest, "photo: max 10MB")
 	}
 	file, err := form.Photo.Open()

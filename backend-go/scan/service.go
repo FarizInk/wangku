@@ -27,6 +27,9 @@ const (
 	WarnFailed        = "AI failed to read the receipt"
 )
 
+// MaxPhotoBytes is the largest receipt photo the web and the API accept.
+const MaxPhotoBytes = 10 << 20
+
 // tempTTL is how long an unclaimed photo is kept.
 const tempTTL = 24 * time.Hour
 

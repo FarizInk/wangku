@@ -13,6 +13,8 @@ import (
 	"app/handlers/photos"
 	"app/handlers/web/home"
 	"app/handlers/web/login"
+	"app/handlers/web/rekap"
+	"app/handlers/web/scan"
 	"app/handlers/web/trx"
 	"app/models"
 )
@@ -38,6 +40,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/trx/{id}/edit", trx.Edit)
 		route.Post("/trx/{id}", trx.Update)
 		route.Post("/trx/{id}/delete", trx.Destroy)
+
+		route.Get("/scan", scan.Create)
+		// Photos up to 10 MB get Bun's message from the handler; the form
+		// limit sits above it so they reach the handler at all.
+		route.Post("/scan-upload", scan.Store).Limits(web.Limits{Uploads: 32 << 20})
+
+		route.Get("/rekap", rekap.Show)
 	})
 
 	// Bearer (Android) or session (web): on the web group so auth.Session

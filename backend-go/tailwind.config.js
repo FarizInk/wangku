@@ -1,7 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: "class",
-  content: ["./resources/views/**/*.html"],
+  // handlers/web/rekap holds the category hue classes (design/02-tokens.md).
+  content: ["./resources/views/**/*.html", "./handlers/web/**/*.go"],
   theme: {
     extend: {
       fontFamily: {

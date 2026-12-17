@@ -421,3 +421,41 @@ func TestUpsertRacedByAnotherUsersInsertIsIDTaken(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestTotalsByCategoryOfAMonth(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	budi, sari := client.Create(factories.User), client.Create(factories.User)
+	food := client.Create(factories.Category, func(c *models.Category) { c.Nama, c.Arah = "Food", "out" })
+	transport := client.Create(factories.Category, func(c *models.Category) { c.Nama, c.Arah = "Transport", "out" })
+	salary := client.Create(factories.Category, func(c *models.Category) { c.Nama, c.Arah = "Salary", "in" })
+	tx := func(id, arah string, amount int64, kategori *string, tanggal string) transactions.Input {
+		return mkTx(id, func(in *transactions.Input) {
+			in.Arah, in.Amount, in.KategoriID, in.Tanggal = arah, amount, kategori, tanggal
+		})
+	}
+	upsert(t, ctx, budi.ID, tx("c1", "out", 25000, &food.ID, "2026-11-01"))
+	upsert(t, ctx, budi.ID, tx("c2", "out", 15000, &food.ID, "2026-11-02"))
+	upsert(t, ctx, budi.ID, tx("c3", "out", 48000, &transport.ID, "2026-11-03"))
+	upsert(t, ctx, budi.ID, tx("c4", "out", 3000, nil, "2026-11-03"))
+	upsert(t, ctx, budi.ID, tx("c5", "out", 2000, nil, "2026-11-04"))
+	upsert(t, ctx, budi.ID, tx("c6", "in", 5000000, &salary.ID, "2026-11-01"))
+	upsert(t, ctx, budi.ID, tx("c7", "out", 99000, &food.ID, "2026-10-31"))
+	upsert(t, ctx, budi.ID, tx("c8", "out", 77000, &food.ID, "2026-11-05"))
+	softDelete(t, ctx, budi.ID, "c8", "2026-11-06T00:00:00.000Z")
+	upsert(t, ctx, sari.ID, tx("c9", "out", 1, &food.ID, "2026-11-05"))
+
+	out, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-11", "out")
+	want := []transactions.CategoryTotal{{Nama: "Transport", Jumlah: 48000}, {Nama: "Food", Jumlah: 40000}, {Nama: "Uncategorized", Jumlah: 5000}}
+	if err != nil || !reflect.DeepEqual(out, want) {
+		t.Errorf("out = %+v, %v; want %+v", out, err, want)
+	}
+	in, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-11", "in")
+	if err != nil || !reflect.DeepEqual(in, []transactions.CategoryTotal{{Nama: "Salary", Jumlah: 5000000}}) {
+		t.Errorf("in = %+v, %v", in, err)
+	}
+	none, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-12", "out")
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("empty month = %#v, %v; want an empty list", none, err)
+	}
+}

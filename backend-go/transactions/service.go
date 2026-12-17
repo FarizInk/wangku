@@ -246,6 +246,35 @@ func MonthSummary(ctx context.Context, userID, month string) (Summary, error) {
 	return Summary{Keluar: keluar, Masuk: masuk}, err
 }
 
+// CategoryTotal is what a month moved through one category; transactions
+// without one total as "Uncategorized".
+type CategoryTotal struct {
+	Nama   string
+	Jumlah int64
+}
+
+// TotalsByCategory sums the user's live transactions of month in direction
+// arah per category name, largest first.
+func TotalsByCategory(ctx context.Context, userID, month, arah string) ([]CategoryTotal, error) {
+	totals, err := db.Table("transactions as t").
+		SelectRaw("coalesce(k.nama, 'Uncategorized') as nama").
+		SelectRaw("sum(t.amount) as jumlah").
+		LeftJoin("categories as k", "k.id", "=", "t.kategori_id").
+		WhereEq("t.user_id", userID).
+		WhereEq("t.deleted", false).
+		WhereEq("t.arah", arah).
+		Where("t.tanggal", "like", month+"%").
+		GroupBy("k.nama").
+		OrderByDesc("jumlah").
+		OrderBy("nama").
+		Get[CategoryTotal](ctx)
+	if totals == nil {
+		totals = []CategoryTotal{}
+	}
+
+	return totals, err
+}
+
 // ListDompet returns the wallets the user's live transactions name, sorted.
 func ListDompet(ctx context.Context, userID string) ([]string, error) {
 	dompet, err := owned(userID).WhereEq("deleted", false).WhereNotNull("dompet").Distinct().OrderBy("dompet").

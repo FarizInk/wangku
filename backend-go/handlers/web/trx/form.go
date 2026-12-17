@@ -12,15 +12,16 @@ import (
 )
 
 // Form is the data of the shared transaction form (backend/src/views/form.tsx):
-// empty for a new transaction, filled from the stored one when editing. The
-// scan page will fill Photo and Warnings from a receipt.
+// empty for a new transaction, filled from the stored one when editing or
+// from a receipt's draft after a scan.
 type Form struct {
 	Action   string
 	Warnings []string
 
-	// Editing is set when the form holds a stored transaction.
-	Editing bool
-	Source  string
+	// AmountSet is true when the amount comes from a stored transaction or
+	// a scanned receipt: the form's script then stops summing the items into it.
+	AmountSet bool
+	Source    string
 	// Photo is posted back so a save keeps the receipt; SavedPhoto is the
 	// stored transaction's, which the form links to.
 	Photo, SavedPhoto string
@@ -51,7 +52,7 @@ type Page struct {
 func NewForm(ctx context.Context, userID, action string, tx *transactions.JSON) (Form, error) {
 	f := Form{Action: action, Source: "manual", Arah: "out", Tanggal: date.Now(ctx).UTC().Format("2006-01-02")}
 	if tx != nil {
-		f.Editing, f.Source, f.Arah, f.Tanggal = true, tx.Source, tx.Arah, tx.Tanggal
+		f.AmountSet, f.Source, f.Arah, f.Tanggal = true, tx.Source, tx.Arah, tx.Tanggal
 		f.Amount = strconv.FormatInt(tx.Amount, 10)
 		f.KategoriID, f.Title, f.Pihak, f.Dompet, f.Catatan = text(tx.KategoriID), text(tx.Title), text(tx.Pihak), text(tx.Dompet), text(tx.Catatan)
 		f.Photo, f.SavedPhoto = text(tx.Photo), text(tx.Photo)
