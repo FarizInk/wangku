@@ -23,18 +23,20 @@ both platforms identical.
 ```sh
 cp .env.example .env
 docker compose run --rm app laravel key:generate   # fills APP_KEY in .env
-docker compose run --rm app npm ci
-docker compose run --rm app npm run css            # public/app.css (gitignored; tests GET it)
+docker compose run --rm app npm ci                # fresh clone: needed before `docker compose up` (vite service)
+docker compose run --rm app npm run build          # public/build (gitignored; go test reads its manifest)
 docker compose run --rm app go test -count=1 ./...
 docker compose run --rm app go vet ./...
 docker compose run --rm app gofmt -l .
+docker compose run --rm app npx svelte-check
 docker compose run --rm app laravel migrate --seed # tables + admin (password printed once) + categories
-docker compose up                                  # http://localhost:3000, reloads on .go changes (air)
+docker compose up                                  # http://localhost:3000 (air reloads .go) + vite dev server on :5173 (HMR)
 ```
 
 Data lives in `./data` (mounted at `/data`): `wangku.sqlite` (WAL) and
-`uploads/`. Rebuild CSS after any change to classes in `resources/views` or
-`handlers/web` (`npm run css`).
+`uploads/`. The front end is Inertia + Svelte 5 in `resources/js`; run
+`npm run build` again before `go test` after changing it (`docker compose up`
+serves it through Vite instead, with HMR).
 
 Framework docs for the pinned version are inside the module, e.g.
 `docker compose run --rm app ls /gocache/mod/go.laravel.com@v0.3.0/docs`.

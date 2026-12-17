@@ -97,14 +97,11 @@ func Update(r *web.Request) *web.Response {
 }
 
 // Destroy soft-deletes the user's transaction; another user's or an unknown
-// id changes nothing. htmx gets an empty body, which removes the row.
+// id changes nothing.
 func Destroy(r *web.Request) *web.Response {
 	id := r.PathValue("id")
 	if _, err := transactions.SoftDelete(r, models.CurrentUser(r).ID, id, clock.ISO(r)); err != nil {
 		return web.Fail(err)
-	}
-	if r.Header.Get("HX-Request") != "" {
-		return web.HTML("")
 	}
 	inertia.Flash(r, "toast", "Entry deleted.")
 	// Home deletes by Inertia visit: back to the month it showed. The edit

@@ -38,15 +38,6 @@ func webScan(client *laraveltest.Client, content []byte) *webtest.Response {
 		Upload("/scan-upload", nil, webtest.File{Field: "photo", Name: "struk.jpg", Content: content})
 }
 
-func assertFragments(t *testing.T, what, body string, fragments ...string) {
-	t.Helper()
-	for _, fragment := range fragments {
-		if !strings.Contains(body, fragment) {
-			t.Errorf("%s lacks %s", what, fragment)
-		}
-	}
-}
-
 func TestScanUploadFlashesTheDraftAndRedirectsToTheScanPage(t *testing.T) {
 	client, user, _ := webScanUser(t)
 

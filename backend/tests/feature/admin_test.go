@@ -126,10 +126,8 @@ func TestAdminGuardStaysInsideAdmin(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.Get("/app.css").AssertOK()
 	client.Get("/unduh/apk").AssertNotFound()
 	acting := client.ActingAs(&user)
-	acting.Get("/app.css").AssertOK()
 	acting.Get("/rekap").AssertOK()
 	acting.Get("/unduh").AssertOK()
 	acting.Get("/unduh/apk").AssertNotFound()

@@ -29,11 +29,10 @@ func TestGateNullKeysAndISO(t *testing.T) {
 	}
 }
 
-func TestGateViewRendersAndStaticServed(t *testing.T) {
+func TestGateViewRenders(t *testing.T) {
 	client := gateClient(t)
 
 	client.Get("/gate/view").AssertOK().AssertViewIs("gate").AssertSee("Halo, Rp 25.000")
-	client.Get("/app.css").AssertOK().AssertHeader("Content-Type", "text/css; charset=utf-8")
 	client.Get("/login").AssertOK().AssertInertia("Login")
 }
 

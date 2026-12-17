@@ -1,6 +1,6 @@
 # Laravel for Go Application
 
-Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx, Tailwind v3 CSS, SQLite. No Inertia, React or Vite. Everything runs in Docker — see `README.md`.
+Wangku's backend on Laravel for Go: Inertia + Svelte 5 + Vite front end (TypeScript), SQLite. Everything runs in Docker — see `README.md`.
 
 ## Project Layout
 
@@ -13,7 +13,7 @@ Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx
 - `jobs/` — Queued jobs.
 - `listeners/` — Application event listeners.
 - `database/` — Migrations, seeders, and factories.
-- `resources/views/` — `html/template` views; `resources/css/styles.css` + `tailwind.config.js` build `public/app.css`.
+- `resources/views/app.html` — the Inertia root template; `resources/js/` — Svelte pages, components, layouts; `resources/css/` — tokens and base styles. Vite builds into `public/build` (gitignored).
 - `tests/feature/` — Feature tests using `tests.New(t)` (migrated in-memory DB) or `tests.OnDatabase(t, path)` (an existing SQLite file); models come from `database/factories`.
 
 ## Commands
@@ -22,7 +22,7 @@ Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `go run . <command>` if the `laravel` CLI is not installed
 - Vet Go: `go vet ./...`
 - Format Go: `gofmt -w .`
-- Build CSS: `npm run css` (needed before tests: `GET /app.css` is tested)
+- Build the front end: `npm run build` (needed before tests: the `app.html` Vite manifest is read); `npm ci` first on a fresh clone; `npx svelte-check` type-checks the Svelte code
 - Prefix every command with `docker compose run --rm app` from `backend/`; nothing is installed on the host.
 
 ## Conventions

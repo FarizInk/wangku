@@ -1,8 +1,6 @@
 package bootstrap
 
 import (
-	"context"
-	"html/template"
 	"path/filepath"
 
 	laravel "go.laravel.com"
@@ -16,7 +14,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/apierr"
-	"app/calendar"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -26,7 +23,6 @@ import (
 	"app/models"
 	"app/resources"
 	"app/routes"
-	"app/rupiah"
 	"app/services"
 	"app/uploads"
 )
@@ -60,9 +56,6 @@ func Options() laravel.Options {
 		},
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
-		ViewFuncs: func(context.Context) template.FuncMap {
-			return template.FuncMap{"rupiah": rupiah.Format, "tanggalLabel": calendar.DayLabel}
-		},
 		// Bun titled pages "<title> · Wangku" whatever APP_NAME says.
 		Head: head.Config{Defaults: head.Head{TitleTemplate: "%s · Wangku"}},
 

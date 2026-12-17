@@ -241,21 +241,6 @@ func TestDeleteSoftDeletesOwnTransaction(t *testing.T) {
 	}
 }
 
-func TestDeleteViaHtmxAnswersAnEmptyBody(t *testing.T) {
-	client, user := webUser(t, "budi")
-	client.TravelTo(time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
-	in := webTx()
-	upsert(t, client, user, in)
-
-	res := client.WithHeader("HX-Request", "true").Post("/trx/"+in.ID+"/delete", nil).AssertOK()
-	if res.Body != "" {
-		t.Errorf("body = %q, want empty (htmx removes the row)", res.Body)
-	}
-	if tx, _ := transactions.Get(client.Context(), user.ID, in.ID); tx == nil || !tx.Deleted {
-		t.Errorf("tx = %+v, want deleted", tx)
-	}
-}
-
 // An Inertia visit returns to the page it came from (the month the user
 // was on) with a toast, instead of jumping to the current month.
 func TestDeleteFromAnInertiaVisitGoesBack(t *testing.T) {

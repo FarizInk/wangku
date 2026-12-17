@@ -26,13 +26,14 @@ Indonesian is used only:
 
 Do not translate database records, route paths (`/rekap`, `/unduh`), cookie
 names, or existing API field names. User-visible strings live in
-`backend/resources/views/*` and `backend/handlers/*`; keep them consistent with the
+`backend/resources/js/pages`, `backend/resources/js/components` and
+`backend/handlers/*`; keep them consistent with the
 vocabulary table in `design/04-patterns.md`.
 
 ## Repository layout
 
 ```
-backend/    Laravel for Go + html/template + htmx + SQLite — web app, admin,
+backend/    Laravel for Go + Inertia + Svelte 5 + Vite + SQLite — web app, admin,
             REST API for Android; everything runs in Docker
 android/    Kotlin + Compose client (side-loaded APK)
 design/     Galaxy design language — the source of truth for look & feel
@@ -61,9 +62,10 @@ style without updating the spec — implementations may not drift from
   - CLI: `docker compose run --rm app laravel <command>` (`migrate`,
     `db:seed`, `route:list`, `make:…`)
   - dev server: `docker compose up` (http://localhost:3000, air reload)
-- `public/app.css` is gitignored — `docker compose run --rm app npm run css`
-  after any class change in `resources/views` or `handlers/web` (Tailwind v3,
-  `tailwind.config.js`). Tests `GET /app.css`, so build it before `go test`.
+- `public/build` is gitignored — `docker compose run --rm app npm run build`
+  before `go test` (the `app.html` Vite manifest is read in tests). A fresh
+  clone needs `docker compose run --rm app npm ci` first;
+  `docker compose up` also starts the `vite` dev server (HMR on :5173).
 - **Framework docs**: read the pinned module's Markdown, never Laravel PHP
   or framework `main`:
   `/gocache/mod/go.laravel.com@v0.3.0/docs/*.md` inside the container. The
@@ -85,16 +87,17 @@ style without updating the spec — implementations may not drift from
 
 - Commits: small, imperative subject ("fix: …", "ui: …", "feat: …"), body
   explains the why when non-obvious.
-- The **Galaxy theme**: all colors must come from `w-*` tokens or the fixed
-  `nebula` scale — no raw Tailwind palette classes for core UI (category
-  hue chips / bars are the allowed exception, see `design/02-tokens.md`).
+- The **Galaxy theme**: all colors come from the `--w-*` custom properties in
+  `resources/css/tokens.css` (or the fixed `nebula` scale) — no raw palette
+  colors (hex/rgb/named) in component CSS for core UI (category hue chips /
+  bars are the allowed exception, see `design/02-tokens.md`).
 - Both light and dark modes must be checked for any UI change (dev preview:
   toggle via the header button; boot script reads
   `localStorage("w-theme")`).
-- Motion uses the single easing curve token — copy the keyframes in
-  `styles.css`, don't invent new easings.
+- Motion uses the single easing curve token (`--w-ease`) — use `var(--w-ease)` and
+  copy existing component keyframes, don't invent new easings.
 - Anything user-tappable is ≥ 44px (40px only for dense inline-edit inputs);
-  inputs are `py-3` on `sunken` fill (see `design/03-components.md`).
+  inputs have 12px vertical padding on the `sunken` fill (see `design/03-components.md`).
 
 ## Pitfalls (learned the hard way)
 
@@ -113,8 +116,8 @@ style without updating the spec — implementations may not drift from
 - Restoring SQLite: never drop a `wangku.sqlite` next to an old `-wal`; it
   gets replayed onto the restored file. `scripts/restore.sh` writes empty
   `-wal`/`-shm` with it.
-- Views in debug mode (`APP_DEBUG=true`) are read from disk; the embedded
-  views are used only with debug off.
+- `resources/views/app.html` (the Inertia root) is read from disk in debug
+  mode (`APP_DEBUG=true`); the embedded copy is used only with debug off.
 - LWW sync compares `updated_at` as **strings**; write tests with explicit
   millisecond offsets to avoid same-tick flakes.
 - Seed categories live in the DB; changing the seeder doesn't migrate
