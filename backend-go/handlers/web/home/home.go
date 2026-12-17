@@ -11,6 +11,7 @@ import (
 	"app/categories"
 	"app/models"
 	"app/transactions"
+	"app/uploads"
 )
 
 // Landing is the data of the landing view.
@@ -48,7 +49,7 @@ type Row struct {
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
-		apk, err := model.Query[models.Setting]().WhereEq("key", "apk_filename").Exists(r)
+		apk, err := model.Query[models.Setting]().WhereEq("key", uploads.APKSetting).Exists(r)
 		if err != nil {
 			return web.Fail(err)
 		}

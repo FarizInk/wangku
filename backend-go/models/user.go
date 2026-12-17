@@ -39,3 +39,11 @@ func (u User) IsActive() bool { return u.Active != nil && *u.Active }
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
 }
+
+// Administer allows the admin panel: accounts, global categories, AI
+// settings and the APK.
+func Administer() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.Role == "admin")
+	}
+}

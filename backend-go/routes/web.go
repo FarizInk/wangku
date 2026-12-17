@@ -10,12 +10,21 @@ import (
 	"go.laravel.com/web"
 
 	"app/apitokens"
+	"app/handlers/admin"
+	"app/handlers/admin/activation"
+	"app/handlers/admin/apk"
+	"app/handlers/admin/dashboard"
+	"app/handlers/admin/kategori"
+	"app/handlers/admin/passwords"
+	"app/handlers/admin/settings"
+	"app/handlers/admin/users"
 	"app/handlers/photos"
 	"app/handlers/web/home"
 	"app/handlers/web/login"
 	"app/handlers/web/rekap"
 	"app/handlers/web/scan"
 	"app/handlers/web/trx"
+	"app/handlers/web/unduh"
 	"app/models"
 )
 
@@ -47,6 +56,33 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/scan-upload", scan.Store).Limits(web.Limits{Uploads: 32 << 20})
 
 		route.Get("/rekap", rekap.Show)
+
+		route.Get("/unduh", unduh.Show)
+	})
+
+	// Public, as in Bun: the landing page links it for guests.
+	route.Get("/unduh/apk", unduh.Download)
+
+	// Scoped to /admin only: statics and /unduh/apk never meet the guard.
+	route.Prefix("/admin").Middleware(auth.Authenticate{}, admin.Only{}).Group(func(route *routing.Router) {
+		route.Get("", dashboard.Show)
+
+		route.Get("/users", users.Index)
+		route.Post("/users", users.Store)
+		route.Post("/users/{id}/reset-password", passwords.Update)
+		route.Post("/users/{id}/enable", activation.Store)
+		route.Post("/users/{id}/disable", activation.Destroy)
+
+		route.Get("/kategori", kategori.Index)
+		route.Post("/kategori", kategori.Store)
+		route.Post("/kategori/{id}", kategori.Update)
+
+		route.Get("/settings", settings.Edit)
+		route.Post("/settings", settings.Update)
+
+		route.Get("/apk", apk.Edit)
+		// Bun took bodies up to its 128 MB default; an APK is a few MB.
+		route.Post("/apk", apk.Store).Limits(web.Limits{Uploads: 128 << 20})
 	})
 
 	// Bearer (Android) or session (web): on the web group so auth.Session

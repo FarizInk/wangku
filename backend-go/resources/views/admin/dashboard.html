@@ -1,0 +1,44 @@
+{{template "layout" .}}
+
+{{define "head"}}{{head "Admin"}}{{end}}
+
+{{/* Admin overview: 30-day activity and the sections; port of GET /admin in
+     backend/src/routes/admin.tsx. */}}
+{{define "content"}}
+      {{template "admin.shell" .Shell}}
+        <div class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-fade mb-4 p-5">
+          <h2 class="text-sm font-semibold mb-3">30-day activity</h2>
+          <div class="flex divide-x divide-w-halo">
+            <div class="flex-1 pr-4">
+              <div class="text-3xl font-bold tabular-nums">{{.Users}}</div>
+              <div class="text-xs text-w-faint mt-0.5">users</div>
+            </div>
+            <div class="flex-1 px-4">
+              <div class="text-3xl font-bold tabular-nums">{{.Transactions}}</div>
+              <div class="text-xs text-w-faint mt-0.5">new transactions</div>
+            </div>
+            <div class="flex-1 pl-4">
+              <div class="text-3xl font-bold tabular-nums">{{.Scans}}</div>
+              <div class="text-xs text-w-faint mt-0.5">receipt scans</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3 w-stagger">
+          {{template "admin-card" (dict "Href" "/admin/users" "Icon" "users" "Title" "Users" "Desc" "Create accounts, reset passwords, activate or deactivate.")}}
+          {{template "admin-card" (dict "Href" "/admin/kategori" "Icon" "tags" "Title" "Global categories" "Desc" "Available to all users in the picker.")}}
+          {{template "admin-card" (dict "Href" "/admin/settings" "Icon" "bot" "Title" "AI settings" "Desc" "Receipt scans via your 9Router.")}}
+          {{template "admin-card" (dict "Href" "/admin/apk" "Icon" "smartphone" "Title" "APK" "Desc" "Upload the Android app for users to download.")}}
+        </div>
+{{end}}
+
+{{define "admin-card"}}<a href="{{.Href}}" class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-motion-sm flex items-center gap-3 p-4 hover:border-w-brand/40">
+              <span class="w-9 h-9 rounded-xl bg-w-halo text-w-brand flex items-center justify-center shrink-0">
+                <i data-lucide="{{.Icon}}" class="w-4.5 h-4.5"></i>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="block font-medium">{{.Title}}</span>
+                <span class="block text-xs text-w-faint truncate">{{.Desc}}</span>
+              </span>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-w-faint shrink-0"></i>
+            </a>{{end}}

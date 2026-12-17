@@ -1,0 +1,11 @@
+{{template "layout" .}}
+
+{{define "head"}}{{head "Download"}}{{end}}
+
+{{/* Signed-in users' APK page; port of GET /unduh in
+     backend/src/routes/admin.tsx. The APK itself is public. */}}
+{{define "content"}}
+        <h1 class="text-xl font-bold mb-4">Download the Android app</h1>
+        <p class="mb-4 text-w-soft text-sm">Download the Wangku APK, then allow installation from unknown sources.</p>
+        <a href="/unduh/apk" class="inline-block bg-w-brand text-white rounded-lg px-4 py-2 font-semibold hover:bg-w-brand-strong">Download APK</a>
+{{end}}

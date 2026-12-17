@@ -1,0 +1,6 @@
+{{template "layout" .}}
+
+{{define "head"}}{{head "Error"}}{{end}}
+
+{{/* An admin action that failed: Bun rendered only the message, status 400. */}}
+{{define "content"}}<p class="text-w-expense">{{.Message}}</p>{{end}}

@@ -1,0 +1,67 @@
+{{template "layout" .}}
+
+{{define "head"}}{{head "Users"}}{{end}}
+
+{{/* Accounts: create, reset password, activate/deactivate; port of GET
+     /admin/users in backend/src/routes/admin.tsx. */}}
+{{define "content"}}
+      {{template "admin.shell" .Shell}}
+        <form method="post" action="/admin/users" class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-fade p-4 mb-4 flex flex-wrap gap-3 items-end">
+          {{csrfField}}
+          <label class="block flex-1 min-w-40">
+            <span class="text-xs font-medium text-w-soft">Username</span>
+            <input name="username" required autocomplete="off" placeholder="e.g. sari" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">
+          </label>
+          <label class="block flex-1 min-w-40">
+            <span class="text-xs font-medium text-w-soft">Initial password</span>
+            <input name="password" type="text" required autocomplete="off" placeholder="user changes it later" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">
+          </label>
+          <button type="submit" class="bg-w-brand text-white rounded-xl px-4 py-2.5 font-semibold hover:bg-w-brand-strong active:scale-[.99] transition shadow-sm flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>Add
+          </button>
+        </form>
+
+        <div class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-stagger divide-y divide-w-halo overflow-hidden">
+          {{range .Users}}
+          <div class="flex items-center gap-3 px-4 py-3 flex-wrap">
+            <span class="w-9 h-9 rounded-full bg-w-halo flex items-center justify-center font-bold text-sm text-w-ink shrink-0" aria-hidden="true">{{.Initial}}</span>
+            <div class="flex-1 min-w-0">
+              <div class="font-medium truncate flex items-center gap-2">
+                {{.Username}}
+                {{if .Admin}}<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-w-brand/10 text-w-brand">admin</span>{{end}}
+                {{if not .Active}}<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-w-expense-bg text-w-expense">inactive</span>{{end}}
+              </div>
+              <div class="text-xs text-w-faint">{{if .Admin}}full access{{else}}member{{end}}</div>
+            </div>
+
+            <form method="post" action="/admin/users/{{.ID}}/reset-password" class="flex items-center gap-1.5">
+              {{csrfField}}
+              <input name="password" placeholder="new password" autocomplete="new-password" required
+                     class="bg-w-sunken border border-w-halo rounded-lg px-3 py-2.5 text-sm text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-36 md:w-44">
+              <button type="submit" title="Reset password" class="w-motion-sm text-w-soft hover:text-w-brand hover:bg-w-halo rounded-lg p-1.5 shrink-0">
+                <i data-lucide="key-round" class="w-4 h-4"></i>
+              </button>
+            </form>
+
+            {{if .Active}}
+            <form method="post" action="/admin/users/{{.ID}}/disable"{{if not .Self}}
+              onsubmit="return confirm('Deactivate this user?')"{{end}}
+              class="{{if .Self}}hidden{{else}}contents{{end}}">
+              {{csrfField}}
+              <button type="submit" title="Deactivate" class="w-motion-sm text-w-soft hover:text-w-brand hover:bg-w-halo rounded-lg p-1.5 hover:!text-w-expense shrink-0">
+                <i data-lucide="circle-off" class="w-4 h-4"></i>
+              </button>
+            </form>
+            {{else}}
+            <form method="post" action="/admin/users/{{.ID}}/enable" class="contents">
+              {{csrfField}}
+              <button type="submit" title="Activate" class="w-motion-sm text-w-soft hover:text-w-brand hover:bg-w-halo rounded-lg p-1.5 hover:!text-w-income shrink-0" aria-label="Activate user">
+                <i data-lucide="circle-check" class="w-4 h-4"></i>
+              </button>
+            </form>
+            {{end}}
+          </div>
+          {{end}}
+        </div>
+        <p class="text-xs text-w-faint mt-3">Deactivated users can't log in; their data stays safe on the server.</p>
+{{end}}

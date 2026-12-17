@@ -102,3 +102,17 @@ func Delete(ctx context.Context, userID, id string) error {
 func alreadyExists(nama string) error {
 	return errors.New(`category "` + nama + `" already exists`)
 }
+
+// CreateGlobal adds a category every user sees. As in Bun, a name the admin
+// already sees in that direction (global or the admin's own) is refused.
+func CreateGlobal(ctx context.Context, adminID, arah, nama string) error {
+	taken, err := visibleTo(adminID).WhereEq("arah", arah).WhereEq("nama", nama).Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return alreadyExists(nama)
+	}
+
+	return model.Create(ctx, &models.Category{Arah: arah, Nama: nama})
+}

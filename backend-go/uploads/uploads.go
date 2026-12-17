@@ -42,3 +42,11 @@ func MimeOf(filename string) string {
 
 	return "application/octet-stream"
 }
+
+// The APK lives at apk/wangku.apk on the uploads disk, as in Bun; the
+// apk_filename setting records that one has been uploaded.
+const (
+	APKDir     = "apk"
+	APKName    = "wangku.apk"
+	APKSetting = "apk_filename"
+)

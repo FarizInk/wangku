@@ -1,0 +1,33 @@
+{{template "layout" .}}
+
+{{define "head"}}{{head "Settings"}}{{end}}
+
+{{/* AI settings for receipt scans; port of GET /admin/settings in
+     backend/src/routes/admin.tsx. The API key is never rendered back. */}}
+{{define "content"}}
+      {{template "admin.shell" .Shell}}
+        <form method="post" action="/admin/settings" class="bg-w-surface rounded-2xl border border-w-halo shadow-sm w-fade p-5 space-y-4 max-w-md">
+          {{csrfField}}
+          <label class="block">
+            <span class="text-xs font-medium text-w-soft">Base URL</span>
+            <input name="base_url" value="{{.BaseURL}}" placeholder="https://9router.example/v1" autocomplete="off" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">
+            <span class="text-xs text-w-faint mt-1 block">The OpenAI-compatible endpoint from your 9Router.</span>
+          </label>
+          <label class="block">
+            <span class="text-xs font-medium text-w-soft">Model</span>
+            <input name="model" value="{{.Model}}" placeholder="e.g. gpt-4o-mini" autocomplete="off" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">
+            <span class="text-xs text-w-faint mt-1 block">A model that supports image input.</span>
+          </label>
+          <label class="block">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-w-soft">API key</span>
+              {{if .KeySaved}}<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-w-income-bg text-w-income">saved</span>{{end}}
+            </div>
+            <input name="api_key" type="password" placeholder="{{if .KeySaved}}••••••••{{else}}paste API key here{{end}}" autocomplete="new-password" class="bg-w-sunken border border-w-halo rounded-xl px-4 py-3 text-body text-w-ink placeholder:text-w-faint focus:border-w-brand focus:ring-2 focus:ring-w-brand/20 outline-none w-full mt-1.5">
+            <span class="text-xs text-w-faint mt-1 block">Leave empty to keep the saved key. Stored on the server, never shown again.</span>
+          </label>
+          <button type="submit" class="bg-w-brand text-white rounded-xl px-4 py-2.5 font-semibold hover:bg-w-brand-strong active:scale-[.99] transition shadow-sm flex items-center gap-1.5">
+            <i data-lucide="save" class="w-4 h-4"></i>Save
+          </button>
+        </form>
+{{end}}
