@@ -32,7 +32,8 @@ sealed interface EditorMode {
     data class ReviewScan(
         val draft: ScanDraft,
         val photoLocalPath: String?,
-        val photoId: String? = null,
+        /** The photo /api/scan stored; "" (no upload) means none. */
+        val photoId: String? = draft.photoId?.ifEmpty { null },
     ) : EditorMode
 }
 

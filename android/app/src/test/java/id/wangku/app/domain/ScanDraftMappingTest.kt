@@ -53,4 +53,26 @@ class ScanDraftMappingTest {
         )
         assertEquals("Too many scans, try again later", response.warnings.first())
     }
+
+    @Test
+    fun `scan review keeps the uploaded photo id for the saved record`() {
+        val response = ScanResponse(
+            draft = id.wangku.app.data.remote.ScanDraftJson(null, null, 46000, "Tous Les Jours", null, emptyList()),
+            photoId = "ph-7",
+            warnings = emptyList(),
+        )
+        val mode = id.wangku.app.ui.editor.EditorMode.ReviewScan(draft = response.toDomain(), photoLocalPath = null)
+        assertEquals("ph-7", mode.photoId)
+    }
+
+    @Test
+    fun `scan review with an empty photo id has no photo`() {
+        val response = ScanResponse(
+            draft = id.wangku.app.data.remote.ScanDraftJson(null, null, null, null, null, emptyList()),
+            photoId = "",
+            warnings = emptyList(),
+        )
+        val mode = id.wangku.app.ui.editor.EditorMode.ReviewScan(draft = response.toDomain(), photoLocalPath = null)
+        assertEquals(null, mode.photoId)
+    }
 }
