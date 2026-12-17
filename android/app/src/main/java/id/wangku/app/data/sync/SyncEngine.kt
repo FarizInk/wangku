@@ -45,12 +45,20 @@ class SyncEngine(
     private val outbox: OutboxDao,
     private val syncDao: SyncDao,
     private val adapterFactory: () -> JsonAdapter<TxJson>,
+    /** False while signed out: a sync then would only earn a 401. */
+    private val signedIn: () -> Boolean = { true },
 ) {
 
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
     val state: StateFlow<SyncState> = _state
 
+    /** Forgets the last result, e.g. a 401 left over from before sign-in. */
+    fun reset() {
+        _state.value = SyncState.Idle
+    }
+
     suspend fun syncNow(): SyncState {
+        if (!signedIn()) return SyncState.Idle
         _state.value = SyncState.Syncing
         return try {
             pushOutbox()

@@ -55,6 +55,7 @@ class WangkuApp : Application() {
             outbox = db.outboxDao(),
             syncDao = db.syncDao(),
             adapterFactory = { ApiClient.txAdapter },
+            signedIn = { tokenStore.token != null },
         )
         SyncWorkerRunner.schedulePeriodic(this)
     }

@@ -19,6 +19,8 @@ sealed interface SessionState {
 class SessionManager(
     private val tokenStore: TokenStoreLike,
     private val apiProvider: () -> ApiService,
+    /** Runs after the token is stored, before the UI sees SignedIn. */
+    private val onSignedIn: () -> Unit = {},
 ) {
 
     private val _state = MutableStateFlow<SessionState>(
@@ -32,6 +34,7 @@ class SessionManager(
             val response = apiProvider().login(LoginRequest(username, password))
             tokenStore.token = response.token
             tokenStore.username = response.user.username
+            onSignedIn()
             _state.value = SessionState.SignedIn(response.user.username)
             Result.success(Unit)
         } catch (e: retrofit2.HttpException) {

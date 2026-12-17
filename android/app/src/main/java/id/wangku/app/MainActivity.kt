@@ -30,6 +30,9 @@ class MainActivity : ComponentActivity() {
         session = SessionManager(
             tokenStore = app.tokenStore,
             apiProvider = { app.api },
+            // a sync that ran while signed out leaves a 401 behind; clear it so
+            // the "401 → sign out" effect doesn't undo this login
+            onSignedIn = { app.syncEngine.reset() },
         )
         id.wangku.app.data.sync.SyncWorkerRunner.schedulePeriodic(this)
 
