@@ -26,8 +26,8 @@ import (
 	"app/tests/feature"
 )
 
-// golden is one request/response pair recorded from the Bun server by
-// scripts/record-contract.sh.
+// golden is one request/response pair recorded from the retired Bun server.
+// Bun is gone: the goldens are the Android contract, edited only on purpose.
 type golden struct {
 	file    string
 	Request struct {
@@ -61,7 +61,7 @@ var contractUsers = []struct {
 	{"carol", "carol-pass-1", true},
 }
 
-// contractGoldens is how many requests scripts/record-contract.sh recorded.
+// contractGoldens is how many request/response pairs were recorded.
 const contractGoldens = 127
 
 var placeholder = regexp.MustCompile(`\{\{(\w+)\}\}`)
@@ -70,7 +70,7 @@ func loadGoldens(t *testing.T) []golden {
 	t.Helper()
 	files, err := filepath.Glob("testdata/contract/*.json")
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no goldens (run scripts/record-contract.sh): %v", err)
+		t.Fatalf("no goldens in testdata/contract: %v", err)
 	}
 	sort.Strings(files)
 	// A golden lost from the folder must fail, not shrink the scenario.

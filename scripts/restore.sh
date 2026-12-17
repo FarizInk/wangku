@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Restore a Wangku backup made by scripts/backup.sh into the production
-# container's /data volume (backend-go/compose.prod.yaml).
+# container's /data volume (backend/compose.prod.yaml).
 #
 #   scripts/restore.sh backup/wangku-<stamp>.sqlite [backup/uploads-<stamp>.tar.gz]
 #
@@ -23,7 +23,7 @@ snapshot="${1:?usage: scripts/restore.sh <wangku-*.sqlite> [uploads-*.tar.gz]}"
 uploads="${2:-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-$REPO/backup}"
-COMPOSE_FILE="${COMPOSE_FILE:-$REPO/backend-go/compose.prod.yaml}"
+COMPOSE_FILE="${COMPOSE_FILE:-$REPO/backend/compose.prod.yaml}"
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
 head -c 16 "$snapshot" | grep -q "SQLite format 3" || { echo "$snapshot is not a SQLite database" >&2; exit 1; }

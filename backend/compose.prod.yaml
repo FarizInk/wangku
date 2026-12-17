@@ -3,7 +3,7 @@
 #   docker compose -f compose.prod.yaml logs migrate   # first boot: admin password
 #
 # Secrets and per-host settings live in .env.production (never committed, see
-# backend-go/README.md "Production" for the first-deploy order). It sets:
+# backend/README.md "Production" for the first-deploy order). It sets:
 #   APP_KEY  docker run --rm wangku-go key:generate --show
 #   APP_URL  the public https URL; production answers only its host
 #
@@ -16,7 +16,7 @@
 # completion before `app` starts serving. The image runs as distroless
 # `nonroot` (65532), which owns /data in the wangku-data volume.
 # Its own project name: the dev compose.yaml in this folder is project
-# "backend-go", and sharing it would mix the two stacks' networks/containers.
+# "backend", and sharing it would mix the two stacks' networks/containers.
 name: wangku-prod
 
 x-app: &app

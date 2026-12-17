@@ -3,7 +3,7 @@
 # photos and the APK).
 #
 # Production (default): the data lives in the `wangku-data` Docker volume of
-# backend-go/compose.prod.yaml, mounted at /data. The distroless image has no
+# backend/compose.prod.yaml, mounted at /data. The distroless image has no
 # shell or sqlite3, so the snapshot comes from the app's own `db:backup`
 # command (VACUUM INTO, safe while the server runs) and the uploads are
 # copied out with `docker compose cp`.
@@ -17,7 +17,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-$REPO/backup}"
-COMPOSE_FILE="${COMPOSE_FILE:-$REPO/backend-go/compose.prod.yaml}"
+COMPOSE_FILE="${COMPOSE_FILE:-$REPO/backend/compose.prod.yaml}"
 STAMP="$(date +%F-%H%M)"
 DB_OUT="$BACKUP_DIR/wangku-$STAMP.sqlite"
 UPLOADS_OUT="$BACKUP_DIR/uploads-$STAMP.tar.gz"

@@ -1,14 +1,13 @@
 # Wangku backend (Laravel for Go)
 
-The Laravel for Go (`go.laravel.com` v0.3.0) rewrite of `../backend` (Bun +
-Hono): the same JSON API for the Android app, web app and admin, on SQLite.
-Everything runs in Docker; nothing is installed on the host. `../backend`
-stays the reference (and the source of the API contract goldens) until it is
-deleted.
+Wangku's backend on Laravel for Go (`go.laravel.com` v0.3.0): the JSON API
+for the Android app, the web app and admin, on SQLite. It replaced an earlier
+Bun + Hono backend, whose API responses live on as the contract goldens.
+Everything runs in Docker; nothing is installed on the host.
 
 ## Development
 
-Run every command from `backend-go/`. Compose runs the container as
+Run every command from `backend/`. Compose runs the container as
 `HOST_UID:HOST_GID` (default `1000:1000`) so files it writes into the bind
 mount are yours. Set them once per shell, or put them in `.env` (Compose reads
 it for `${...}` substitution):
@@ -44,8 +43,9 @@ Read those, never Laravel PHP docs.
 ### API contract
 
 `tests/feature/contract_test.go` replays golden request/response pairs
-recorded from the Bun backend (`tests/feature/testdata/contract/`,
-`scripts/record-contract.sh`). Field names, status codes and `{"error": …}`
+recorded from the retired Bun backend (`tests/feature/testdata/contract/`).
+Bun is gone, so the goldens are now the contract itself: change one only on
+purpose, together with the Android client. Field names, status codes and `{"error": …}`
 bodies must stay byte-compatible with the Android client.
 
 ## Production
@@ -56,7 +56,7 @@ volume. It sits behind a TLS reverse proxy (e.g. Caddy) on the same host.
 
 ### First deploy (fresh clone)
 
-Run from `backend-go/`. `.env.production` (never committed) is required by
+Run from `backend/`. `.env.production` (never committed) is required by
 `compose.prod.yaml`, and its `APP_KEY` comes from the image, so build the
 image first:
 

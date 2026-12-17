@@ -23,7 +23,7 @@ Wangku's backend on Laravel for Go: server-rendered `html/template` views + htmx
 - Vet Go: `go vet ./...`
 - Format Go: `gofmt -w .`
 - Build CSS: `npm run css` (needed before tests: `GET /app.css` is tested)
-- Prefix every command with `docker compose run --rm app` from `backend-go/`; nothing is installed on the host.
+- Prefix every command with `docker compose run --rm app` from `backend/`; nothing is installed on the host.
 
 ## Conventions
 

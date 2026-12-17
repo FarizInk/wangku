@@ -7,8 +7,7 @@ by one backend on **Laravel for Go + SQLite**, deployed with Docker Compose.
 ## Repository layout
 
 ```
-backend-go/  Laravel for Go backend: JSON API (Android), web app, admin — see backend-go/README.md
-backend/     the previous Bun + Hono backend; reference for the API contract until it is deleted
+backend/     Laravel for Go backend: JSON API (Android), web app, admin — see backend/README.md
 android/     Android client (see android/README-ANDROID.md)
 design/      Galaxy design language — the source of truth for look & feel
 docs/        specs, plans and notes (docs/superpowers/)
@@ -20,7 +19,7 @@ scripts/     backup.sh, restore.sh
 Everything runs in containers; nothing is installed on the host.
 
 ```bash
-cd backend-go
+cd backend
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 cp .env.example .env
 docker compose run --rm app laravel key:generate
@@ -31,7 +30,7 @@ docker compose up            # http://localhost:3000
 ```
 
 Details (seeding, CSS, framework docs, contract goldens) are in
-`backend-go/README.md`.
+`backend/README.md`.
 
 ## Configuration
 
@@ -96,8 +95,8 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
      reverse_proxy 127.0.0.1:3000
    }
    ```
-2. Clone the repo and follow `backend-go/README.md` → "First deploy": build
-   the image, write `backend-go/.env.production` (`APP_KEY` from the image,
+2. Clone the repo and follow `backend/README.md` → "First deploy": build
+   the image, write `backend/.env.production` (`APP_KEY` from the image,
    `APP_URL`), then `docker compose -f compose.prod.yaml up -d`. Change the
    printed admin password right after the first sign-in. Later deploys:
    `docker compose -f compose.prod.yaml up -d --build`.
@@ -107,7 +106,7 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
 3. Backups: cron `scripts/backup.sh` (example in its header) →
    `backup/wangku-<stamp>.sqlite` + `backup/uploads-<stamp>.tar.gz`, 14 days
    kept. Restore: `scripts/restore.sh <wangku-*.sqlite> [uploads-*.tar.gz]`
-   (see `backend-go/README.md` → "Backup and restore").
+   (see `backend/README.md` → "Backup and restore").
 
 ## Notes for the Android app
 
@@ -125,6 +124,6 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
 - **Form auto-sum**: adding item rows fills the amount with Σ items; once the
   user edits the amount by hand, auto-sum stops (`data-manual`). Browser JS,
   not unit-tested.
-- **htmx** and **lucide** are vendored in `backend-go/public/` — no CDN.
+- **htmx** and **lucide** are vendored in `backend/public/` — no CDN.
 - **Receipts**: `amount` is the receipt total (authoritative); items are
   detail only, and `sum(items)` may differ (discounts, VAT).

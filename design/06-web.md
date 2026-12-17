@@ -1,17 +1,16 @@
 # 06 — Web mapping (CSS vars + Tailwind `w-*`)
 
 What the backend ships today, as the reference implementation of the tokens.
-The web app is the Laravel Go backend (`backend-go/`): server-rendered
+The web app is the Laravel Go backend (`backend/`): server-rendered
 `html/template` views + htmx. Markup and classes were copied verbatim from
-the Bun JSX views (`backend/src/views/*.tsx`), which stay the reference until
-`backend/` is deleted — see "Implementation mapping" below.
+the retired Bun backend's JSX views — see "Implementation mapping" below.
 
 ## Where things live
 
 | Token group | Implementation |
 |---|---|
-| theme colors | CSS vars `--w-*` on `:root` and `:root.dark` in `backend-go/resources/css/styles.css` |
-| nebula | Tailwind `colors.nebula` in `backend-go/tailwind.config.js` (fixed scale) |
+| theme colors | CSS vars `--w-*` on `:root` and `:root.dark` in `backend/resources/css/styles.css` |
+| nebula | Tailwind `colors.nebula` in `backend/tailwind.config.js` (fixed scale) |
 | `w-*` classes | Tailwind `colors.w` mapped to the vars — **classes never hardcode hex** |
 | type scale | same Tailwind config `fontSize` + `fontFamily` (Plus Jakarta Sans via Google Fonts) |
 | motion | keyframes + `.w-fade/.w-stagger/.w-icon-pop/.w-motion-sm` in `styles.css` |
@@ -107,10 +106,10 @@ Implemented in `layout.html` per `design/04-patterns.md` "Navigation":
 
 ## Implementation mapping (JSX → `html/template`)
 
-Views live in `backend-go/resources/views/` and are embedded in the binary
+Views live in `backend/resources/views/` and are embedded in the binary
 (`resources/resources.go`); handlers render them with `web.View(name, data)`.
 
-| Bun (`backend/src/…`) | Laravel Go (`backend-go/…`) |
+| Bun (retired, `src/…`) | Laravel Go (`backend/…`) |
 |---|---|
 | `views/layout.tsx` (shell, boot script, rail, bottom nav) | `resources/views/layout.html`; pages fill `{{define "content"}}`, title via `{{define "head"}}{{head "…"}}{{end}}` (`"%s · Wangku"`) |
 | `views/landing.tsx`, login page in `routes/web.tsx` | `landing.html`, `login.html` |
