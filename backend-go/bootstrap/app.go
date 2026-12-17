@@ -31,6 +31,10 @@ import (
 )
 
 func Options() laravel.Options {
+	// Read in Configure, which runs before Middleware; local to this app so
+	// test clients with different environments don't share it.
+	var proxies []string
+
 	return laravel.Options{
 		Routes: laravel.Routes{
 			Web:    routes.Web,
@@ -40,14 +44,20 @@ func Options() laravel.Options {
 		// Guests on any /api route get Bun's {"error":"unauthorized"}.
 		Errors: web.Errors{Render: apierr.Render},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// The TLS reverse proxy: r.IP() and the https scheme come from its
+			// X-Forwarded-* headers only when it is listed here.
+			m.Proxies = proxies
 			m.Web.Append(auth.Session[models.User]{Username: "username"})
 			// Bun never trims or nulls JSON input (handlers trim explicitly where
 			// it mattered), so drop both global input transforms.
 			m.Remove(middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
 		},
-		Configure: configure,
-		Users:     []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
-		Views:     resources.Views,
+		Configure: func(cfg *config.Config, env *config.Env) {
+			configure(cfg, env)
+			proxies = env.List("TRUSTED_PROXIES")
+		},
+		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		Views: resources.Views,
 		ViewFuncs: func(context.Context) template.FuncMap {
 			return template.FuncMap{"rupiah": rupiah.Format, "tanggalLabel": calendar.DayLabel}
 		},

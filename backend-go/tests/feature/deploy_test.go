@@ -1,0 +1,98 @@
+package feature_test
+
+// Production wiring: secure cookies and the TLS reverse proxy in front of
+// the app (TRUSTED_PROXIES).
+
+import (
+	"net/http"
+	"testing"
+
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+
+	"app/tests"
+)
+
+// Test requests come from 192.0.2.1, which plays the reverse proxy here.
+const proxyIP = "192.0.2.1"
+
+func TestSessionCookieIsSecureWhenConfigured(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_SECURE_COOKIE": "true"}))
+
+	if c := sessionCookie(t, client.Get("/login").AssertOK().Header); !c.Secure {
+		t.Errorf("session cookie = %+v, want Secure", c)
+	}
+}
+
+func TestSessionCookieIsNotSecureOverPlainHTTPByDefault(t *testing.T) {
+	client := tests.New(t)
+
+	if c := sessionCookie(t, client.Get("/login").AssertOK().Header); c.Secure {
+		t.Errorf("session cookie = %+v, want not Secure over plain http", c)
+	}
+}
+
+// Behind a trusted proxy the visitor's scheme comes from X-Forwarded-Proto,
+// so the session cookie is Secure even without SESSION_SECURE_COOKIE.
+func TestTrustedProxyForwardsHTTPS(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": proxyIP}))
+
+	res := client.WithHeader("X-Forwarded-Proto", "https").Get("/login").AssertOK()
+	if c := sessionCookie(t, res.Header); !c.Secure {
+		t.Errorf("session cookie = %+v, want Secure behind https proxy", c)
+	}
+}
+
+// The login throttle keys on the visitor's IP: behind a trusted proxy that is
+// X-Forwarded-For, so one visitor's failures don't lock out another.
+func TestTrustedProxyGivesLoginThrottleTheVisitorIP(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": proxyIP}))
+	user := makeUser(t, client, "admin", "pw123456")
+
+	attacker := client.WithHeader("X-Forwarded-For", "203.0.113.7")
+	for range 5 {
+		signIn(attacker, "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+	}
+	signIn(attacker, "admin", "pw123456").AssertStatus(http.StatusTooManyRequests)
+
+	signIn(client.NewBrowser().WithHeader("X-Forwarded-For", "198.51.100.9"), "admin", "pw123456").
+		AssertAuthenticatedAs(&user)
+}
+
+// Without TRUSTED_PROXIES anyone could forge X-Forwarded-For, so it is
+// ignored: every request counts against the caller's own address.
+func TestUntrustedForwardedForIsIgnored(t *testing.T) {
+	client := tests.New(t)
+	makeUser(t, client, "admin", "pw123456")
+
+	for range 5 {
+		signIn(client.WithHeader("X-Forwarded-For", "203.0.113.7"), "admin", "wrong").AssertStatus(http.StatusUnauthorized)
+	}
+	signIn(client.NewBrowser().WithHeader("X-Forwarded-For", "198.51.100.9"), "admin", "pw123456").
+		AssertStatus(http.StatusTooManyRequests)
+}
+
+// The container healthcheck: distroless has no curl, so the binary probes its
+// own /healthz on the loopback address.
+func TestHealthCheckCommandProbesHealthz(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"SERVER_PORT": "3000"}))
+	probe := httpclienttest.New(client).Respond("http://127.0.0.1:3000/healthz", httpclienttest.JSON(map[string]bool{"ok": true}))
+
+	client.Command("health:check").AssertSuccessful()
+	probe.AssertSentCount(1)
+}
+
+func TestHealthCheckCommandFailsWhenUnhealthy(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond("*/healthz", httpclienttest.Status(http.StatusServiceUnavailable))
+
+	client.Command("health:check").AssertFailed()
+}
+
+func TestHealthCheckCommandFailsWhenServerIsDown(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).Respond("*/healthz", httpclienttest.FailedConnection())
+
+	client.Command("health:check").AssertFailed()
+}
