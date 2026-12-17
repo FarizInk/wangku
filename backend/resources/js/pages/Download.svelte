@@ -8,8 +8,8 @@
 <h1>Get the app</h1>
 {#if apkAvailable}
     <p>Download the Wangku APK{sizeLabel ? ` (${sizeLabel})` : ''}, then allow installation from unknown sources.</p>
-    <!-- A plain link: the APK is a file, not an Inertia page. -->
-    <Button variant="primary" href={url}><Download strokeWidth={2} />Download APK</Button>
+    <!-- A file: plain anchor, never an Inertia visit. -->
+    <Button variant="primary" href={url} plain><Download strokeWidth={2} />Download APK</Button>
 {:else}
     <p>The Android app has not been uploaded yet. Ask the admin to add it.</p>
 {/if}

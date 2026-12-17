@@ -5,6 +5,7 @@
     let {
         variant = 'secondary',
         href,
+        plain = false,
         type = 'button',
         disabled = false,
         autofocus = false,
@@ -13,6 +14,8 @@
     }: {
         variant?: 'primary' | 'secondary' | 'danger';
         href?: string;
+        /** A file or non-Inertia URL: a plain anchor, not an Inertia visit. */
+        plain?: boolean;
         type?: 'button' | 'submit';
         disabled?: boolean;
         autofocus?: boolean;
@@ -21,7 +24,9 @@
     } = $props();
 </script>
 
-{#if href}
+{#if href && plain}
+    <a class="button {variant}" {href}>{@render children()}</a>
+{:else if href}
     <a class="button {variant}" {href} use:inertia={{ href }}>{@render children()}</a>
 {:else}
     <!-- svelte-ignore a11y_autofocus -->
