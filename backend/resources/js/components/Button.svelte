@@ -6,6 +6,7 @@
         variant = 'secondary',
         href,
         plain = false,
+        size = 'md',
         type = 'button',
         disabled = false,
         autofocus = false,
@@ -16,6 +17,8 @@
         href?: string;
         /** A file or non-Inertia URL: a plain anchor, not an Inertia visit. */
         plain?: boolean;
+        /** `lg` is the 52px form button; `md` the 44px default. */
+        size?: 'md' | 'lg';
         type?: 'button' | 'submit';
         disabled?: boolean;
         autofocus?: boolean;
@@ -25,12 +28,12 @@
 </script>
 
 {#if href && plain}
-    <a class="button {variant}" {href}>{@render children()}</a>
+    <a class="button {variant}" class:lg={size === 'lg'} {href}>{@render children()}</a>
 {:else if href}
-    <a class="button {variant}" {href} use:inertia={{ href }}>{@render children()}</a>
+    <a class="button {variant}" class:lg={size === 'lg'} {href} use:inertia={{ href }}>{@render children()}</a>
 {:else}
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="button {variant}" {type} {disabled} {autofocus} {onclick}>{@render children()}</button>
+    <button class="button {variant}" class:lg={size === 'lg'} {type} {disabled} {autofocus} {onclick}>{@render children()}</button>
 {/if}
 
 <style>
@@ -56,6 +59,10 @@
             background-color var(--w-fast) var(--w-ease),
             border-color var(--w-fast) var(--w-ease),
             transform var(--w-fast) var(--w-ease);
+    }
+
+    .lg {
+        min-height: 52px;
     }
 
     .button:hover {

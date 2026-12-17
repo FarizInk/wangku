@@ -31,7 +31,7 @@
         submitLabel={props.submitLabel}
     >
         {#snippet extra()}
-            <Button variant="danger" onclick={() => (confirming = true)}><Trash2 strokeWidth={2} />Delete</Button>
+            <Button variant="danger" size="lg" onclick={() => (confirming = true)}><Trash2 strokeWidth={2} />Delete</Button>
         {/snippet}
     </Slip>
 {/key}

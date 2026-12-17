@@ -65,7 +65,7 @@
             submitLabel="Save"
         >
             {#snippet extra()}
-                <Button onclick={again}><RotateCcw strokeWidth={2} />Scan another</Button>
+                <Button size="lg" onclick={again}><RotateCcw strokeWidth={2} />Scan another</Button>
                 <a class="photo" href="/photo/{shown.photoId}" target="_blank" rel="noopener">
                     <img src="/photo/{shown.photoId}" alt="The scanned receipt" />
                 </a>
@@ -94,7 +94,7 @@
             />
             {#if error}<p class="error" id="photo-error" role="alert">{error}</p>{/if}
         </div>
-        <Button variant="primary" type="submit" disabled={upload.processing || !upload.photo}>
+        <Button variant="primary" size="lg" type="submit" disabled={upload.processing || !upload.photo}>
             <ScanLine strokeWidth={2} />{upload.processing ? 'Reading…' : 'Read receipt'}
         </Button>
         {#if upload.progress}
@@ -136,41 +136,45 @@
         white-space: nowrap;
     }
 
+    /* A dashed, 24px-cornered drop area. */
     .pick {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 12px;
-        min-height: 88px;
-        padding: 10px 12px;
-        border-bottom: var(--w-hair) solid var(--w-soft);
-        background: var(--w-sunken);
+        min-height: 120px;
+        padding: 20px 24px;
+        border: 1.5px dashed var(--w-field-edge);
+        border-radius: 24px;
+        background: var(--w-sheet);
         color: var(--w-ink);
+        text-align: center;
         cursor: pointer;
         transition: border-color var(--w-fast) var(--w-ease);
     }
 
     .pick :global(svg) {
         flex: none;
-        width: 24px;
-        height: 24px;
+        width: 28px;
+        height: 28px;
         color: var(--w-soft);
     }
 
     .pick:hover {
-        border-bottom-color: var(--w-brand);
+        border-color: var(--w-field-focus);
     }
 
     .pick:has(+ .file:focus-visible) {
-        outline: 2px solid var(--w-link);
+        outline: 2px solid var(--w-field-focus);
         outline-offset: 2px;
     }
 
     .pick.bad {
-        border-bottom-color: var(--w-out);
+        border: 2px dashed var(--w-out);
     }
 
     .error {
-        margin-top: 4px;
+        margin: 6px 0 0 18px;
         color: var(--w-out);
         font-size: 13px;
         line-height: 16px;
@@ -184,6 +188,8 @@
 
     .progress {
         height: 4px;
+        overflow: hidden;
+        border-radius: 2px;
         background: var(--w-rule);
     }
 
@@ -198,8 +204,9 @@
         display: grid;
         gap: 4px;
         margin: 0 0 24px;
-        padding: 0 0 12px;
-        border-bottom: var(--w-hair) solid var(--w-rule);
+        padding: 12px 18px;
+        border-radius: 18px;
+        background: var(--w-sheet);
         list-style: none;
         color: var(--w-ink);
     }
@@ -222,7 +229,7 @@
         display: block;
         max-height: 360px;
         overflow: hidden;
-        border: var(--w-hair) solid var(--w-rule);
+        border-radius: 24px;
     }
 
     .photo img {

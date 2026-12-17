@@ -4,13 +4,13 @@
     import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
     import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
     import Check from '@lucide/svelte/icons/check';
-    import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import CircleAlert from '@lucide/svelte/icons/circle-alert';
     import Paperclip from '@lucide/svelte/icons/paperclip';
     import Plus from '@lucide/svelte/icons/plus';
     import X from '@lucide/svelte/icons/x';
     import type { SlipProps, TxItem, TxValues } from '../lib/types';
     import Button from './Button.svelte';
+    import Rosette from './Rosette.svelte';
 
     // The deposit / withdrawal slip: one ruled form for recording and
     // editing an entry. `extra` adds buttons under Cancel (Edit's Delete).
@@ -102,7 +102,7 @@
 </script>
 
 {#snippet problem(name: string)}
-    {#if errors[name]}<p class="error" id={id(`${name}-error`)}>{errors[name]}</p>{/if}
+    {#if errors[name]}<p class="field-error" id={id(`${name}-error`)}>{errors[name]}</p>{/if}
 {/snippet}
 
 <form class="slip" onsubmit={submit} bind:this={form}>
@@ -110,25 +110,26 @@
 
     <div class="grid">
         <div class="main">
-            <fieldset class="direction">
+            <fieldset class="seg direction">
                 <legend class="sr-only">Direction</legend>
-                <label class="out" class:on={f.arah === 'out'}>
+                <label class="seg-option out">
                     <input class="sr-only" type="radio" name="arah" value="out" bind:group={f.arah} />
                     <ArrowUpRight strokeWidth={2} />Out
                 </label>
-                <label class="in" class:on={f.arah === 'in'}>
+                <label class="seg-option in">
                     <input class="sr-only" type="radio" name="arah" value="in" bind:group={f.arah} />
                     <ArrowDownLeft strokeWidth={2} />In
                 </label>
             </fieldset>
 
-            <div class="field amount-field">
-                <label for={id('amount')}>Amount</label>
+            <div class="field">
+                <label class="field-label" for={id('amount')}>Amount</label>
                 <div class="amount {f.arah}" class:bad={errors.amount}>
+                    <span class="mark" aria-hidden="true"><Rosette /></span>
                     <span class="rp" aria-hidden="true">Rp</span>
                     <input
                         id={id('amount')}
-                        class="figures"
+                        class="money"
                         type="text"
                         inputmode="numeric"
                         autocomplete="off"
@@ -145,10 +146,10 @@
 
             <div class="pair">
                 <div class="field">
-                    <label for={id('tanggal')}>Date</label>
+                    <label class="field-label" for={id('tanggal')}>Date</label>
                     <input
                         id={id('tanggal')}
-                        class="control"
+                        class="field-input"
                         type="date"
                         required
                         bind:value={f.tanggal}
@@ -158,10 +159,10 @@
                     {@render problem('tanggal')}
                 </div>
                 <div class="field">
-                    <label for={id('dompet')}>Wallet</label>
+                    <label class="field-label" for={id('dompet')}>Wallet</label>
                     <input
                         id={id('dompet')}
-                        class="control"
+                        class="field-input"
                         type="text"
                         list={id('wallets')}
                         placeholder="Cash, GoPay, BCA…"
@@ -176,28 +177,25 @@
 
             <div class="pair">
                 <div class="field">
-                    <label for={id('kategori')}>Category</label>
-                    <div class="select">
-                        <select
-                            id={id('kategori')}
-                            class="control"
-                            bind:value={f.kategori}
-                            aria-invalid={errors.kategori ? 'true' : undefined}
-                            aria-describedby={errors.kategori ? id('kategori-error') : undefined}
-                        >
-                            {#each options as option (option.id)}
-                                <option value={option.id}>{option.name}</option>
-                            {/each}
-                        </select>
-                        <ChevronDown strokeWidth={2} />
-                    </div>
+                    <label class="field-label" for={id('kategori')}>Category</label>
+                    <select
+                        id={id('kategori')}
+                        class="field-input"
+                        bind:value={f.kategori}
+                        aria-invalid={errors.kategori ? 'true' : undefined}
+                        aria-describedby={errors.kategori ? id('kategori-error') : undefined}
+                    >
+                        {#each options as option (option.id)}
+                            <option value={option.id}>{option.name}</option>
+                        {/each}
+                    </select>
                     {@render problem('kategori')}
                 </div>
                 <div class="field">
-                    <label for={id('kategori_baru')}>New category</label>
+                    <label class="field-label" for={id('kategori_baru')}>New category</label>
                     <input
                         id={id('kategori_baru')}
-                        class="control"
+                        class="field-input"
                         type="text"
                         placeholder="Optional"
                         autocomplete="off"
@@ -211,18 +209,18 @@
 
             <div class="pair">
                 <div class="field">
-                    <label for={id('pihak')}>{f.arah === 'in' ? 'From whom' : 'Store'}</label>
-                    <input id={id('pihak')} class="control" type="text" placeholder="Optional" bind:value={f.pihak} />
+                    <label class="field-label" for={id('pihak')}>{f.arah === 'in' ? 'From whom' : 'Store'}</label>
+                    <input id={id('pihak')} class="field-input" type="text" placeholder="Optional" bind:value={f.pihak} />
                 </div>
                 <div class="field">
-                    <label for={id('title')}>Title</label>
-                    <input id={id('title')} class="control" type="text" placeholder="Optional" bind:value={f.title} />
+                    <label class="field-label" for={id('title')}>Title</label>
+                    <input id={id('title')} class="field-input" type="text" placeholder="Optional" bind:value={f.title} />
                 </div>
             </div>
 
             <div class="field">
-                <label for={id('catatan')}>Note</label>
-                <textarea id={id('catatan')} class="control" rows="2" bind:value={f.catatan}></textarea>
+                <label class="field-label" for={id('catatan')}>Note</label>
+                <textarea id={id('catatan')} class="field-input" rows="2" bind:value={f.catatan}></textarea>
             </div>
 
             <section class="items" aria-labelledby={id('items')}>
@@ -239,14 +237,14 @@
                     {#each rows as row, index (row.key)}
                         <div class="line">
                             <input
-                                class="control name"
+                                class="field-input dense name"
                                 type="text"
                                 placeholder="Item"
                                 aria-label="Item {index + 1} name"
                                 bind:value={row.nama}
                             />
                             <input
-                                class="control num qty"
+                                class="field-input dense num qty"
                                 type="text"
                                 inputmode="decimal"
                                 placeholder="Qty"
@@ -255,7 +253,7 @@
                                 oninput={resum}
                             />
                             <input
-                                class="control num price"
+                                class="field-input dense num price"
                                 type="text"
                                 inputmode="numeric"
                                 placeholder="Price"
@@ -264,7 +262,7 @@
                                 oninput={resum}
                             />
                             <input
-                                class="control num sub"
+                                class="field-input dense num sub"
                                 type="text"
                                 inputmode="numeric"
                                 placeholder="Subtotal"
@@ -293,8 +291,8 @@
                 </p>
             {/if}
             <div class="actions">
-                <Button variant="primary" type="submit" disabled={processing}><Check strokeWidth={2} />{submitLabel}</Button>
-                <Button href={cancelHref}>Cancel</Button>
+                <Button variant="primary" size="lg" type="submit" disabled={processing}><Check strokeWidth={2} />{submitLabel}</Button>
+                <Button size="lg" href={cancelHref}>Cancel</Button>
                 {@render extra?.()}
             </div>
             {#if photoId}
@@ -331,15 +329,19 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr) 360px;
         grid-template-areas: 'main margin';
-        gap: 48px;
+        gap: 32px;
         align-items: start;
     }
 
+    /* The slip is a white sheet on the page ground. */
     .main {
         grid-area: main;
         display: grid;
         gap: 24px;
         min-width: 0;
+        padding: 28px;
+        border-radius: 18px;
+        background: var(--w-sheet);
     }
 
     .margin {
@@ -354,71 +356,12 @@
         gap: 24px;
     }
 
-    /* Out | In: the chosen side takes its own colour (border, text, tint)
-       and keeps its arrow, so colour is never the only cue. */
+    /* Out | In: the global segmented pill; the chosen side takes its own
+       fill and keeps its arrow, so colour is never the only cue. */
     .direction {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
         min-width: 0;
         margin: 0;
-        padding: 0;
         border: 0;
-    }
-
-    .direction label {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: var(--w-tap);
-        border: 2px solid transparent;
-        border-radius: var(--w-radius);
-        background: var(--w-sunken);
-        color: var(--w-soft);
-        font-weight: 600;
-        cursor: pointer;
-        transition:
-            background-color var(--w-fast) var(--w-ease),
-            border-color var(--w-fast) var(--w-ease),
-            color var(--w-fast) var(--w-ease);
-    }
-
-    .direction label:hover {
-        color: var(--w-ink);
-    }
-
-    .direction label:has(input:focus-visible) {
-        outline: 2px solid var(--w-link);
-        outline-offset: 2px;
-    }
-
-    .direction .on {
-        font-weight: 700;
-    }
-
-    /* The label stays ink (12:1 on the tint); the tone is carried by the
-       border and the arrow, which need only 3:1. */
-    .direction .on {
-        color: var(--w-ink);
-    }
-
-    .direction .out.on {
-        border-color: var(--w-out);
-        background: color-mix(in srgb, var(--w-out) 10%, var(--w-sunken));
-    }
-
-    .direction .in.on {
-        border-color: var(--w-in);
-        background: color-mix(in srgb, var(--w-in) 10%, var(--w-sunken));
-    }
-
-    .direction .out.on :global(svg) {
-        color: var(--w-out);
-    }
-
-    .direction .in.on :global(svg) {
-        color: var(--w-in);
     }
 
     .direction :global(svg) {
@@ -426,122 +369,70 @@
         height: 18px;
     }
 
-    .field {
-        min-width: 0;
-    }
-
-    .field label {
-        display: block;
-        margin-bottom: 4px;
-        color: var(--w-soft);
-        font-size: 13px;
-        line-height: 16px;
-    }
-
-    /* Ruled fields: a sunken fill written on a line. The line is the
-       field's edge, dark enough to find (3:1); focus turns it brand. */
-    .control {
-        display: block;
-        width: 100%;
-        min-height: var(--w-tap);
-        padding: 10px 12px;
-        border: 0;
-        border-bottom: var(--w-hair) solid var(--w-soft);
-        border-radius: 0;
-        background: var(--w-sunken);
-        color: var(--w-ink);
-        font: inherit;
-        transition: border-color var(--w-fast) var(--w-ease);
-    }
-
-    .control::placeholder {
-        color: var(--w-soft);
-        opacity: 1;
-    }
-
-    .control:focus {
-        border-bottom-color: var(--w-brand);
-    }
-
-    .control[aria-invalid='true'] {
-        border-bottom-color: var(--w-out);
-    }
-
-    textarea.control {
-        min-height: 88px;
-        resize: vertical;
-    }
-
-    .select {
-        position: relative;
-    }
-
-    select.control {
-        appearance: none;
-        padding-right: 40px;
-        text-overflow: ellipsis;
-    }
-
-    .select :global(svg) {
-        position: absolute;
-        top: 50%;
-        right: 12px;
-        width: 18px;
-        height: 18px;
-        color: var(--w-soft);
-        pointer-events: none;
-        transform: translateY(-50%);
-    }
-
-    .error {
-        margin-top: 4px;
-        color: var(--w-out);
-        font-size: 13px;
-        line-height: 16px;
-    }
-
-    /* The amount, set in the dot-matrix face at display size. */
+    /* The amount: a pill bordered in the direction colour, a faint rosette
+       clipped at its right, and the figure in the narrow money face. */
     .amount {
+        position: relative;
         display: flex;
-        align-items: baseline;
-        gap: 12px;
-        padding: 8px 16px 12px;
-        border-bottom: var(--w-hair) solid var(--w-soft);
-        background: var(--w-sunken);
+        align-items: center;
+        gap: 10px;
+        height: 72px;
+        padding: 0 24px;
+        overflow: hidden;
+        border: 2px solid var(--w-ink);
+        border-radius: var(--w-radius-pill);
+        background: var(--w-sheet);
         color: var(--w-ink);
         transition: border-color var(--w-fast) var(--w-ease);
     }
 
     .amount.out {
+        border-color: var(--w-out);
         color: var(--w-out);
     }
 
     .amount.in {
+        border-color: var(--w-in);
         color: var(--w-in);
     }
 
-    .amount:focus-within {
-        border-bottom-color: var(--w-brand);
+    .amount.bad {
+        border-color: var(--w-out);
     }
 
-    .amount.bad {
-        border-bottom-color: var(--w-out);
+    .amount:has(input:focus-visible) {
+        outline: 2px solid var(--w-field-focus);
+        outline-offset: 2px;
+    }
+
+    .mark {
+        position: absolute;
+        top: 50%;
+        right: -34px;
+        width: 120px;
+        height: 120px;
+        opacity: 0.12;
+        pointer-events: none;
+        transform: translateY(-50%);
     }
 
     .rp {
+        position: relative;
         color: var(--w-soft);
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 700;
     }
 
     .amount input {
+        position: relative;
         flex: 1;
         min-width: 0;
         padding: 0;
         border: 0;
         background: none;
         color: inherit;
-        font-size: 48px;
-        line-height: 56px;
+        font-size: 40px;
+        line-height: 48px;
         text-align: right;
     }
 
@@ -554,12 +445,7 @@
         outline: none;
     }
 
-    .amount:has(input:focus-visible) {
-        outline: 2px solid var(--w-link);
-        outline-offset: 2px;
-    }
-
-    /* Items: the same heading as the other sheets, an ink rule under it. */
+    /* Items: the same heading as the other sheets, a rule under it. */
     .items {
         display: grid;
         gap: 8px;
@@ -570,7 +456,7 @@
         align-items: flex-end;
         justify-content: space-between;
         gap: 16px;
-        border-bottom: var(--w-hair) solid var(--w-ink);
+        border-bottom: var(--w-hair) solid var(--w-rule);
     }
 
     h2 {
@@ -587,7 +473,6 @@
         align-items: center;
         gap: 4px;
         min-height: var(--w-tap);
-        margin-bottom: -2px;
         padding: 0 4px;
         color: var(--w-link);
         font-weight: 600;
@@ -610,6 +495,7 @@
     }
 
     .heads {
+        padding-inline: 18px;
         color: var(--w-soft);
         font-size: 13px;
         line-height: 16px;
@@ -670,11 +556,11 @@
     @media (max-width: 1199.98px) and (min-width: 900px) {
         .grid {
             grid-template-columns: minmax(0, 1fr) 300px;
-            gap: 32px;
+            gap: 24px;
         }
     }
 
-    /* Phone: the fields first, Save and Cancel under them. */
+    /* Phone: everything stacks, the fields first, Save and Cancel under them. */
     @media (max-width: 899.98px) {
         .top {
             margin-bottom: 24px;
@@ -690,7 +576,11 @@
             grid-template-areas:
                 'main'
                 'margin';
-            gap: 32px;
+            gap: 24px;
+        }
+
+        .main {
+            padding: 20px 16px;
         }
     }
 
@@ -700,9 +590,8 @@
             gap: 24px;
         }
 
-        .amount input {
-            font-size: 40px;
-            line-height: 48px;
+        .amount {
+            padding: 0 20px;
         }
 
         .heads {
