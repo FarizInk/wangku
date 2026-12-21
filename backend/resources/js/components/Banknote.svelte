@@ -24,7 +24,7 @@
 
     <div class="main">
         <p class="kicker">{kicker}</p>
-        <p class="amount">
+        <p class="amount" style:--chars={split.number.length}>
             {#if split.unit}<small>{split.sign}{split.unit}</small>{/if}<span>{split.number}</span>
         </p>
         <p class="serial">{serial}</p>
@@ -50,6 +50,7 @@
         padding: 26px 32px;
         overflow: hidden;
         container-type: inline-size;
+        --room: 100cqi - 274px;
         border: 1px solid var(--w-cover-rule);
         border-radius: 24px;
         background: var(--w-cover);
@@ -94,7 +95,9 @@
 
     .amount {
         margin-top: 12px;
-        font-size: clamp(48px, 8.5cqi, 68px);
+        /* Shrinks to keep a long figure on one line: 52px for the unit, then
+           0.5em a character (digits and dots at this width and tracking). */
+        font-size: min(clamp(48px, 8.5cqi, 68px), (var(--room) - 52px) / (var(--chars) * 0.5));
         font-weight: 800;
         font-stretch: 78%;
         line-height: 1.1;
@@ -166,6 +169,7 @@
             grid-template-columns: minmax(0, 1fr);
             gap: 20px;
             padding: 22px 20px;
+            --room: 100cqi;
         }
 
         .side {

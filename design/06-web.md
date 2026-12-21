@@ -111,7 +111,8 @@ between the two. The main block holds:
 - the **kicker**: 13px / 700 caps, +0.14em, `cover-soft` ("Spent · December
   2026");
 - the **amount**: the server's label, `clamp(48px, 8.5cqi, 68px)` / 800 at
-  width 78%, with `Rp` split into a 26px unit;
+  width 78%, with `Rp` split into a 26px unit; a long figure shrinks to stay
+  on one line;
 - the **serial**: `WKU yyyy · mm · nnnn` (year, month, the month's entry
   count padded to four digits), 13px, +0.3em, `cover-soft`.
 
@@ -192,7 +193,8 @@ hue ("Uncategorized" takes the direction's chip and fill) on a `rule` track, as 
 The month title at the left page edge and, at the right, two 44px round
 buttons (prev, next; 1.5px `field-edge` border on `sheet`,
 hover border `ink`, disabled at half opacity with `aria-disabled`). The
-title is the page title (28px / 800, width 108%; 24px on phones). Links keep the scroll.
+title is the page title (28px / 800, width 108%; 24px on phones, 20px below
+360px). Links keep the scroll.
 
 ## Statement
 
@@ -203,7 +205,8 @@ entry type (`T extends StatementEntry`).
   ("N entries · amounts in Rp", Home adds "newest first").
 - **Rows:** 56px minimum, 24px side padding, hairline between rows, a
   hover fill of `ground`. Columns on desktop: Date (72px, `soft`, `.money`),
-  `Chip` (44px), Entry (title 600 over party · wallet in 13px `soft`),
+  `Chip` (44px), Entry (title 600 over category · party · wallet in
+  13px `soft`, less whatever already is the title),
   amount (`out` / `in`, signed "−" / "+", right-aligned), running balance
   (right-aligned; `out` when negative). Each row opens `/trx/{id}/edit`; the
   whole row is the link target.
@@ -218,12 +221,11 @@ entry type (`T extends StatementEntry`).
   - `byDay` drops the Date column and heads each day's rows with an `<h3>`
     day row carrying the entry's `dayLabel` ("Today", "Yesterday", "Thu, 5
     Nov 2026"), 13px / 600 caps `soft`.
-  - `detail(entry)` is the 13px `soft` text after the title (default party ·
-    wallet).
-  - `chip(entry)` gives the row's chip; the default is the OUT/IN direction
-    chip.
+  - The chip is the category's, or the OUT / IN direction chip without one.
   - `onremove(entry)` adds a trailing 44px delete button (Lucide `trash-2`
-    16px, `soft`; `out` on a `seg` fill on hover) above the row link.
+    16px, `soft`; `out` on a `seg` fill on hover) above the row link;
+    on phones the wallet leaves the detail line to make room for it, unless
+    the wallet is all the line holds.
   - `closing` renders only with the Date and Balance columns on and no
     delete column.
 

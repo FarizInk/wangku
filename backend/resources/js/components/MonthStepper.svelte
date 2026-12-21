@@ -89,4 +89,11 @@
             line-height: 28px;
         }
     }
+
+    /* "December 2026" beside both steps on a 320px screen. */
+    @media (max-width: 359.98px) {
+        h1 {
+            font-size: 20px;
+        }
+    }
 </style>

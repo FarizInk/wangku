@@ -20,8 +20,6 @@
         balance = true,
         byDay = false,
         editHref = (entry: T) => `/trx/${entry.id}/edit`,
-        detail = (entry: T) => 
-            [entry.category, entry.party, entry.wallet].filter((part) => part && part !== entry.title).join(' · '),
         onremove,
         note,
     }: {
@@ -33,7 +31,6 @@
         balance?: boolean;
         byDay?: boolean;
         editHref?: (entry: T) => string;
-        detail?: (entry: T) => string;
         onremove?: (entry: T) => void;
         note?: string;
     } = $props();
@@ -63,6 +60,9 @@
     const sign = (n: number | undefined) => ((n ?? 0) < 0 ? 'out' : '');
     const chipText = (entry: T) =>
         entry.category ? initials(entry.category) : entry.direction === 'out' ? 'OUT' : 'IN';
+    // Category and party, less whatever is already the title; the wallet follows.
+    const detail = (entry: T) =>
+        [entry.category, entry.party].filter((part) => part && part !== entry.title).join(' · ');
     const mark = (entry: T) => (entry.direction === 'out' ? '−' : '+');
 </script>
 
@@ -74,7 +74,9 @@
         {/if}
         <span class="chip"><Chip text={chipText(entry)} hue={entry.hue} direction={entry.direction} /></span>
         <a class="entry" href={editHref(entry)} use:inertia={{ href: editHref(entry) }}>
-            <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
+            <span class="title">{entry.title}</span>{#if more || entry.wallet}<span class="party"
+                    >{more}{#if entry.wallet}<span class:extra={!!more}>{more ? ' · ' : ''}{entry.wallet}</span>{/if}</span
+                >{/if}
         </a>
         <span class="amount money {entry.direction}"
             ><span class="sr-only">{entry.direction === 'out' ? 'Out' : 'In'} </span>{mark(entry)}{entry.amountLabel}</span
@@ -373,6 +375,11 @@
         .row.removable {
             grid-template-columns: 44px minmax(0, 1fr) auto 44px;
             padding-right: 4px;
+        }
+
+        /* The delete button takes the wallet's room; the store name matters more. */
+        .row.removable .extra {
+            display: none;
         }
 
         .row.dates {
