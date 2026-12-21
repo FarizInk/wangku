@@ -8,19 +8,19 @@
     class="chip"
     class:dir={hue === null}
     class:in={hue === null && direction === 'in'}
-    style:--hue={hue === null ? undefined : `var(--w-hue-${hue})`}
+    style:--hue={hue === null ? undefined : `var(--w-chip-${hue})`}
     aria-hidden="true">{text}</span
 >
 
 <style>
-    /* White text on the hue mixed with black: >= 4.5:1 (--w-chip-mix). */
+    /* White text; the fills are the same in both modes (--w-chip-N). */
     .chip {
         display: grid;
         place-items: center;
         width: 44px;
         height: 24px;
         border-radius: 12px;
-        background: color-mix(in srgb, var(--hue) var(--w-chip-mix), black);
+        background: color-mix(in srgb, var(--hue) 80%, black);
         color: var(--w-on-cover);
         font-size: 12px;
         font-weight: 800;

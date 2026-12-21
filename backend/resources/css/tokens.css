@@ -12,15 +12,13 @@
     --w-cover-soft: #c4b5f0;
     --w-cover-rule: #5b42a3;
     --w-ground: #f6f4fb;
-    --w-sheet: #fbfafe;
+    --w-sheet: #ffffff;
 
     /* text and rules */
     --w-ink: #1d1638;
     --w-soft: #5e5578;
     --w-rule: #d9d2ec;
     --w-bar: #c9bfe6;
-    /* legacy: Login still fills its inputs with it */
-    --w-sunken: #ece7f7;
 
     /* fields and pills (3.5:1 edge on the sheet, 3.3:1 on the ground) */
     --w-field-edge: #8a82a6;
@@ -44,17 +42,24 @@
     --w-link: #6d3fd4;
     --w-selection: #ddd2f8;
 
-    /* category chip fill: the hue mixed with black so white text is >= 4.5:1 */
-    --w-chip-mix: 80%;
-
-    /* category hues: emerald, sky, amber, rose, violet, teal, orange */
+    /* category hues: emerald, sky, amber, rose, violet, fuchsia, orange */
     --w-hue-0: #059669;
     --w-hue-1: #0284c7;
     --w-hue-2: #d97706;
     --w-hue-3: #e11d48;
     --w-hue-4: #7c3aed;
-    --w-hue-5: #0d9488;
+    --w-hue-5: #c026d3;
     --w-hue-6: #ea580c;
+
+    /* category chip fills, the same in both modes: a chip darkens them by a
+       fifth, which keeps its white text >= 4.5:1 */
+    --w-chip-0: #059669;
+    --w-chip-1: #0284c7;
+    --w-chip-2: #d97706;
+    --w-chip-3: #e11d48;
+    --w-chip-4: #7c3aed;
+    --w-chip-5: #c026d3;
+    --w-chip-6: #ea580c;
 
     /* type */
     --w-font: 'Archivo Variable', system-ui, sans-serif;
@@ -62,7 +67,6 @@
     /* form */
     --w-hair: 1px;
     --w-radius: 8px;
-    --w-radius-sheet: 4px;
     --w-radius-pill: 999px;
     --w-radius-panel: 24px;
     --w-tap: 44px;
@@ -95,11 +99,10 @@
     --w-soft: #a79fc0;
     --w-rule: #342b52;
     --w-bar: #4a3f72;
-    --w-sunken: #120e22;
 
     --w-field-edge: #7b719d;
     --w-field-focus: #b79cff;
-    --w-seg: #0f0b1c;
+    --w-seg: #2a2247;
     --w-on-cover: #ffffff;
     --w-button: #6d3fd4;
     --w-button-hover: #7c4fe0;
@@ -113,13 +116,12 @@
     --w-link: #b79cff;
     --w-selection: #4a3a85;
 
-    --w-chip-mix: 55%;
 
     --w-hue-0: #34d399;
     --w-hue-1: #38bdf8;
     --w-hue-2: #fbbf24;
     --w-hue-3: #fb7185;
     --w-hue-4: #a78bfa;
-    --w-hue-5: #2dd4bf;
+    --w-hue-5: #e879f9;
     --w-hue-6: #fb923c;
 }

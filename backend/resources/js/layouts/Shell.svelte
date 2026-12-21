@@ -175,6 +175,15 @@
         pointer-events: none;
     }
 
+    /* Arcs that read across the short band. */
+    .band::before {
+        background:
+            repeating-radial-gradient(circle at 30% 420%, transparent 0 6px, var(--w-cover-ink) 6px 7px),
+            repeating-radial-gradient(circle at 90% -260%, transparent 0 9px, var(--w-cover-ink) 9px 10px);
+        -webkit-mask: none;
+        mask: none;
+    }
+
     .rail {
         position: sticky;
         top: 0;

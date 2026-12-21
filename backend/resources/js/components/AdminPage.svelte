@@ -56,10 +56,10 @@
 
     h1 {
         font-size: 28px;
-        font-weight: 700;
-        font-stretch: 90%;
+        font-weight: 800;
+        font-stretch: 108%;
         line-height: 32px;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
     }
 
     header p {
@@ -207,7 +207,51 @@
         gap: 12px;
     }
 
+    .admin :global(.add .button) {
+        min-height: 48px;
+    }
+
     .admin :global(.add .field) {
         flex: 1 1 160px;
+    }
+
+    /* Phone: a row stacks, its name (and status) over its form. */
+    @media (max-width: 899.98px) {
+        .admin :global(table.rows) {
+            display: block;
+            min-width: 0;
+        }
+
+        .admin :global(table.rows thead) {
+            display: none;
+        }
+
+        .admin :global(table.rows tbody) {
+            display: block;
+        }
+
+        .admin :global(table.rows tr) {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            padding: 8px 12px 12px 20px;
+            border-top: var(--w-hair) solid var(--w-rule);
+        }
+
+        .admin :global(table.rows td) {
+            padding: 0;
+            border: 0;
+        }
+
+        .admin :global(table.rows td:nth-child(2)) {
+            grid-column: 1 / -1;
+            grid-row: 2;
+        }
+
+        .admin :global(table.rows td .field-input) {
+            flex: 1;
+            width: auto;
+            max-width: none;
+        }
     }
 </style>

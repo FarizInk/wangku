@@ -8,6 +8,7 @@
     import Paperclip from '@lucide/svelte/icons/paperclip';
     import Plus from '@lucide/svelte/icons/plus';
     import X from '@lucide/svelte/icons/x';
+    import { group, readAmount } from '../lib/amount';
     import type { SlipProps, TxItem, TxValues } from '../lib/types';
     import Button from './Button.svelte';
     import Rosette from './Rosette.svelte';
@@ -55,10 +56,16 @@
         if (!options.some((c) => c.id === f.kategori)) f.kategori = '';
     });
 
-    function digits(event: Event & { currentTarget: HTMLInputElement }) {
-        f.amount = event.currentTarget.value.replace(/\D/g, '');
-        event.currentTarget.value = f.amount;
+    type Typed = Event & { currentTarget: HTMLInputElement };
+
+    function typeAmount(event: Typed) {
+        f.amount = readAmount(event.currentTarget);
         manual = true;
+    }
+
+    function typeRow(row: Row, field: 'unit_price' | 'line_total', event: Typed) {
+        row[field] = readAmount(event.currentTarget);
+        resum();
     }
 
     function resum() {
@@ -135,8 +142,8 @@
                         autocomplete="off"
                         placeholder="0"
                         required
-                        value={f.amount}
-                        oninput={digits}
+                        value={group(f.amount)}
+                        oninput={typeAmount}
                         aria-invalid={errors.amount ? 'true' : undefined}
                         aria-describedby={errors.amount ? id('amount-error') : undefined}
                     />
@@ -259,8 +266,8 @@
                                 inputmode="numeric"
                                 placeholder="Price"
                                 aria-label="Item {index + 1} price"
-                                bind:value={row.unit_price}
-                                oninput={resum}
+                                value={group(row.unit_price)}
+                                oninput={(event) => typeRow(row, 'unit_price', event)}
                             />
                             <input
                                 class="field-input dense num sub"
@@ -268,8 +275,8 @@
                                 inputmode="numeric"
                                 placeholder="Subtotal"
                                 aria-label="Item {index + 1} subtotal"
-                                bind:value={row.line_total}
-                                oninput={resum}
+                                value={group(row.line_total)}
+                                oninput={(event) => typeRow(row, 'line_total', event)}
                             />
                             <button
                                 type="button"
@@ -288,7 +295,7 @@
             {#if failed}
                 <p class="alert" role="alert">
                     <CircleAlert strokeWidth={2} />
-                    <span><strong>Not saved.</strong> {notices || 'Fix the fields marked below.'}</span>
+                    <span><strong>Not saved.</strong> {notices || 'Fix the marked fields.'}</span>
                 </p>
             {/if}
             <div class="actions">
@@ -320,10 +327,10 @@
 
     h1 {
         font-size: 28px;
-        font-weight: 700;
-        font-stretch: 90%;
+        font-weight: 800;
+        font-stretch: 108%;
         line-height: 32px;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
     }
 
     .grid {
@@ -341,6 +348,7 @@
         gap: 24px;
         min-width: 0;
         padding: 28px;
+        border: var(--w-hair) solid var(--w-rule);
         border-radius: 18px;
         background: var(--w-sheet);
     }
@@ -461,14 +469,13 @@
 
     .items-head {
         display: flex;
-        align-items: flex-end;
+        align-items: center;
         justify-content: space-between;
         gap: 16px;
         border-bottom: var(--w-hair) solid var(--w-rule);
     }
 
     h2 {
-        padding-bottom: 8px;
         font-size: 13px;
         font-weight: 700;
         line-height: 16px;

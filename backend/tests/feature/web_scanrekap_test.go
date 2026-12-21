@@ -376,6 +376,9 @@ func TestRecapDefaultMonthAndUncategorized(t *testing.T) {
 		AssertProp("categoriesOut.0.share", 1).
 		AssertProp("closing.netLabel", "-Rp 500").
 		AssertProp("trend.5.amountLabel", "1k")
+
+	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 2106000, "2026-07-03" }))
+	client.Get("/rekap").AssertOK().AssertProp("trend.5.amountLabel", "2.107k")
 }
 
 // Names travel raw in the props; Svelte escapes them when it renders.

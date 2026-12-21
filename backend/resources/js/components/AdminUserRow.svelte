@@ -31,7 +31,7 @@
 </script>
 
 <tr>
-    <td class="who">
+    <td><div class="who">
         <span class="initial money" aria-hidden="true">{user.initial}</span>
         <span class="name">
             <strong>{user.username}</strong>
@@ -39,7 +39,7 @@
         </span>
         {#if user.admin}<span class="badge admin">admin</span>{/if}
         {#if !user.active}<span class="badge off">inactive</span>{/if}
-    </td>
+    </div></td>
     <td>
         <form onsubmit={reset}>
             <label class="sr-only" for="pw-{user.id}">New password for {user.username}</label>

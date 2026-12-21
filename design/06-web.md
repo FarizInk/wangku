@@ -39,7 +39,8 @@ Form rules (all pages):
   The banknote amount is the one display figure on a page; other money is
   15px `.money` (Archivo at width 90%, 700, tabular).
 - Money labels always come from the server (`rupiah.Format`); the client
-  never formats Rupiah. The banknote only moves the label's `Rp` into a small
+  never formats Rupiah, except amount inputs, which group digits as they are
+  typed (`lib/amount.ts`) and post them bare. The banknote only moves the label's `Rp` into a small
   unit.
 - Statement amounts read "− Rp 25.000" or "+ Rp …", with the direction word
   in a screen-reader-only span.
@@ -80,8 +81,8 @@ stores the explicit choice. The cover violet does not change between modes.
 ### Chip (`Chip.svelte`)
 
 A 44×24 pill carrying two letters (12px / 800, +0.04em, white). With a
-category it takes its hue slot (`hue` 0–6) mixed with black by
-`--w-chip-mix` (80% light, 55% dark) so white text keeps at least 4.5:1. With
+category it takes its slot's fill (`hue` 0–6, `--w-chip-N`, the same in both
+modes) darkened by a fifth so white text keeps at least 4.5:1. With
 no category it shows `OUT` or `IN` on `--w-out-fill` / `--w-in-fill`. Chips
 are decorative (`aria-hidden`); the name is always beside them. The two
 letters come from the category name (`initials`), the slot from the server
@@ -104,7 +105,8 @@ The violet panel at the top of Home and Recap: 24px radius, `cover` fill, a
 min height 216px, a faint rosette (`cover-soft` at 50%, masked out before the
 side figures). Two columns: the main block and a right-aligned side column
 (200–250px). When the panel is at least 1000px wide the rosette is whole
-(330px), the note's medallion, centred at 58% between the two. The main block holds:
+(184px, 70%), the note's medallion inside the inner frame, centred at 58%
+between the two. The main block holds:
 
 - the **kicker**: 13px / 700 caps, +0.14em, `cover-soft` ("Spent · December
   2026");
@@ -156,7 +158,8 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
 (`share` 0–1 of the largest, 0 when all are 0; `hue` 0–6, null for
 "Uncategorized"), `trend[]`. Each entry carries `category` and `hue` too.
 
-- **Top row (44px):** `MonthStepper` left, Record (primary `Button`) right.
+- **Top row (44px):** `MonthStepper`, then Record (primary `Button`) at the
+  right.
   On phones Record lives in the tab bar only.
 - **Banknote:** kicker "Spent · December 2026", the month's spending as the
   amount, the serial, and the side figures Received and Net (its caption is
@@ -171,7 +174,7 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
   closing line and the note "The balance runs from Rp 0 on the first of the
   month.".
 - **Trend strip:** "Six months of spending": six equal cells split by
-  hairlines, each a link to that month's recap — the "48k" figure (`.money`,
+  hairlines, each a link to that month's recap — the "48k" / "2.106k" figure (`.money`,
   13px), a 24px bar (16px on phones; `bar`, the selected month `brand`), the
   month label (13px, +0.08em; the selected one 800).
 - **Empty month:** "No entries this month yet." in the sheet, zero
@@ -186,9 +189,10 @@ hue ("Uncategorized" takes the direction's chip and fill) on a `rule` track, as 
 
 ### MonthStepper
 
-Two 44px round buttons (prev, next; 1.5px `field-edge` border on `sheet`,
-hover border `ink`, disabled at half opacity with `aria-disabled`) and the
-month title (28px / 700, width 90%; 24px on phones). Links keep the scroll.
+The month title at the left page edge and, at the right, two 44px round
+buttons (prev, next; 1.5px `field-edge` border on `sheet`,
+hover border `ink`, disabled at half opacity with `aria-disabled`). The
+title is the page title (28px / 800, width 108%; 24px on phones). Links keep the scroll.
 
 ## Statement
 
@@ -241,8 +245,8 @@ One column, max width 1312px, 24px apart (20 on phones):
 4. **Entries** (`Statement` with `balance={false} byDay onremove`): header
    "Entries" + "N entries · newest first · amounts in Rp"; columns Entry · Out
    / In; each row's chip is its category's (an entry with no category falls
-   back to OUT / IN); detail is the party unless it already titles the row,
-   else the category. Delete asks "Delete “…”? This can't be undone." in a
+   back to OUT / IN); detail is category · party · wallet, less whatever
+   already titles the row, as on Recap. Delete asks "Delete “…”? This can't be undone." in a
    `ConfirmDialog`, then posts `/trx/{id}/delete` by Inertia visit; the server
    redirects back to the same month with the toast "Entry deleted.". There is
    no closing line.
@@ -261,8 +265,8 @@ Edit adds `id`. Validation errors arrive in `errors.<field>` (`tanggal`,
 save redirects Home with the toast "Entry saved.". The scan page reuses
 `Slip` with its own `heading`.
 
-Page title 28px / 700 (24px on phones) over a 32px gap; then a two-column
-grid: the white form sheet (18px radius, 28px padding, fields 24px apart) and
+Page title 28px / 800 at width 108% (24px on phones) over a 32px gap; then a two-column
+grid: the white form sheet (hairline border, 18px radius, 28px padding, fields 24px apart) and
 a margin column (360px; 300px between 900 and 1200px).
 
 - **Form sheet:**
@@ -400,8 +404,8 @@ the shared panel styles.
   then hairline rows; `.card` is the same panel around a form; max content
   width 880px.
 - **Ledgers** are hairline tables (`table.rows`), 13px `soft` column heads,
-  15px body. Wide ledgers scroll sideways inside their own `.scroll` box at
-  390px, never the page. Category rows carry a `Chip`.
+  15px body. Below 900px each row stacks: the name (and status button) over
+  its full-width form. Category rows carry a `Chip`.
 - **Inline edit** (reset password, rename) uses 40px `.field-input.dense`
   pills — the one place below the 44px floor; their icon buttons are 44px
   round (`seg` fill on hover). Each row owns its own form, so a rejection
@@ -449,7 +453,9 @@ the shared panel styles.
 What ships differs from the rules above in these places. The code is the
 record; these are candidates for a later pass, not licences.
 
-- **More than seven categories share hues.** An eighth category in a direction
+- **More than seven categories share hues**, and income starts again at the
+  first slot (Salary and Food are both emerald; sign and colour of the amount
+  tell them apart). An eighth category in a direction
   wraps back to the first slot; the chip's letters and the name tell them
   apart.
 - **Two money widths.** `.money` uses width 90%, the banknote amount 78%.

@@ -29,10 +29,10 @@
         min-height: var(--w-tap);
         margin-bottom: 16px;
         font-size: 28px;
-        font-weight: 700;
-        font-stretch: 90%;
+        font-weight: 800;
+        font-stretch: 108%;
         line-height: 32px;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
     }
 
     .panel {

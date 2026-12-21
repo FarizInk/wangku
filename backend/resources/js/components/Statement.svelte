@@ -20,7 +20,8 @@
         balance = true,
         byDay = false,
         editHref = (entry: T) => `/trx/${entry.id}/edit`,
-        detail = (entry: T) => [entry.category !== entry.title && entry.category, entry.party, entry.wallet].filter(Boolean).join(' · '),
+        detail = (entry: T) => 
+            [entry.category, entry.party, entry.wallet].filter((part) => part && part !== entry.title).join(' · '),
         onremove,
         note,
     }: {
@@ -76,7 +77,7 @@
             <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
         </a>
         <span class="amount money {entry.direction}"
-            ><span class="sr-only">{entry.direction === 'out' ? 'Out' : 'In'} </span>{mark(entry)} {entry.amountLabel}</span
+            ><span class="sr-only">{entry.direction === 'out' ? 'Out' : 'In'} </span>{mark(entry)}{entry.amountLabel}</span
         >
         {#if balance}
             <span class="bal money {sign(entry.balance)}"
@@ -346,6 +347,14 @@
 
     /* Phone: chip, title and amount; date and balance on a second line. */
     @media (max-width: 899.98px) {
+        .title {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            white-space: normal;
+        }
+
         header {
             padding: 16px 16px 12px;
         }

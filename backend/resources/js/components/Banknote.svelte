@@ -152,8 +152,9 @@
             top: 50%;
             right: auto;
             left: 58%;
-            width: 330px;
-            height: 330px;
+            width: 184px;
+            height: 184px;
+            opacity: 0.7;
             transform: translate(-50%, -50%);
             mask-image: none;
         }

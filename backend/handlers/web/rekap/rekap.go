@@ -5,7 +5,6 @@ package rekap
 
 import (
 	"math"
-	"strconv"
 	"strings"
 
 	"go.laravel.com/date"
@@ -194,7 +193,7 @@ func trend(month string, spent [6]int64) []Bar {
 			Selected: m == month,
 		}
 		if s > 0 {
-			bars[i].AmountLabel = strconv.FormatInt(jsRound(float64(s)/1000), 10) + "k"
+			bars[i].AmountLabel = strings.TrimPrefix(rupiah.Format(jsRound(float64(s)/1000)), "Rp ") + "k"
 		}
 	}
 

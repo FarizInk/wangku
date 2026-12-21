@@ -272,7 +272,7 @@ type StatementPage struct {
 // Statement lists the user's live transactions of month (YYYY-MM) oldest
 // first, each with the running balance (income adds, spending subtracts)
 // starting from zero at the month's first line. A line without a title takes
-// its category's name, else "Untitled".
+// its party, else its category's name, else "Untitled".
 func Statement(ctx context.Context, userID, month string) (StatementPage, error) {
 	rows, err := inMonth(userID, month).OrderBy("tanggal").OrderBy("created_at").Get(ctx)
 	if err != nil {
@@ -307,6 +307,9 @@ func Statement(ctx context.Context, userID, month string) (StatementPage, error)
 	for _, row := range rows {
 		kategoriID := str(row.KategoriID)
 		title := str(row.Title)
+		if title == "" {
+			title = str(row.Pihak)
+		}
 		if title == "" {
 			title = names[kategoriID]
 		}

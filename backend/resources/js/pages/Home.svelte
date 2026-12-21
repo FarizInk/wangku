@@ -19,14 +19,6 @@
         `${count === 0 ? 'No entries' : count === 1 ? '1 entry' : `${count} entries`} · newest first · amounts in Rp`,
     );
 
-    // Under the title: the party, unless it already names the row; else the
-    // category, unless it does.
-    function detail({ party, title, category }: HomeEntry): string {
-        if (party && party !== title) return party;
-
-        return category !== title ? category : '';
-    }
-
     // The entry whose delete is waiting for a yes in the dialog.
     let pending: HomeEntry | null = $state(null);
     let confirming = $state(false);
@@ -69,7 +61,6 @@
         empty="No entries this month yet."
         balance={false}
         byDay
-        {detail}
         onremove={ask}
     />
 </div>

@@ -18,6 +18,7 @@
 </script>
 
 <div class="stepper">
+    <h1>{label}</h1>
     {#if prev}
         <Link class="step" href={href(prev)} aria-label="Previous month" preserveScroll>
             <ChevronLeft strokeWidth={2} />
@@ -32,13 +33,13 @@
     {:else}
         <span class="step" aria-disabled="true"><ChevronRight strokeWidth={2} /></span>
     {/if}
-    <h1>{label}</h1>
 </div>
 
 <style>
     .stepper {
         display: flex;
         align-items: center;
+        flex: 1;
         gap: 8px;
         min-width: 0;
     }
@@ -71,13 +72,13 @@
     }
 
     h1 {
-        margin-left: 8px;
+        margin-right: auto;
         overflow: hidden;
         font-size: 28px;
-        font-weight: 700;
-        font-stretch: 90%;
+        font-weight: 800;
+        font-stretch: 108%;
         line-height: 32px;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
         white-space: nowrap;
         text-overflow: ellipsis;
     }

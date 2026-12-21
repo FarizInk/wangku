@@ -98,7 +98,7 @@
         justify-content: space-between;
         gap: 16px;
         min-height: var(--w-tap);
-        margin-bottom: 20px;
+        margin-bottom: 24px;
     }
 
     .grid {
@@ -224,7 +224,7 @@
     /* Phone: one list under the other. */
     @media (max-width: 899.98px) {
         .top {
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
 
         /* The bottom nav carries Record on phones. */

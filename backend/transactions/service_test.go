@@ -536,19 +536,24 @@ func TestStatementSkipsDeletedAndOtherMonthsAndUsers(t *testing.T) {
 	}
 }
 
-func TestStatementTitleFallsBackToCategoryThenUntitled(t *testing.T) {
+func TestStatementTitleFallsBackToPartyThenCategoryThenUntitled(t *testing.T) {
 	client := tests.New(t)
 	ctx, budi := client.Context(), client.Create(factories.User)
 	food := client.Create(factories.Category, func(c *models.Category) { c.Nama, c.Arah = "Food", "out" })
-	upsert(t, ctx, budi.ID, mkTx("a", func(in *transactions.Input) { in.Tanggal, in.Title, in.KategoriID = "2026-12-01", nil, &food.ID }))
-	upsert(t, ctx, budi.ID, mkTx("b", func(in *transactions.Input) { in.Tanggal, in.Title = "2026-12-02", nil }))
+	upsert(t, ctx, budi.ID, mkTx("a", func(in *transactions.Input) {
+		in.Tanggal, in.Title, in.Pihak, in.KategoriID = "2026-12-01", nil, nil, &food.ID
+	}))
+	upsert(t, ctx, budi.ID, mkTx("b", func(in *transactions.Input) { in.Tanggal, in.Title, in.Pihak = "2026-12-02", nil, nil }))
 	upsert(t, ctx, budi.ID, mkTx("c", func(in *transactions.Input) { in.Tanggal, in.Title = "2026-12-03", ptr("Lunch") }))
+	upsert(t, ctx, budi.ID, mkTx("d", func(in *transactions.Input) {
+		in.Tanggal, in.Title, in.Pihak, in.KategoriID = "2026-12-04", nil, ptr("Warteg"), &food.ID
+	}))
 
 	page, err := transactions.Statement(ctx, budi.ID, "2026-12")
-	if err != nil || len(page.Entries) != 3 {
+	if err != nil || len(page.Entries) != 4 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
-	if page.Entries[0].Title != "Food" || page.Entries[1].Title != "Untitled" || page.Entries[2].Title != "Lunch" {
+	if page.Entries[0].Title != "Food" || page.Entries[1].Title != "Untitled" || page.Entries[2].Title != "Lunch" || page.Entries[3].Title != "Warteg" {
 		t.Fatalf("titles = %+v", page.Entries)
 	}
 }

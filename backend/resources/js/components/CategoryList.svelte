@@ -47,7 +47,7 @@
     }
 
     h2 {
-        padding: 20px 20px 12px;
+        padding: 20px 24px 12px;
         font-size: 13px;
         font-weight: 700;
         line-height: 16px;
@@ -60,7 +60,7 @@
         grid-template-columns: 44px minmax(0, 1fr) auto;
         gap: 8px 12px;
         align-items: center;
-        padding: 12px 20px;
+        padding: 12px 24px;
         border-top: var(--w-hair) solid var(--w-rule);
     }
 
@@ -95,8 +95,19 @@
     }
 
     .empty {
-        padding: 12px 20px 16px;
+        padding: 12px 24px 16px;
         border-top: var(--w-hair) solid var(--w-rule);
         color: var(--w-soft);
+    }
+
+    @media (max-width: 899.98px) {
+        h2 {
+            padding: 16px 16px 12px;
+        }
+
+        li,
+        .empty {
+            padding-inline: 16px;
+        }
     }
 </style>
