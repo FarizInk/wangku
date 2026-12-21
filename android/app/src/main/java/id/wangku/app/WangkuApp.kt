@@ -13,6 +13,7 @@ import id.wangku.app.data.remote.ApiClient
 import id.wangku.app.data.remote.ApiService
 import id.wangku.app.data.remote.TokenStore
 import id.wangku.app.data.remote.TxJson
+import id.wangku.app.data.remote.photoPart
 import id.wangku.app.data.sync.SyncEngine
 import id.wangku.app.data.sync.SyncWorkerRunner
 import id.wangku.app.ui.theme.ThemeController
@@ -56,6 +57,8 @@ class WangkuApp : Application() {
             syncDao = db.syncDao(),
             adapterFactory = { ApiClient.txAdapter },
             signedIn = { tokenStore.token != null },
+            // /api/scan is the server's one photo upload; its draft is ignored here
+            uploadPhoto = { file -> api.scan(photoPart(file)).photoId.ifEmpty { error("no photo id") } },
         )
         SyncWorkerRunner.schedulePeriodic(this)
     }

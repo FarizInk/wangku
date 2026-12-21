@@ -37,6 +37,7 @@ class SignedOutSyncTest {
         syncDao = failingDao<SyncDao>(),
         adapterFactory = { ApiClient.txAdapter },
         signedIn = signedIn,
+        uploadPhoto = { "unused" },
     )
 
     @Test

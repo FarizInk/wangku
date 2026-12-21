@@ -18,7 +18,7 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 
 /** Test fake over ApiService with call counters — no network, no mocking lib. */
-class FakeApiForTests : ApiService {
+open class FakeApiForTests : ApiService {
 
     var loginCalls = 0
     var pullCalls = 0

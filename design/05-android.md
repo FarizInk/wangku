@@ -55,6 +55,11 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
 - **Buttons** → `GalaxyButton(primary/secondary/ghost)` height 44dp,
   `RoundedCornerShape(16.dp)`; press feedback: `scale(.99f)` animated with
   Galaxy ease. No default Material ripples on pill/ghost.
+- **Top bar** (brand, Settings): the app draws edge to edge, so the bar adds
+  `statusBarsPadding()` and starts below the status bar.
+- **Receipt photo** (editor): "Attach photo" opens the system photo picker;
+  with a photo the label reads "Receipt photo attached" and the button
+  "Replace photo".
 - **FAB** → `FloatingActionButton(shape = RoundedCornerShape(20.dp))`,
   containerColor brand, glow via `shadow(elevation, shape, ambientColor =
   nebula600, spotColor = nebula600)`.

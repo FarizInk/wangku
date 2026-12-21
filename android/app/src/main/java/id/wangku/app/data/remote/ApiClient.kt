@@ -1,7 +1,9 @@
 package id.wangku.app.data.remote
 
 import okhttp3.MultipartBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -50,6 +52,10 @@ interface ApiService {
     suspend fun photo(@Path("id") id: String): ResponseBody
 }
 
+/** The multipart field /api/scan reads. */
+fun photoPart(file: java.io.File): MultipartBody.Part =
+    MultipartBody.Part.createFormData("photo", file.name, file.asRequestBody("image/jpeg".toMediaType()))
+
 object ApiClient {
 
     /** Moshi shared instance — PushOp union via its factory. */
@@ -62,6 +68,8 @@ object ApiClient {
     fun okHttp(tokenProvider: () -> String?): OkHttpClient =
         OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(tokenProvider))
+            // /api/scan answers after up to two 25s AI reads (backend/scan)
+            .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
             .build()
 
     fun create(baseUrl: String, client: OkHttpClient): ApiService =

@@ -7,13 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -47,12 +46,11 @@ import id.wangku.app.data.local.observeSummary
 import id.wangku.app.ui.theme.LocalGalaxy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.wangku.app.domain.toDomain
 
 /**
- * Bottom nav (design/04 Android branch): Home / Recap / Scan + FAB Add.
+ * Bottom nav (design/04 Android branch): Home / Recap / Scan (Home draws its own Add FAB).
  * Route containers wire the manual DI graph to ViewModels in one place.
  */
 @Composable
@@ -105,21 +103,10 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
                 }
             }
         },
-        floatingActionButton = {
-            // FAB only on Home — the editor owns the bottom edge with its Save button
-            if (currentRoute == "home") {
-                ExtendedFloatingActionButton(
-                    onClick = { nav.navigate("editor/new") },
-                    containerColor = galaxy.brand,
-                    contentColor = androidx.compose.ui.graphics.Color.White,
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add transaction")
-                }
-            }
-        },
         topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                // edge to edge: the bar starts below the status bar
+                modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Wangku", modifier = Modifier.padding(16.dp), color = galaxy.brand)
@@ -190,39 +177,31 @@ fun RecapRoute(app: WangkuApp) {
 @Composable
 fun ScanRoute(app: WangkuApp, nav: NavHostController) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val pipeline = remember {
-        id.wangku.app.data.photo.PhotoPipeline(context) { file ->
-            val body = okhttp3.MultipartBody.Part.createFormData(
-                "photo",
-                file.name,
-                okhttp3.RequestBody.create(
-                    "image/jpeg".toMediaTypeOrNull()!!,
-                    file.readBytes(),
-                ),
-            )
-            app.api.scan(body).photoId
-        }
-    }
+    val pipeline = remember { id.wangku.app.data.photo.PhotoPipeline(context) }
     val viewModel = remember { id.wangku.app.ui.scan.ScanViewModel(app.api, pipeline) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     id.wangku.app.ui.scan.ScanScreen(
         state = state,
         onCapture = { file -> viewModel.onCaptured(file) },
-        onFallback = { photoPath -> nav.navigate("editor/scan-fallback/" + java.net.URLEncoder.encode(photoPath, "UTF-8")) },
+        onFallback = { photoPath -> nav.navigate(editorRoute("scan-fallback/$photoPath")) },
     )
     // navigate to the editor once a scan result lands
     androidx.compose.runtime.LaunchedEffect(state) {
         val s = state
         if (s is id.wangku.app.ui.scan.ScanUiState.Done) {
-            val draftJson = java.net.URLEncoder.encode(
-                Json.moshi.adapter(id.wangku.app.data.remote.ScanResponse::class.java).toJson(s.result.response),
-                "UTF-8",
-            )
-            nav.navigate("editor/scan-" + draftJson)
+            val draftJson =
+                Json.moshi.adapter(id.wangku.app.data.remote.ScanResponse::class.java).toJson(s.result.response)
+            nav.navigate(editorRoute("scan-$draftJson"))
         }
     }
 }
+
+/**
+ * The editor's route: the whole argument is one encoded path segment, which
+ * navigation decodes once — a "/" or "%" in it would otherwise not match.
+ */
+private fun editorRoute(modeArg: String) = "editor/" + android.net.Uri.encode(modeArg)
 
 private object Json {
     val moshi = id.wangku.app.data.remote.ApiClient.moshi
@@ -257,10 +236,10 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
                     metodeBayar = null, items = emptyList(),
                 ),
                 photoId = null,
-                photoLocalPath = java.net.URLDecoder.decode(modeArg.removePrefix("scan-fallback/"), "UTF-8"),
+                photoLocalPath = modeArg.removePrefix("scan-fallback/"),
             )
             modeArg.startsWith("scan-") -> {
-                val json = java.net.URLDecoder.decode(modeArg.removePrefix("scan-"), "UTF-8")
+                val json = modeArg.removePrefix("scan-")
                 val parsed = Json.moshi
                     .adapter(id.wangku.app.data.remote.ScanResponse::class.java)
                     .fromJson(json)
@@ -299,6 +278,14 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
             )
         },
     )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pipeline = remember { id.wangku.app.data.photo.PhotoPipeline(context) }
+    // the system photo picker: no storage permission needed
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) model.attachPhoto { pipeline.storeJpeg(uri).absolutePath }
+    }
     EditorScreen(
         viewModel = model,
         title = when (mode) {
@@ -320,6 +307,12 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
             }
         },
         canDelete = mode is EditorMode.Edit,
-        onPickPhoto = { },
+        onPickPhoto = {
+            pickPhoto.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                ),
+            )
+        },
     )
 }

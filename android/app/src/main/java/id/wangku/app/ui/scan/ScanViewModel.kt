@@ -5,12 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.wangku.app.data.photo.PhotoPipeline
 import id.wangku.app.data.remote.ApiService
-import id.wangku.app.data.remote.ScanResponse
+import id.wangku.app.data.remote.photoPart
 import id.wangku.app.ScanResultBundle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 sealed interface ScanUiState {
     data object Capturing : ScanUiState
@@ -34,13 +33,8 @@ class ScanViewModel(
             var compressed: java.io.File? = null
             try {
                 compressed = pipeline.storeJpeg(android.net.Uri.fromFile(file))
-                val body = okhttp3.MultipartBody.Part.createFormData(
-                    "photo",
-                    compressed.name,
-                    okhttp3.RequestBody.create("image/jpeg".toMediaTypeOrNull(), compressed),
-                )
                 val result = try {
-                    api.scan(body)
+                    api.scan(photoPart(compressed))
                 } catch (e: retrofit2.HttpException) {
                     fail(listOf("Server error (${e.code()})"), compressed)
                     return@launch

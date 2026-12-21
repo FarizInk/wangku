@@ -109,6 +109,22 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Attaches the photo [store] writes to disk; the next sync uploads it. It
+     * replaces a photo the record already has.
+     */
+    fun attachPhoto(store: suspend () -> String) {
+        viewModelScope.launch {
+            try {
+                val path = store()
+                update { it.copy(photo = null, localPhotoPath = path) }
+                _state.value = _state.value.copy(errorMessage = null)
+            } catch (_: java.io.IOException) {
+                _state.value = _state.value.copy(errorMessage = "That photo can't be read. Pick another one.")
+            }
+        }
+    }
+
     fun autoAmountFromItems(items: List<ItemRecord>) {
         if (_state.value.manualAmount) return
         val total = AutoSum.recompute(items, manual = false) ?: return

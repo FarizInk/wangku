@@ -38,4 +38,11 @@ class PhotoCompressorTest {
         val bytes = PhotoCompressor.toJpeg(big, quality = 70)
         assertTrue("encoded ${bytes.size} bytes", bytes.size < 1_000_000)
     }
+
+    @Test
+    fun `sampling never decodes below the target side`() {
+        assertEquals(1, PhotoCompressor.sampleSize(3000))
+        assertEquals(2, PhotoCompressor.sampleSize(4000))
+        assertEquals(4, PhotoCompressor.sampleSize(8160))
+    }
 }

@@ -11,9 +11,15 @@ import id.wangku.app.data.remote.ApiService
 import id.wangku.app.data.remote.PushOp
 import id.wangku.app.data.remote.PushRequest
 import id.wangku.app.data.remote.TxJson
+import id.wangku.app.data.local.getWithItems
+import id.wangku.app.data.local.toEntity
+import id.wangku.app.data.local.toRecord
+import id.wangku.app.domain.TxFactory
 import com.squareup.moshi.JsonAdapter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
 
 private const val EPOCH_SINCE = "1970-01-01T00:00:00.000Z"
 private const val PULL_PAGE = 500
@@ -37,7 +43,8 @@ object OutboxWriter {
 
 /**
  * The sync engine: push the outbox first, then pull the delta and merge
- * (LWW, tie ⇒ server; see Merge.kt).
+ * (LWW, tie ⇒ server; see Merge.kt). Receipt photos follow: each is uploaded
+ * once its record is on the server, and the record pushed again with its id.
  */
 class SyncEngine(
     private val api: () -> ApiService,
@@ -47,6 +54,8 @@ class SyncEngine(
     private val adapterFactory: () -> JsonAdapter<TxJson>,
     /** False while signed out: a sync then would only earn a 401. */
     private val signedIn: () -> Boolean = { true },
+    /** Uploads a receipt JPEG and returns the server's photo id. */
+    private val uploadPhoto: suspend (File) -> String,
 ) {
 
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -62,23 +71,11 @@ class SyncEngine(
         _state.value = SyncState.Syncing
         return try {
             pushOutbox()
-            val adapter = adapterFactory()
-            var since = syncDao.getServerTime() ?: EPOCH_SINCE
-            var applied = 0
-            var serverTime: String? = null
-            // the API caps one pull at 500 rows — keep pulling until the page
-            // comes back short, then persist the latest cursor
-            while (true) {
-                val response = api().pull(since = since)
-                for (serverTx in response.transactions) {
-                    if (applyPulled(serverTx)) applied++
-                }
-                val more = response.transactions.size >= PULL_PAGE
-                serverTime = response.serverTime
-                if (!more) break
-                since = response.transactions.last().updatedAt
+            var applied = pullChanges()
+            if (uploadPendingPhotos()) {
+                pushOutbox()
+                applied += pullChanges()
             }
-            syncDao.setServerTime(serverTime ?: since)
             val state = SyncState.Done(applied)
             _state.value = state
             state
@@ -88,6 +85,56 @@ class SyncEngine(
             _state.value = state
             state
         }
+    }
+
+    /** Pulls the delta since the last sync; returns how many rows were applied. */
+    private suspend fun pullChanges(): Int {
+        var since = syncDao.getServerTime() ?: EPOCH_SINCE
+        var applied = 0
+        // the API caps one pull at 500 rows — keep pulling until the page
+        // comes back short, then persist the latest cursor
+        while (true) {
+            val response = api().pull(since = since)
+            for (serverTx in response.transactions) {
+                if (applyPulled(serverTx)) applied++
+            }
+            if (response.transactions.size < PULL_PAGE) {
+                syncDao.setServerTime(response.serverTime)
+                return applied
+            }
+            since = response.transactions.last().updatedAt
+        }
+    }
+
+    /**
+     * Uploads the photos still on the device and queues their records with the
+     * photo's id; true when any was queued. A failed upload keeps the file for
+     * the next sync and never fails this one: the record itself is safe.
+     */
+    private suspend fun uploadPendingPhotos(): Boolean {
+        var queued = false
+        for (row in txs.pendingPhotoUploads()) {
+            val path = row.localPhotoPath ?: continue
+            val file = File(path)
+            if (!file.exists()) continue
+            try {
+                val photoId = uploadPhoto(file)
+                // the user may have edited, deleted or re-attached meanwhile
+                val (latest, items) = txs.getWithItems(row.id) ?: continue
+                if (latest.deleted || latest.localPhotoPath != path) continue
+                val record = latest.toRecord(items).copy(photo = photoId, localPhotoPath = null)
+                val wire = TxFactory.buildTxInput(record)
+                txs.putWithItems(record.copy(updatedAt = wire.updatedAt, needsPush = true).toEntity(), items)
+                outbox.put(OutboxWriter.entry("upsert", adapterFactory().toJson(wire), row.id))
+                file.delete()
+                queued = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("WangkuSync", "photo upload failed for ${row.id}", e)
+            }
+        }
+        return queued
     }
 
     /** Applies one pulled row under the LWW rule; true when the row was applied. */
@@ -100,7 +147,9 @@ class SyncEngine(
         val decision = decide(local, server, isQueued = local?.needsPush == true, serverDeleted = serverTx.deleted)
         return when (decision) {
             SyncAction.ApplyServer -> {
-                txs.putWithItems(toEntity(serverTx), serverTx.items.map {
+                // a photo still waiting to upload is known only to this device
+                val waiting = localRow?.localPhotoPath.takeIf { serverTx.photo == null }
+                txs.putWithItems(toEntity(serverTx, waiting), serverTx.items.map {
                     id.wangku.app.domain.ItemRecord(it.nama, it.qty, it.unitPrice, it.lineTotal)
                 })
                 txs.markSynced(serverTx.id, serverTx.updatedAt)
@@ -148,7 +197,7 @@ class SyncEngine(
         }
     }
 
-    private fun toEntity(tx: TxJson) = TransactionEntity(
+    private fun toEntity(tx: TxJson, localPhotoPath: String?) = TransactionEntity(
         id = tx.id,
         arah = tx.arah,
         tanggal = tx.tanggal,
@@ -159,7 +208,7 @@ class SyncEngine(
         dompet = tx.dompet,
         catatan = tx.catatan,
         photo = tx.photo,
-        localPhotoPath = null,
+        localPhotoPath = localPhotoPath,
         source = tx.source,
         needsPush = false,
         deleted = tx.deleted,

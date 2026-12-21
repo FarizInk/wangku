@@ -11,7 +11,7 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Dev server: run the backend (`cd backend && bun run dev`); from the emulator its address is `http://10.0.2.2:3000/` (the default). A logged-in user can change the server address in **Settings → Server address**; it is stored encrypted on-device.
+Dev server: run the backend (`cd backend && docker compose up`); from the emulator its address is `http://10.0.2.2:3000/` (the default). A logged-in user can change the server address in **Settings → Server address**; it is stored encrypted on-device.
 
 ## Release APK (distribution)
 
@@ -79,4 +79,4 @@ Manual DI (no framework): `WangkuApp` builds the graph; routes in `AppScaffold.k
 - Push before pull; outbox ops batched ≤ 500; `applied` ops leave, failures requeue.
 - Pull delta `since = serverTime`; merge per row is `updated_at` comparison with the server winning ties (`>=`) — see `Merge.kt` + `SyncLwwTest`.
 - Deleted rows arrive as tombstones and overwrite locally (drops queued ops for that id).
-- Photos travel separately: a record saves locally with `photo = null` + a local JPEG; the pipeline uploads after push and patches `photo = photoId`, deleting the temp file only on success.
+- Photos travel separately: a record saves locally with `photo = null` + a local JPEG; `SyncEngine` uploads it (`/api/scan`) after push and pull, then pushes the record again with `photo = photoId`, deleting the temp file only on success. A failed upload waits for the next sync.

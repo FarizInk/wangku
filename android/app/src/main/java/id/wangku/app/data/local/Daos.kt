@@ -36,7 +36,7 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE needsPush = 1")
     suspend fun pendingOps(): List<TransactionEntity>
 
-    @Query("SELECT * FROM transactions WHERE localPhotoPath IS NOT NULL AND needsPush = 1")
+    @Query("SELECT * FROM transactions WHERE localPhotoPath IS NOT NULL AND deleted = 0")
     suspend fun pendingPhotoUploads(): List<TransactionEntity>
 
     @Upsert
@@ -47,9 +47,6 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET deleted = 1, needsPush = 1, updatedAt = :updatedAt WHERE id = :id")
     suspend fun softDeleteLocal(id: String, updatedAt: String)
-
-    @Query("UPDATE transactions SET photo = :photoId, localPhotoPath = NULL WHERE id = :id")
-    suspend fun attachPhoto(id: String, photoId: String)
 
     @Query("SELECT * FROM items WHERE transactionId = :txId ORDER BY sort")
     suspend fun itemsFor(txId: String): List<ItemEntity>

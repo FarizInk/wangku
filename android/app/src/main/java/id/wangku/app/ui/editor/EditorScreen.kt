@@ -138,13 +138,14 @@ fun EditorScreen(
             },
         )
 
+        val hasPhoto = state.record?.photo != null || state.record?.localPhotoPath != null
         Text(
-            "Receipt photo",
+            if (hasPhoto) "Receipt photo attached" else "Receipt photo",
             style = MaterialTheme.typography.bodyMedium,
             color = galaxy.soft,
         )
         GalaxyButton(
-            text = if (viewModel.record()?.photo != null || viewModel.record()?.localPhotoPath != null) "Photo attached" else "Attach photo",
+            text = if (hasPhoto) "Replace photo" else "Attach photo",
             onClick = onPickPhoto,
             variant = GalaxyButtonVariant.Secondary,
         )
