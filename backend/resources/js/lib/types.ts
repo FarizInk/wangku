@@ -22,6 +22,10 @@ export type Entry = {
     title: string;
     party: string;
     wallet: string;
+    /** Empty without a category; `hue` is then null. */
+    category: string;
+    /** Hue slot 0–6, mapped to --w-hue-N. */
+    hue: number | null;
     direction: Direction;
     amount: number;
     amountLabel: string;
@@ -44,8 +48,8 @@ export type Category = {
     totalLabel: string;
     /** 0–1 of the largest category; 0 when every total is 0. */
     share: number;
-    /** Hue slot 0–6, mapped to --w-hue-N. */
-    hue: number;
+    /** Hue slot 0–6, mapped to --w-hue-N; null for "Uncategorized". */
+    hue: number | null;
 };
 
 export type TrendBar = {
@@ -81,7 +85,6 @@ export type MonthTotals = Closing;
 
 export type HomeEntry = Omit<Entry, 'balance' | 'balanceLabel'> & {
     dayLabel: string;
-    category: string;
 };
 
 export type HomeProps = SharedProps & {

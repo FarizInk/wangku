@@ -81,8 +81,8 @@
         </div>
 
         <aside class="margin" aria-label="Month summary">
-            <CategoryList heading="Where it went" items={props.categoriesOut} empty="No expenses yet." />
-            <CategoryList heading="Where it came from" items={props.categoriesIn} empty="No income yet." />
+            <CategoryList heading="Where it went" items={props.categoriesOut} empty="No expenses yet." direction="out" />
+            <CategoryList heading="Where it came from" items={props.categoriesIn} empty="No income yet." direction="in" />
         </aside>
     </div>
 </div>
@@ -204,14 +204,24 @@
         font-weight: 800;
     }
 
-    @media (max-width: 1199.98px) and (min-width: 900px) {
+    /* Beside the sidebar there is no room for the margin column: its lists
+       sit side by side above the statement. */
+    @media (max-width: 1199.98px) {
         .grid {
-            grid-template-columns: minmax(0, 1fr) 300px;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas:
+                'margin'
+                'main';
             gap: 32px;
+        }
+
+        .margin {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
         }
     }
 
-    /* Phone: the margin column comes first. */
+    /* Phone: one list under the other. */
     @media (max-width: 899.98px) {
         .top {
             margin-bottom: 24px;
@@ -222,12 +232,12 @@
             display: none;
         }
 
-        .grid {
+        .margin {
             grid-template-columns: minmax(0, 1fr);
-            grid-template-areas:
-                'margin'
-                'main';
-            gap: 32px;
+        }
+
+        .trend h2 {
+            padding: 16px 16px 12px;
         }
 
         .main {
@@ -243,6 +253,5 @@
             height: 48px;
             width: 16px;
         }
-
     }
 </style>

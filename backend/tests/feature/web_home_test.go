@@ -172,7 +172,7 @@ func TestHomeRowFallsBackToUntitledAndShowsSubtitle(t *testing.T) {
 		AssertProp("entries.1.direction", "out")
 	res.AssertProp("entries.0", map[string]any{
 		"id": res.Prop[string]("entries.0.id"), "date": "2026-11-05", "dateLabel": "05.11", "dayLabel": "Thu, 5 Nov 2026",
-		"title": "Gaji", "party": "PT Maju", "wallet": "Tunai", "category": "", "direction": "in",
+		"title": "Gaji", "party": "PT Maju", "wallet": "Tunai", "category": "", "hue": nil, "direction": "in",
 		"amount": 7500000, "amountLabel": "Rp 7.500.000",
 	})
 }

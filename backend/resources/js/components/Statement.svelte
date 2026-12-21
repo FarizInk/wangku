@@ -2,14 +2,15 @@
     import { inertia } from '@inertiajs/svelte';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import type { Closing, StatementEntry } from '../lib/types';
+    import { initials } from '../lib/banknote';
     import Chip from './Chip.svelte';
 
     // A list of dated rows on a white panel: date, chip, title with detail,
     // signed amount and (Recap) the running balance, with an optional closing
     // line. Variants: `balance={false}` drops the Balance; `byDay` heads each
     // day's rows with its dayLabel instead of a Date column; `onremove` adds a
-    // delete button to each row. `chip` gives a row's chip (default: its
-    // direction). `closing` is shown only with the Date and Balance on.
+    // delete button to each row. The chip is the category's, or the direction's
+    // for a row without one. `closing` is shown only with the Date and Balance on.
     let {
         heading,
         meta,
@@ -19,8 +20,7 @@
         balance = true,
         byDay = false,
         editHref = (entry: T) => `/trx/${entry.id}/edit`,
-        detail = (entry: T) => [entry.party, entry.wallet].filter(Boolean).join(' · '),
-        chip = (entry: T) => ({ text: entry.direction === 'out' ? 'OUT' : 'IN', direction: entry.direction }),
+        detail = (entry: T) => [entry.category !== entry.title && entry.category, entry.party, entry.wallet].filter(Boolean).join(' · '),
         onremove,
         note,
     }: {
@@ -33,7 +33,6 @@
         byDay?: boolean;
         editHref?: (entry: T) => string;
         detail?: (entry: T) => string;
-        chip?: (entry: T) => { text: string; hue?: number; direction?: 'out' | 'in' };
         onremove?: (entry: T) => void;
         note?: string;
     } = $props();
@@ -61,17 +60,18 @@
     });
 
     const sign = (n: number | undefined) => ((n ?? 0) < 0 ? 'out' : '');
+    const chipText = (entry: T) =>
+        entry.category ? initials(entry.category) : entry.direction === 'out' ? 'OUT' : 'IN';
     const mark = (entry: T) => (entry.direction === 'out' ? '−' : '+');
 </script>
 
 {#snippet row(entry: T)}
     {@const more = detail(entry)}
-    {@const c = chip(entry)}
     <li class="row" class:dates class:removable={!!onremove} style:--cols={columns}>
         {#if dates}
             <time class="date money" datetime={entry.date}>{entry.dateLabel}</time>
         {/if}
-        <span class="chip"><Chip text={c.text} hue={c.hue} direction={c.direction} /></span>
+        <span class="chip"><Chip text={chipText(entry)} hue={entry.hue} direction={entry.direction} /></span>
         <a class="entry" href={editHref(entry)} use:inertia={{ href: editHref(entry) }}>
             <span class="title">{entry.title}</span>{#if more}<span class="party">{more}</span>{/if}
         </a>
@@ -393,6 +393,11 @@
             grid-area: bal;
             font-size: 13px;
             line-height: 20px;
+        }
+
+        /* The label takes its own line, the three figures the next. */
+        .closing .label {
+            flex-basis: 100%;
         }
 
         .remove {

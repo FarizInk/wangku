@@ -258,7 +258,9 @@ func MonthSummary(ctx context.Context, userID, month string) (Summary, error) {
 // StatementEntry is one line of a month statement, with the balance after it.
 type StatementEntry struct {
 	ID, Tanggal, Title, Pihak, Dompet, Arah string
-	Amount, Balance                         int64
+	// KategoriID and Kategori are empty for a line without a category.
+	KategoriID, Kategori string
+	Amount, Balance      int64
 }
 
 // StatementPage is a month statement, oldest first, with the month's totals.
@@ -303,9 +305,10 @@ func Statement(ctx context.Context, userID, month string) (StatementPage, error)
 	}
 	page := StatementPage{Entries: make([]StatementEntry, 0, len(rows))}
 	for _, row := range rows {
+		kategoriID := str(row.KategoriID)
 		title := str(row.Title)
-		if title == "" && row.KategoriID != nil {
-			title = names[*row.KategoriID]
+		if title == "" {
+			title = names[kategoriID]
 		}
 		if title == "" {
 			title = "Untitled"
@@ -319,7 +322,7 @@ func Statement(ctx context.Context, userID, month string) (StatementPage, error)
 		}
 		page.Entries = append(page.Entries, StatementEntry{
 			ID: row.ID, Tanggal: row.Tanggal, Title: title, Pihak: str(row.Pihak), Dompet: str(row.Dompet),
-			Arah: row.Arah, Amount: row.Amount, Balance: page.Net,
+			Arah: row.Arah, KategoriID: kategoriID, Kategori: names[kategoriID], Amount: row.Amount, Balance: page.Net,
 		})
 	}
 
@@ -327,16 +330,18 @@ func Statement(ctx context.Context, userID, month string) (StatementPage, error)
 }
 
 // CategoryTotal is what a month moved through one category; transactions
-// without one total as "Uncategorized".
+// without one total as "Uncategorized", with an empty KategoriID.
 type CategoryTotal struct {
-	Nama   string
-	Jumlah int64
+	KategoriID string
+	Nama       string
+	Jumlah     int64
 }
 
 // TotalsByCategory sums the user's live transactions of month in direction
 // arah per category name, largest first.
 func TotalsByCategory(ctx context.Context, userID, month, arah string) ([]CategoryTotal, error) {
 	totals, err := db.Table("transactions as t").
+		SelectRaw("coalesce(min(k.id), '') as kategori_id").
 		SelectRaw("coalesce(k.nama, 'Uncategorized') as nama").
 		SelectRaw("sum(t.amount) as jumlah").
 		LeftJoin("categories as k", "k.id", "=", "t.kategori_id").

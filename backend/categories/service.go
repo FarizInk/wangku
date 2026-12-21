@@ -52,6 +52,28 @@ func List(ctx context.Context, userID string, arah *string) ([]Category, error) 
 	return out, nil
 }
 
+// HueCount is the number of category hue slots (design/02-tokens.md).
+const HueCount = 7
+
+// Hues gives each category the user sees its hue slot (0 to HueCount-1), by
+// id: the category's place in its direction by age, so the first HueCount of
+// a direction never share a colour, and a rename or a new category recolours
+// no other.
+func Hues(ctx context.Context, userID string) (map[string]int, error) {
+	rows, err := visibleTo(userID).OrderBy("created_at").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hues := make(map[string]int, len(rows))
+	place := map[string]int{}
+	for _, row := range rows {
+		hues[row.ID] = place[row.Arah] % HueCount
+		place[row.Arah]++
+	}
+
+	return hues, nil
+}
+
 // CreateForUser adds a category of the user's own. A name the user already
 // sees in that direction (global or own) is refused.
 func CreateForUser(ctx context.Context, userID, arah, nama string) (Category, error) {

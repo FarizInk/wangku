@@ -13,10 +13,11 @@ import (
 	"app/models"
 )
 
-// Row is one global category in a ledger.
+// Row is one global category in a ledger; Hue is its colour slot.
 type Row struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Hue  int    `json:"hue"`
 }
 
 // Props are the Admin/Categories page's props: the global categories by
@@ -32,11 +33,15 @@ func (Props) Component() string { return "Admin/Categories" }
 func Index(r *web.Request) *web.Response {
 	head.Merge(r, head.Head{Title: "Categories"})
 	userID := models.CurrentUser(r).ID
-	out, err := globals(r, userID, "out")
+	hues, err := categories.Hues(r, userID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	in, err := globals(r, userID, "in")
+	out, err := globals(r, userID, "out", hues)
+	if err != nil {
+		return web.Fail(err)
+	}
+	in, err := globals(r, userID, "in", hues)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -101,7 +106,7 @@ func Update(r *web.Request) *web.Response {
 	return web.Redirect("/admin/kategori")
 }
 
-func globals(r *web.Request, userID, arah string) ([]Row, error) {
+func globals(r *web.Request, userID, arah string, hues map[string]int) ([]Row, error) {
 	all, err := categories.List(r, userID, &arah)
 	if err != nil {
 		return nil, err
@@ -109,7 +114,7 @@ func globals(r *web.Request, userID, arah string) ([]Row, error) {
 	out := []Row{}
 	for _, c := range all {
 		if !c.Mine {
-			out = append(out, Row{ID: c.ID, Name: c.Nama})
+			out = append(out, Row{ID: c.ID, Name: c.Nama, Hue: hues[c.ID]})
 		}
 	}
 

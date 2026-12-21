@@ -159,3 +159,51 @@ func TestRenameGlobalRejectsNameOfAnotherGlobal(t *testing.T) {
 		t.Errorf("out = %v", got)
 	}
 }
+
+// The seven seeded expense categories take the seven slots, one each; a later
+// category wraps around and moves nobody, and neither does a rename.
+func TestHuesAreDistinctAndStable(t *testing.T) {
+	_, ctx, u := setup(t)
+	hues := func() map[string]int {
+		t.Helper()
+		got, err := categories.Hues(ctx, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return got
+	}
+
+	before := hues()
+	for arah, want := range map[string]int{"out": 7, "in": 4} {
+		seen := map[int]string{}
+		for _, c := range list(t, ctx, u.ID, &arah) {
+			hue, ok := before[c.ID]
+			if !ok || hue < 0 || hue >= categories.HueCount {
+				t.Fatalf("%s %s: hue %d, %v", arah, c.Nama, hue, ok)
+			}
+			if other, taken := seen[hue]; taken {
+				t.Errorf("%s: %s and %s share hue %d", arah, other, c.Nama, hue)
+			}
+			seen[hue] = c.Nama
+		}
+		if len(seen) != want {
+			t.Errorf("%s: %d hues, want %d", arah, len(seen), want)
+		}
+	}
+
+	created := create(t, ctx, u.ID, "out", "Arsip")
+	food := find(list(t, ctx, u.ID, ptr("out")), "Food")
+	if err := categories.RenameGlobal(ctx, food.ID, "Zucchini"); err != nil {
+		t.Fatal(err)
+	}
+	after := hues()
+	for id, hue := range before {
+		if after[id] != hue {
+			t.Errorf("%s moved from hue %d to %d", id, hue, after[id])
+		}
+	}
+	if got, ok := after[created.ID]; !ok || got < 0 || got >= categories.HueCount {
+		t.Errorf("new category's hue = %d, %v", got, ok)
+	}
+}

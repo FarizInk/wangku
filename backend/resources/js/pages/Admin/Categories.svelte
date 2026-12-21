@@ -5,7 +5,7 @@
     import AdminPage from '../../components/AdminPage.svelte';
     import Button from '../../components/Button.svelte';
 
-    type Row = { id: string; name: string };
+    type Row = { id: string; name: string; hue: number };
     let { out, in: income }: { out: Row[]; in: Row[] } = $props();
 
     const form = useForm({ arah: 'out', nama: '' });
@@ -62,7 +62,7 @@
                     </thead>
                     <tbody>
                         {#each group.rows as row (row.id + row.name)}
-                            <AdminCategoryRow id={row.id} name={row.name} />
+                            <AdminCategoryRow id={row.id} name={row.name} hue={row.hue} />
                         {/each}
                     </tbody>
                 </table>

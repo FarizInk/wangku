@@ -1,11 +1,21 @@
 <script lang="ts">
-    import type { Category } from '../lib/types';
+    import type { Category, Direction } from '../lib/types';
     import { initials } from '../lib/banknote';
     import Chip from './Chip.svelte';
 
     // Category subtotals on a white panel, one chip row each, with a thin bar
-    // that is the category's share of the largest one, in its hue.
-    let { heading, items, empty }: { heading: string; items: Category[]; empty: string } = $props();
+    // that is the category's share of the largest one, in its hue. "Uncategorized" has none: its
+    // chip is the direction's, as on its rows.
+    let {
+        heading,
+        items,
+        empty,
+        direction,
+    }: { heading: string; items: Category[]; empty: string; direction: Direction } = $props();
+
+    const label = (item: Category) =>
+        item.hue === null ? (direction === 'out' ? 'OUT' : 'IN') : initials(item.name);
+    const fill = (item: Category) => (item.hue === null ? `var(--w-${direction}-fill)` : `var(--w-hue-${item.hue})`);
 </script>
 
 <section class="categories">
@@ -14,12 +24,11 @@
         <ul>
             {#each items as item (item.name)}
                 <li>
-                    <Chip text={initials(item.name)} hue={item.hue} />
+                    <Chip text={label(item)} hue={item.hue} {direction} />
                     <span class="name">{item.name}</span>
                     <span class="money total">{item.totalLabel}</span>
                     <span class="track" aria-hidden="true">
-                        <span class="fill" style:width="{item.share * 100}%" style:background="var(--w-hue-{item.hue})"
-                        ></span>
+                        <span class="fill" style:width="{item.share * 100}%" style:background={fill(item)}></span>
                     </span>
                 </li>
             {/each}

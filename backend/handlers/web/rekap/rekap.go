@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 
 	"go.laravel.com/date"
 	"go.laravel.com/head"
@@ -15,15 +14,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/calendar"
+	"app/categories"
 	"app/models"
 	"app/rupiah"
 	"app/transactions"
 )
-
-// hueCount is the number of category hue slots (design/02-tokens.md). The
-// page maps a slot index to a colour in CSS: emerald, sky, amber, rose,
-// violet, teal, orange.
-const hueCount = 7
 
 // Props are the Recap page's props.
 type Props struct {
@@ -42,7 +37,7 @@ type Props struct {
 func (Props) Component() string { return "Recap" }
 
 // Entry is one statement row; Balance is the month's net up to and
-// including it.
+// including it. Category is empty and Hue null for a row without a category.
 type Entry struct {
 	ID           string `json:"id"`
 	Date         string `json:"date"`
@@ -50,6 +45,8 @@ type Entry struct {
 	Title        string `json:"title"`
 	Party        string `json:"party"`
 	Wallet       string `json:"wallet"`
+	Category     string `json:"category"`
+	Hue          *int   `json:"hue"`
 	Direction    string `json:"direction"`
 	Amount       int64  `json:"amount"`
 	AmountLabel  string `json:"amountLabel"`
@@ -69,13 +66,14 @@ type Closing struct {
 }
 
 // Category is one category's subtotal. Share is its total over the largest
-// category's (0–1), and 0 when every total is 0; Hue is its colour slot.
+// category's (0–1), and 0 when every total is 0; Hue is its colour slot,
+// null for "Uncategorized".
 type Category struct {
 	Name       string  `json:"name"`
 	Total      int64   `json:"total"`
 	TotalLabel string  `json:"totalLabel"`
 	Share      float64 `json:"share"`
-	Hue        int     `json:"hue"`
+	Hue        *int    `json:"hue"`
 }
 
 // Bar is one month of the spending trend; Height is a percentage of the
@@ -107,6 +105,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	hues, err := categories.Hues(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var spent [6]int64
 	for i := range spent {
 		sum, err := transactions.MonthSummary(r, user.ID, calendar.ShiftMonth(month, i-5))
@@ -123,20 +125,21 @@ func Show(r *web.Request) *web.Response {
 		MonthLabel:    calendar.MonthTitle(month),
 		Prev:          calendar.ShiftMonth(month, -1),
 		Next:          calendar.ShiftMonth(month, 1),
-		Entries:       entries(statement.Entries),
+		Entries:       entries(statement.Entries, hues),
 		Closing:       closing(statement),
-		CategoriesOut: categories(out),
-		CategoriesIn:  categories(in),
+		CategoriesOut: subtotals(out, hues),
+		CategoriesIn:  subtotals(in, hues),
 		Trend:         trend(month, spent),
 	})
 }
 
-func entries(rows []transactions.StatementEntry) []Entry {
+func entries(rows []transactions.StatementEntry, hues map[string]int) []Entry {
 	list := make([]Entry, len(rows))
 	for i, e := range rows {
 		list[i] = Entry{
 			ID: e.ID, Date: e.Tanggal, DateLabel: calendar.DayMonth(e.Tanggal),
-			Title: e.Title, Party: e.Pihak, Wallet: e.Dompet, Direction: e.Arah,
+			Title: e.Title, Party: e.Pihak, Wallet: e.Dompet,
+			Category: e.Kategori, Hue: hueOf(hues, e.KategoriID), Direction: e.Arah,
 			Amount: e.Amount, AmountLabel: rupiah.Format(e.Amount),
 			Balance: e.Balance, BalanceLabel: rupiah.Format(e.Balance),
 		}
@@ -157,14 +160,14 @@ func closing(s transactions.StatementPage) Closing {
 	}
 }
 
-func categories(totals []transactions.CategoryTotal) []Category {
+func subtotals(totals []transactions.CategoryTotal, hues map[string]int) []Category {
 	var largest int64
 	for _, t := range totals {
 		largest = max(largest, t.Jumlah)
 	}
 	list := make([]Category, len(totals))
 	for i, t := range totals {
-		list[i] = Category{Name: t.Nama, Total: t.Jumlah, TotalLabel: rupiah.Format(t.Jumlah), Hue: hueOf(t.Nama)}
+		list[i] = Category{Name: t.Nama, Total: t.Jumlah, TotalLabel: rupiah.Format(t.Jumlah), Hue: hueOf(hues, t.KategoriID)}
 		if largest > 0 {
 			list[i].Share = float64(t.Jumlah) / float64(largest)
 		}
@@ -198,18 +201,14 @@ func trend(month string, spent [6]int64) []Bar {
 	return bars
 }
 
-// hueOf hashes the name as rekap.tsx did: h = h*31 + UTF-16 code unit of
-// each character's first unit, in 32 bits; the slot is h mod 7.
-func hueOf(nama string) int {
-	var h uint32
-	for _, r := range nama {
-		if r > 0xFFFF {
-			r, _ = utf16.EncodeRune(r)
-		}
-		h = h*31 + uint32(r)
+// hueOf is the category's slot; nil for no category.
+func hueOf(hues map[string]int, id string) *int {
+	hue, ok := hues[id]
+	if !ok {
+		return nil
 	}
 
-	return int(h % hueCount)
+	return &hue
 }
 
 // jsRound is JavaScript's Math.round.

@@ -1,11 +1,11 @@
 <script lang="ts">
     import { useForm } from '@inertiajs/svelte';
     import SquarePen from '@lucide/svelte/icons/square-pen';
-    import { hueOf, initials } from '../lib/banknote';
+    import { initials } from '../lib/banknote';
     import Chip from './Chip.svelte';
 
     // One global category: an inline rename form with its own errors.
-    let { id, name }: { id: string; name: string } = $props();
+    let { id, name, hue }: { id: string; name: string; hue: number } = $props();
 
     // svelte-ignore state_referenced_locally
     const form = useForm({ nama: name });
@@ -18,7 +18,7 @@
 </script>
 
 <tr>
-    <td class="name"><span class="who"><Chip text={initials(name)} hue={hueOf(name)} />{name}</span></td>
+    <td class="name"><span class="who"><Chip text={initials(name)} {hue} />{name}</span></td>
     <td>
         <form onsubmit={rename}>
             <label class="sr-only" for="cat-{id}">Rename {name}</label>

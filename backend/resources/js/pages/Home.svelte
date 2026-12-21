@@ -7,7 +7,7 @@
     import ConfirmDialog from '../components/ConfirmDialog.svelte';
     import MonthStepper from '../components/MonthStepper.svelte';
     import Statement from '../components/Statement.svelte';
-    import { hueOf, initials, serial } from '../lib/banknote';
+    import { serial } from '../lib/banknote';
     import type { HomeEntry, HomeProps } from '../lib/types';
 
     let props: HomeProps = $props();
@@ -25,13 +25,6 @@
         if (party && party !== title) return party;
 
         return category !== title ? category : '';
-    }
-
-    // The category's chip; an entry without one falls back to its direction.
-    function chip(entry: HomeEntry) {
-        return entry.category
-            ? { text: initials(entry.category), hue: hueOf(entry.category) }
-            : { text: entry.direction === 'out' ? 'OUT' : 'IN', direction: entry.direction };
     }
 
     // The entry whose delete is waiting for a yes in the dialog.
@@ -77,7 +70,6 @@
         balance={false}
         byDay
         {detail}
-        {chip}
         onremove={ask}
     />
 </div>

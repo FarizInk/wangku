@@ -53,7 +53,7 @@ type Summary struct {
 
 // Entry is one row of the home list, newest first: a Recap entry without
 // the running balance, plus the day it falls under ("Today", "Yesterday",
-// "Thu, 5 Nov 2026") and its category's name.
+// "Thu, 5 Nov 2026") and its category's name and hue slot (null without one).
 type Entry struct {
 	ID          string `json:"id"`
 	Date        string `json:"date"`
@@ -63,6 +63,7 @@ type Entry struct {
 	Party       string `json:"party"`
 	Wallet      string `json:"wallet"`
 	Category    string `json:"category"`
+	Hue         *int   `json:"hue"`
 	Direction   string `json:"direction"`
 	Amount      int64  `json:"amount"`
 	AmountLabel string `json:"amountLabel"`
@@ -96,6 +97,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	hues, err := categories.Hues(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	names := make(map[string]string, len(cats))
 	for _, c := range cats {
 		names[c.ID] = c.Nama
@@ -109,7 +114,7 @@ func Show(r *web.Request) *web.Response {
 	}
 	entries := make([]Entry, len(txs))
 	for i, tx := range txs {
-		entries[i] = entry(tx, names, days)
+		entries[i] = entry(tx, names, hues, days)
 	}
 
 	return inertia.RenderPage(Props{
@@ -150,7 +155,7 @@ func (d dayLabels) of(day string) string {
 
 // entry titles a transaction by its title, else its party, else its
 // category, else "Untitled" (spec §16.12).
-func entry(tx transactions.JSON, categoryNames map[string]string, days dayLabels) Entry {
+func entry(tx transactions.JSON, categoryNames map[string]string, hues map[string]int, days dayLabels) Entry {
 	e := Entry{
 		ID: tx.ID, Date: tx.Tanggal, DateLabel: calendar.DayMonth(tx.Tanggal), DayLabel: days.of(tx.Tanggal),
 		Party: text(tx.Pihak), Wallet: text(tx.Dompet), Direction: tx.Arah,
@@ -158,6 +163,9 @@ func entry(tx transactions.JSON, categoryNames map[string]string, days dayLabels
 	}
 	if tx.KategoriID != nil {
 		e.Category = categoryNames[*tx.KategoriID]
+		if hue, ok := hues[*tx.KategoriID]; ok {
+			e.Hue = &hue
+		}
 	}
 	switch title := text(tx.Title); {
 	case title != "":

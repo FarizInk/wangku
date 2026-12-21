@@ -467,12 +467,12 @@ func TestTotalsByCategoryOfAMonth(t *testing.T) {
 	upsert(t, ctx, sari.ID, tx("c9", "out", 1, &food.ID, "2026-11-05"))
 
 	out, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-11", "out")
-	want := []transactions.CategoryTotal{{Nama: "Transport", Jumlah: 48000}, {Nama: "Food", Jumlah: 40000}, {Nama: "Uncategorized", Jumlah: 5000}}
+	want := []transactions.CategoryTotal{{KategoriID: transport.ID, Nama: "Transport", Jumlah: 48000}, {KategoriID: food.ID, Nama: "Food", Jumlah: 40000}, {Nama: "Uncategorized", Jumlah: 5000}}
 	if err != nil || !reflect.DeepEqual(out, want) {
 		t.Errorf("out = %+v, %v; want %+v", out, err, want)
 	}
 	in, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-11", "in")
-	if err != nil || !reflect.DeepEqual(in, []transactions.CategoryTotal{{Nama: "Salary", Jumlah: 5000000}}) {
+	if err != nil || !reflect.DeepEqual(in, []transactions.CategoryTotal{{KategoriID: salary.ID, Nama: "Salary", Jumlah: 5000000}}) {
 		t.Errorf("in = %+v, %v", in, err)
 	}
 	none, err := transactions.TotalsByCategory(ctx, budi.ID, "2026-12", "out")

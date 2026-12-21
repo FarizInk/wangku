@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/categories"
 	"app/models"
 	"app/rupiah"
 	"app/services"
@@ -236,19 +237,20 @@ func TestRecapProps(t *testing.T) {
 	// October, uncategorized: the trend's other bar.
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 12000, "2026-10-05" }))
 
+	hues := categoryHues(t, client, user)
 	client.Get("/rekap?month=2026-11").AssertOK().
 		AssertInertia("Recap").
 		AssertProp("month", "2026-11").
 		AssertProp("monthLabel", "November 2026").
 		AssertProp("prev", "2026-10").
 		AssertProp("next", "2026-12").
-		// Shares are of the largest category; hues by the name hash.
+		// Shares are of the largest category; hues are the categories' own slots.
 		AssertProp("categoriesOut", []map[string]any{
-			{"name": "Food", "total": 40000, "totalLabel": "Rp 40.000", "share": 1, "hue": 4},
-			{"name": "Transport", "total": 8000, "totalLabel": "Rp 8.000", "share": 0.2, "hue": 4},
+			{"name": "Food", "total": 40000, "totalLabel": "Rp 40.000", "share": 1, "hue": hues["out/Food"]},
+			{"name": "Transport", "total": 8000, "totalLabel": "Rp 8.000", "share": 0.2, "hue": hues["out/Transport"]},
 		}).
 		AssertProp("categoriesIn", []map[string]any{
-			{"name": "Salary", "total": 5000000, "totalLabel": "Rp 5.000.000", "share": 1, "hue": 1},
+			{"name": "Salary", "total": 5000000, "totalLabel": "Rp 5.000.000", "share": 1, "hue": hues["in/Salary"]},
 		}).
 		// Six months, June to November; November is the selected one.
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("trend", 6) }).
@@ -282,12 +284,48 @@ func TestRecapStatementProps(t *testing.T) {
 		})
 	res.AssertProp("entries.0", map[string]any{
 		"id": res.Prop[string]("entries.0.id"), "date": "2026-12-03", "dateLabel": "03.12",
-		"title": "Freelance project", "party": "Warteg Bu Siti", "wallet": "Tunai", "direction": "in",
+		"title": "Freelance project", "party": "Warteg Bu Siti", "wallet": "Tunai", "category": "", "hue": nil, "direction": "in",
 		"amount": 750000, "amountLabel": "Rp 750.000", "balance": 750000, "balanceLabel": "Rp 750.000",
 	})
 	res.AssertProp("entries.2.balance", 90000).
 		AssertProp("entries.2.direction", "out").
 		AssertProp("entries.2.amountLabel", "Rp 450.000")
+}
+
+// A Home row, a Recap row and the Recap subtotal of one category share its
+// name and hue slot.
+func TestCategoryHueIsTheSameOnEveryPage(t *testing.T) {
+	client, user := webUser(t, "budi")
+	food := categoryID(t, client, "out", "Food")
+	upsert(t, client, user, webTx(func(in *transactions.Input) { in.KategoriID = &food }))
+	hue := categoryHues(t, client, user)["out/Food"]
+
+	client.Get("/?month=2026-11").AssertOK().
+		AssertProp("entries.0.category", "Food").
+		AssertProp("entries.0.hue", hue)
+	client.Get("/rekap?month=2026-11").AssertOK().
+		AssertProp("entries.0.category", "Food").
+		AssertProp("entries.0.hue", hue).
+		AssertProp("categoriesOut.0.hue", hue)
+}
+
+// categoryHues maps "arah/nama" to the hue slot of each category user sees.
+func categoryHues(t *testing.T, client *laraveltest.Client, user models.User) map[string]int {
+	t.Helper()
+	slots, err := categories.Hues(client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats, err := categories.List(client.Context(), user.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hues := map[string]int{}
+	for _, c := range cats {
+		hues[c.Arah+"/"+c.Nama] = slots[c.ID]
+	}
+
+	return hues
 }
 
 func TestRecapOfAnEmptyMonth(t *testing.T) {
@@ -313,7 +351,7 @@ func TestRecapSharesOfZeroTotals(t *testing.T) {
 
 	client.Get("/rekap?month=2026-11").AssertOK().
 		AssertProp("categoriesOut", []map[string]any{
-			{"name": "Uncategorized", "total": 0, "totalLabel": "Rp 0", "share": 0, "hue": 4},
+			{"name": "Uncategorized", "total": 0, "totalLabel": "Rp 0", "share": 0, "hue": nil},
 		}).
 		AssertProp("closing.netLabel", "Rp 0")
 }
@@ -334,7 +372,7 @@ func TestRecapDefaultMonthAndUncategorized(t *testing.T) {
 	upsert(t, client, user, webTx(func(in *transactions.Input) { in.Amount, in.Tanggal = 500, "2026-07-02" }))
 	client.Get("/rekap").AssertOK().
 		AssertProp("categoriesOut.0.name", "Uncategorized").
-		AssertProp("categoriesOut.0.hue", 4).
+		AssertProp("categoriesOut.0.hue", nil).
 		AssertProp("categoriesOut.0.share", 1).
 		AssertProp("closing.netLabel", "-Rp 500").
 		AssertProp("trend.5.amountLabel", "1k")

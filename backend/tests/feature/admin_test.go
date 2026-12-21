@@ -498,9 +498,11 @@ func TestAdminPagesRenderTheirProps(t *testing.T) {
 		AssertProp("users.3.username", "zed").
 		AssertProp("users.3.active", false)
 
+	hues := categoryHues(t, client, admin)
 	client.Get("/admin/kategori").AssertOK().AssertInertia("Admin/Categories").
 		AssertProp("out.0.name", "Bills").
-		AssertProp("out.0.id", categoryID(t, client, "out", "Bills"))
+		AssertProp("out.0.id", categoryID(t, client, "out", "Bills")).
+		AssertProp("out.0.hue", hues["out/Bills"])
 	client.Get("/admin/kategori").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("out", 7).Count("in", 4).Etc()
 	})
