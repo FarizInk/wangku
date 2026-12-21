@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/handlers/admin"
 	"app/models"
 )
 
@@ -64,6 +65,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	if taken {
 		return web.Invalid("username", `username "`+in.Username+`" is already taken`)
+	}
+	if admin.TooShort(in.Password) {
+		return web.Invalid("password", admin.ShortPassword)
 	}
 	hashed, err := hash.Make(r, in.Password)
 	if errors.Is(err, hash.ErrTooLong) {

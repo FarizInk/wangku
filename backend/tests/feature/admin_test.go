@@ -20,7 +20,6 @@ import (
 	"app/models"
 	"app/tests"
 	"app/transactions"
-	"app/uploads"
 )
 
 // adminClient seeds the default categories, makes the admin "boss" and signs
@@ -97,7 +96,7 @@ func back(client *laraveltest.Client, path string) *laraveltest.Client {
 	return client.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("Referer", "http://localhost"+path)
 }
 
-var adminPages = []string{"/admin", "/admin/users", "/admin/kategori", "/admin/settings", "/admin/apk"}
+var adminPages = []string{"/admin", "/admin/users", "/admin/kategori", "/admin/settings"}
 
 func TestNonAdminGets403OnAdmin(t *testing.T) {
 	client := tests.New(t)
@@ -107,7 +106,7 @@ func TestNonAdminGets403OnAdmin(t *testing.T) {
 	for _, path := range adminPages {
 		acting.Get(path).AssertForbidden()
 	}
-	for _, path := range []string{"/admin/users", "/admin/users/x/disable", "/admin/users/x/enable", "/admin/users/x/reset-password", "/admin/kategori", "/admin/kategori/x", "/admin/settings", "/admin/apk"} {
+	for _, path := range []string{"/admin/users", "/admin/users/x/disable", "/admin/users/x/enable", "/admin/users/x/reset-password", "/admin/kategori", "/admin/kategori/x", "/admin/settings"} {
 		acting.Post(path, url.Values{}).AssertForbidden()
 	}
 }
@@ -126,11 +125,11 @@ func TestAdminGuardStaysInsideAdmin(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.Get("/unduh/apk").AssertNotFound()
+	client.WithoutRedirects().Get("/unduh/apk").AssertFound()
 	acting := client.ActingAs(&user)
 	acting.Get("/rekap").AssertOK()
 	acting.Get("/unduh").AssertOK()
-	acting.Get("/unduh/apk").AssertNotFound()
+	acting.WithoutRedirects().Get("/unduh/apk").AssertFound()
 }
 
 func TestAdminCreatesDisablesResetsUsers(t *testing.T) {
@@ -178,7 +177,6 @@ func TestAdminActionsToastTheirSuccess(t *testing.T) {
 		AssertOK().AssertInertia("Admin/Categories").AssertFlash("toast", "Category renamed.")
 	client.Post("/admin/settings", url.Values{"base_url": {"https://r.example/v1"}, "model": {"m"}}).
 		AssertOK().AssertInertia("Admin/Settings").AssertFlash("toast", "AI settings saved.")
-	uploadAPK(client, []byte{1}).AssertOK().AssertInertia("Admin/Apk").AssertFlash("toast", "APK ready to download.")
 }
 
 func TestCreateUserTakenUsernameIs400(t *testing.T) {
@@ -355,63 +353,33 @@ func TestSettingsNeverSendsTheAPIKey(t *testing.T) {
 		AssertDontSee("sk-RAHASIA-123")
 }
 
-func uploadAPK(client *laraveltest.Client, content []byte) *webtest.Response {
-	return client.Upload("/admin/apk", nil, webtest.File{Field: "apk", Name: "whatever.apk", Content: content})
-}
-
-func TestUploadedAPKIsPublicDownload(t *testing.T) {
+// The APK is built and published by GitHub Actions; the public link always
+// leads to the newest release.
+func TestAPKDownloadLeadsToTheNewestRelease(t *testing.T) {
 	client, _ := adminClient(t)
-	client.Get("/admin/apk").AssertOK().AssertInertia("Admin/Apk").AssertProp("installed", false)
-
-	uploadAPK(client.WithoutRedirects(), []byte{1, 2, 3}).
-		AssertFound().AssertHeader("Location", "/admin/apk")
-	client.Disk("uploads").AssertContents("apk/wangku.apk", "\x01\x02\x03")
-	if got := setting(t, client, "apk_filename"); got != "wangku.apk" {
-		t.Errorf("apk_filename = %q", got)
-	}
-	client.Get("/admin/apk").AssertOK().AssertInertia("Admin/Apk").AssertProp("installed", true)
-
 	for name, dl := range map[string]*laraveltest.Client{"admin": client, "guest": client.NewBrowser()} {
-		res := dl.Get("/unduh/apk").AssertOK()
-		if got := res.Header.Get("Content-Type"); got != "application/vnd.android.package-archive" {
-			t.Errorf("%s: Content-Type = %q", name, got)
-		}
-		if got := res.Header.Get("Content-Disposition"); got != `attachment; filename="wangku.apk"` {
-			t.Errorf("%s: Content-Disposition = %q", name, got)
-		}
-		if res.Body != "\x01\x02\x03" {
-			t.Errorf("%s: body = %q", name, res.Body)
+		res := dl.WithoutRedirects().Get("/unduh/apk").AssertFound()
+		if got := res.Header.Get("Location"); got != "https://github.com/FarizInk/wangku/releases/latest/download/wangku.apk" {
+			t.Errorf("%s: Location = %q", name, got)
 		}
 	}
-
-	// A new upload replaces the file.
-	uploadAPK(client, []byte{9, 9}).AssertOK()
-	client.Disk("uploads").AssertContents("apk/wangku.apk", "\x09\x09")
+	client.Get("/admin/apk").AssertNotFound()
 }
 
-func TestAPKUploadWithoutFileGoesBack(t *testing.T) {
-	client, _ := adminClient(t)
+func TestAdminRefusesAShortPassword(t *testing.T) {
+	const message = "Use at least 8 characters."
+	client, admin := adminClient(t)
 
-	client.WithoutRedirects().Post("/admin/apk", url.Values{}).AssertFound().AssertHeader("Location", "/admin/apk")
-	if exists, _ := model.Query[models.Setting]().WhereEq("key", "apk_filename").Exists(client.Context()); exists {
-		t.Error("apk_filename set without an upload")
+	for _, password := range []string{"", "1234567", "éééé"} {
+		back(client, "/admin/users").Post("/admin/users", url.Values{"username": {"sari"}, "password": {password}}).
+			AssertInvalidMessage("password", message)
+		back(client, "/admin/users").Post("/admin/users/"+admin.ID+"/reset-password", url.Values{"password": {password}}).
+			AssertInvalidMessage("password", message)
 	}
-}
-
-func TestAPKDownloadBeforeUploadIs404(t *testing.T) {
-	client := tests.New(t)
-
-	res := client.Get("/unduh/apk").AssertNotFound()
-	if !strings.Contains(res.Body, "APK not uploaded yet") {
-		t.Errorf("body = %q", res.Body)
+	if exists, _ := model.Query[models.User]().WhereEq("username", "sari").Exists(client.Context()); exists {
+		t.Error("an account was created with a short password")
 	}
-	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
-		t.Fatal(err)
-	}
-	res = client.Get("/unduh/apk").AssertNotFound()
-	if !strings.Contains(res.Body, "APK not found") {
-		t.Errorf("body = %q", res.Body)
-	}
+	client.Post("/admin/users", url.Values{"username": {"sari"}, "password": {"12345678"}}).AssertOK().AssertSee("User created.")
 }
 
 func TestUnduhPageNeedsLogin(t *testing.T) {
@@ -419,23 +387,10 @@ func TestUnduhPageNeedsLogin(t *testing.T) {
 	assertToLogin(t, client.WithoutRedirects().Get("/unduh"))
 
 	user := client.Create(factories.User)
-	acting := client.ActingAs(&user)
-	acting.Get("/unduh").AssertOK().
+	client.ActingAs(&user).Get("/unduh").AssertOK().
 		AssertInertia("Download").
-		AssertProp("apkAvailable", false).
 		AssertProp("url", "/unduh/apk").
 		AssertSee("Download · Wangku")
-
-	// Once an APK is uploaded the page says how big it is.
-	if err := uploads.Disk().Put(client.Context(), "apk/wangku.apk", make([]byte, 5*1024*1024+512*1024)); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
-		t.Fatal(err)
-	}
-	acting.Get("/unduh").AssertOK().
-		AssertProp("apkAvailable", true).
-		AssertProp("sizeLabel", "5.5 MB")
 }
 
 func TestAdminOverviewCountsThirtyDays(t *testing.T) {
@@ -478,7 +433,7 @@ func TestAdminPagesRenderTheirProps(t *testing.T) {
 	deactivate(t, client, &off)
 
 	for path, title := range map[string]string{
-		"/admin": "Admin", "/admin/users": "Users", "/admin/kategori": "Categories", "/admin/settings": "Settings", "/admin/apk": "APK",
+		"/admin": "Admin", "/admin/users": "Users", "/admin/kategori": "Categories", "/admin/settings": "Settings",
 	} {
 		client.Get(path).AssertOK().AssertTitle(title + " · Wangku")
 	}

@@ -91,7 +91,7 @@ func TestAdminRefusesEmptyCategoryNameAndPassword(t *testing.T) {
 	inertiaJSON(client, "/admin/kategori").PostJSON("/admin/kategori", map[string]any{"arah": "out", "nama": "  "}).
 		AssertStatus(422).AssertInvalidMessage("nama", "Enter a category name.")
 	inertiaJSON(client, "/admin/users").PostJSON("/admin/users/"+sari.ID+"/reset-password", map[string]any{"password": ""}).
-		AssertStatus(422).AssertInvalidMessage("password", "Enter a new password.")
+		AssertStatus(422).AssertInvalidMessage("password", "Use at least 8 characters.")
 	// The old password still works.
 	signIn(client.NewBrowser().WithoutRedirects(), "sari", "pw123456").AssertFound().AssertHeader("Location", "/")
 }

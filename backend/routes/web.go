@@ -13,7 +13,6 @@ import (
 	"app/apitokens"
 	"app/handlers/admin"
 	"app/handlers/admin/activation"
-	"app/handlers/admin/apk"
 	"app/handlers/admin/dashboard"
 	"app/handlers/admin/kategori"
 	"app/handlers/admin/passwords"
@@ -82,10 +81,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/settings", settings.Edit)
 		route.Post("/settings", settings.Update)
-
-		route.Get("/apk", apk.Edit)
-		// Bun took bodies up to its 128 MB default; an APK is a few MB.
-		route.Post("/apk", apk.Store).Limits(web.Limits{Uploads: 128 << 20})
 	})
 
 	// Bearer (Android) or session (web): on the web group so auth.Session

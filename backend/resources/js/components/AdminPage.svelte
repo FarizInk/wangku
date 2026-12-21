@@ -12,7 +12,6 @@
         { href: '/admin/users', label: 'Users' },
         { href: '/admin/kategori', label: 'Categories' },
         { href: '/admin/settings', label: 'Settings' },
-        { href: '/admin/apk', label: 'APK' },
     ];
 
     let nav: HTMLElement | undefined = $state();

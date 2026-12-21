@@ -47,12 +47,11 @@ Details (seeding, CSS, framework docs, contract goldens) are in
 ## Admin panel (`/admin`, admin role only)
 
 - **Users**: create a user (username + initial password), deactivate /
-  activate, reset password. No self-signup.
+  activate, reset password (8 characters or more). No self-signup.
 - **Global categories**: add / rename (a rename applies to past transactions
   in the recap).
 - **AI settings (9Router)**: base URL, model, API key. The key is never
   rendered back; leave the field empty to keep it.
-- **APK**: upload `wangku.apk`; users download it from `/unduh`.
 
 On the first deploy the seeder creates an **admin** with a random password,
 printed once (`docker compose -f compose.prod.yaml logs migrate`). Change it

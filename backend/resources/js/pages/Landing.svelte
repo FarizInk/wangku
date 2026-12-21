@@ -2,8 +2,6 @@
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import Download from '@lucide/svelte/icons/download';
     import Button from '../components/Button.svelte';
-
-    let { apkAvailable }: { apkAvailable: boolean } = $props();
 </script>
 
 <!-- The cover, closed: no shell, one way in. -->
@@ -14,13 +12,7 @@
         <div class="ways">
             <Button href="/login">Sign in<ChevronRight strokeWidth={2} /></Button>
             <!-- A plain link: the APK is a file, not an Inertia page. -->
-            {#if apkAvailable}
-                <a class="apk" href="/unduh/apk"><Download strokeWidth={2} />Download for Android</a>
-            {:else}
-                <span class="apk off" aria-disabled="true" title="The APK is not uploaded yet">
-                    <Download strokeWidth={2} />Download for Android · coming soon
-                </span>
-            {/if}
+            <a class="apk" href="/unduh/apk"><Download strokeWidth={2} />Download for Android</a>
         </div>
     </div>
 </main>
@@ -122,14 +114,8 @@
         transition: background-color var(--w-fast) var(--w-ease);
     }
 
-    a.apk:hover {
+    .apk:hover {
         background: var(--w-cover-rule);
-    }
-
-    .apk.off {
-        border-color: var(--w-cover-rule);
-        color: var(--w-cover-soft);
-        cursor: not-allowed;
     }
 
     .apk :global(svg) {

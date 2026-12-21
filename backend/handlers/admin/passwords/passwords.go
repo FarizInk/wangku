@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/apitokens"
+	"app/handlers/admin"
 	"app/models"
 )
 
@@ -38,8 +39,8 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if in.Password == "" {
-		return web.Invalid("password", "Enter a new password.")
+	if admin.TooShort(in.Password) {
+		return web.Invalid("password", admin.ShortPassword)
 	}
 	err = setPassword(r, &user, in.Password)
 	if errors.Is(err, hash.ErrTooLong) {

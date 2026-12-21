@@ -2,7 +2,6 @@
     import { Link } from '@inertiajs/svelte';
     import Bot from '@lucide/svelte/icons/bot';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
-    import Smartphone from '@lucide/svelte/icons/smartphone';
     import Tags from '@lucide/svelte/icons/tags';
     import Users from '@lucide/svelte/icons/users';
     import AdminPage from '../../components/AdminPage.svelte';
@@ -19,7 +18,6 @@
         { href: '/admin/users', icon: Users, title: 'Users', desc: 'Create accounts, reset passwords, activate or deactivate.' },
         { href: '/admin/kategori', icon: Tags, title: 'Global categories', desc: 'Available to all users in the picker.' },
         { href: '/admin/settings', icon: Bot, title: 'AI settings', desc: 'Receipt scans via your 9Router.' },
-        { href: '/admin/apk', icon: Smartphone, title: 'APK', desc: 'Upload the Android app for users to download.' },
     ];
 </script>
 

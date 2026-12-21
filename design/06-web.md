@@ -345,7 +345,7 @@ deletes) and the danger action side by side as equal pills. Rises 8px in once
 
 ## Landing (`/` guest, `Landing.svelte`)
 
-Props: `apkAvailable` (an APK is uploaded) besides the shared ones; no Shell.
+Props: only the shared ones; no Shell.
 
 - Full-bleed `cover` violet (100dvh) with the sidebar's guilloche, masked to
   sit at the edges (radial mask, clear centre), and a `cover-rule` hairline
@@ -357,10 +357,8 @@ Props: `apkAvailable` (an APK is uploaded) besides the shared ones; no Shell.
   - Sign in (`Button` to `/login`, with a chevron) as a `cover-ink` plate
     with `cover` text (9.8:1). Hover fills it `cover-soft`.
   - Download for Android: a plain `<a href="/unduh/apk">` (a file, not an
-    Inertia page), outlined in `cover-soft` with `cover-ink` text. With no
-    APK uploaded it becomes a disabled span, "Download for Android · coming
-    soon" in `cover-soft`, with a `cover-rule` outline and the title "The APK
-    is not uploaded yet".
+    Inertia page), outlined in `cover-soft` with `cover-ink` text. It leads
+    to the newest GitHub release.
 - The plate rises 8px in once (`--w-base`, `--w-ease`).
 - **Web differs from the rest of the web:** the two buttons here keep the
   8px-radius plates, not the pill. See "Known gaps".
@@ -381,11 +379,10 @@ no Shell.
 
 ## Download (`/unduh`, `Download.svelte`)
 
-Props: `apkAvailable`, `sizeLabel` ("5.5 MB"), `url` (`/unduh/apk`). Inside
+Props: `url` (`/unduh/apk`, which leads to the newest GitHub release). Inside
 the Shell: the h1 "Get the app" (28px), then one white panel (16px radius,
 max width 640px) with one line of instructions and a primary 52px `Button`
-(`plain`, so it is an `<a href>`; the APK is a file). Without an upload the
-panel says the app is not uploaded yet and shows no button.
+(`plain`, so it is an `<a href>`; the APK is a file).
 
 ## Error (`Error.svelte`)
 
@@ -399,7 +396,7 @@ frame (60dvh).
 The same banknote system at a denser setting, inside the same Shell (the
 sidebar's Admin row stays active on every admin page). `AdminPage.svelte`
 frames each page: title (28px), a description line, a `.seg` tab strip
-(Overview, Users, Categories, Settings, APK; scrolls sideways on a phone) and
+(Overview, Users, Categories, Settings; scrolls sideways on a phone) and
 the shared panel styles.
 
 - **Panels:** `.ledger` is a white 16px panel with a 13px-caps heading band,
@@ -417,10 +414,8 @@ the shared panel styles.
 - Deactivating a user asks through `ConfirmDialog`; activating does not.
 - Settings never receives the saved Ollama/AI key: `hasKey` drives the
   "saved" mark and the "leave blank to keep" hint.
-- APK upload is an Inertia form with a progress bar; its route keeps the
-  128 MB upload limit.
 - Colours only from tokens: `--w-link` marks admins, `--w-out` inactive
-  accounts and errors, `--w-in` a saved key or an installed APK. Badges are
+  accounts and errors, `--w-in` a saved key. Badges are
   1.5px outlined pills in `currentColor`.
 
 ## Build mechanics

@@ -2,19 +2,15 @@
     import Download from '@lucide/svelte/icons/download';
     import Button from '../components/Button.svelte';
 
-    let { apkAvailable, sizeLabel = '', url }: { apkAvailable: boolean; sizeLabel?: string; url: string } = $props();
+    let { url }: { url: string } = $props();
 </script>
 
 <div class="page-download">
     <h1>Get the app</h1>
     <section class="panel">
-        {#if apkAvailable}
-            <p>Download the Wangku APK{sizeLabel ? ` (${sizeLabel})` : ''}, then allow installation from unknown sources.</p>
-            <!-- A file: plain anchor, never an Inertia visit. -->
-            <Button variant="primary" size="lg" href={url} plain><Download strokeWidth={2} />Download APK</Button>
-        {:else}
-            <p>The Android app has not been uploaded yet. Ask the admin to add it.</p>
-        {/if}
+        <p>Download the newest Wangku APK from GitHub, then allow installation from unknown sources.</p>
+        <!-- A file: plain anchor, never an Inertia visit. -->
+        <Button variant="primary" size="lg" href={url} plain><Download strokeWidth={2} />Download APK</Button>
     </section>
 </div>
 

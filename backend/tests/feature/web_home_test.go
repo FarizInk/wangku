@@ -213,18 +213,7 @@ func TestGuestHomeIsTheLanding(t *testing.T) {
 	tests.New(t).Get("/").AssertOK().
 		AssertInertia("Landing").
 		AssertProp("auth.user", nil).
-		AssertProp("appName", "Wangku").
-		// No APK uploaded yet: the download shows as coming soon.
-		AssertProp("apkAvailable", false)
-}
-
-func TestLandingLinksTheAPKOnceUploaded(t *testing.T) {
-	client := tests.New(t)
-	if err := model.Create(client.Context(), &models.Setting{ID: "apk_filename", Value: "wangku.apk"}); err != nil {
-		t.Fatal(err)
-	}
-
-	client.Get("/").AssertOK().AssertInertia("Landing").AssertProp("apkAvailable", true)
+		AssertProp("appName", "Wangku")
 }
 
 func TestDeleteSoftDeletesOwnTransaction(t *testing.T) {

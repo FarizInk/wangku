@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/calendar"
@@ -16,13 +15,10 @@ import (
 	"app/models"
 	"app/rupiah"
 	"app/transactions"
-	"app/uploads"
 )
 
-// Landing is the guest page's props: whether the APK can be downloaded yet.
-type Landing struct {
-	APKAvailable bool `json:"apkAvailable"`
-}
+// Landing is the guest page; it has no props of its own.
+type Landing struct{}
 
 // Component names the page file.
 func (Landing) Component() string { return "Landing" }
@@ -72,12 +68,7 @@ type Entry struct {
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
-		apk, err := model.Query[models.Setting]().WhereEq("key", uploads.APKSetting).Exists(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-
-		return inertia.RenderPage(Landing{APKAvailable: apk})
+		return inertia.RenderPage(Landing{})
 	}
 
 	now := date.Now(r).UTC()
