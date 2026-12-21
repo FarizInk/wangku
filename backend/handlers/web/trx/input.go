@@ -75,6 +75,9 @@ func readForm(r *web.Request, userID, id string) (transactions.Input, error) {
 	if !tanggalPattern.MatchString(f.Tanggal) {
 		return transactions.Input{}, &invalidError{"tanggal", "Enter a valid date."}
 	}
+	if strings.TrimSpace(f.Amount) == "" {
+		return transactions.Input{}, &invalidError{"amount", "Enter an amount."}
+	}
 	amount, ok := wholeNumber(f.Amount)
 	if !ok {
 		return transactions.Input{}, &invalidError{"amount", "Amount must be a whole number, 0 or more."}

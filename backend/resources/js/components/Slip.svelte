@@ -49,10 +49,10 @@
     const failed = $derived(Object.keys(errors).length > 0);
     const notices = $derived([errors.form, errors.photo].filter(Boolean).join(' '));
 
-    // Switching direction swaps the category list; keep the pick when it
-    // still exists, else offer the first of the new list.
+    // Switching direction swaps the category list; a pick that is not in it
+    // falls back to "No category", never to one the user did not choose.
     $effect(() => {
-        if (!options.some((c) => c.id === f.kategori)) f.kategori = options[0]?.id ?? '';
+        if (!options.some((c) => c.id === f.kategori)) f.kategori = '';
     });
 
     function digits(event: Event & { currentTarget: HTMLInputElement }) {
@@ -185,6 +185,7 @@
                         aria-invalid={errors.kategori ? 'true' : undefined}
                         aria-describedby={errors.kategori ? id('kategori-error') : undefined}
                     >
+                        <option value="">No category</option>
                         {#each options as option (option.id)}
                             <option value={option.id}>{option.name}</option>
                         {/each}

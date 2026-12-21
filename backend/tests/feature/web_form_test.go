@@ -310,6 +310,8 @@ func TestStoreInvalidInputGoesBackWithFieldErrors(t *testing.T) {
 		{url.Values{"arah": {"out"}, "tanggal": {"bukan-tanggal"}, "amount": {"-5"}, "source": {"manual"}}, "tanggal", "Enter a valid date."},
 		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"-5"}}, "amount", "Amount must be a whole number, 0 or more."},
 		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1.5"}}, "amount", "Amount must be a whole number, 0 or more."},
+		{url.Values{"tanggal": {"2026-11-06"}}, "amount", "Enter an amount."},
+		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"  "}}, "amount", "Enter an amount."},
 		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"abc"}}, "amount", "Amount must be a whole number, 0 or more."},
 		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][qty]": {"0"}}, "items", "Item quantity must be more than 0."},
 		{url.Values{"tanggal": {"2026-11-06"}, "amount": {"1"}, "items[0][nama]": {"x"}, "items[0][unit_price]": {"-1"}}, "items", "Item price must be a whole number, 0 or more."},
