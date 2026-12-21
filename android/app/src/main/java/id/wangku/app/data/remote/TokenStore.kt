@@ -34,6 +34,12 @@ class TokenStore(context: Context) : TokenStoreLike {
             prefs.edit().putString(KEY_BASE_URL, value).apply()
         }
 
+    override var dataOwner: String?
+        get() = prefs.getString(KEY_DATA_OWNER, null)
+        set(value) {
+            prefs.edit().putString(KEY_DATA_OWNER, value).apply()
+        }
+
     override fun clearSession() {
         prefs.edit().remove(KEY_TOKEN).remove(KEY_USERNAME).apply()
     }
@@ -42,5 +48,6 @@ class TokenStore(context: Context) : TokenStoreLike {
         const val KEY_TOKEN = "token"
         const val KEY_USERNAME = "username"
         const val KEY_BASE_URL = "base_url"
+        const val KEY_DATA_OWNER = "data_owner"
     }
 }

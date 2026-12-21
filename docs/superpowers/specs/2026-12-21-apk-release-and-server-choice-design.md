@@ -1,6 +1,7 @@
 # APK releases from GitHub, and choosing the server in the app
 
-Status: draft, waiting for Fariz's approval.
+Status: built on `feat/apk-release-self-host`. The workflow still needs its first run
+on GitHub.
 
 ## Why
 

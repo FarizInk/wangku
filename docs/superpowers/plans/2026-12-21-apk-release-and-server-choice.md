@@ -24,18 +24,18 @@ server, and local data never crosses accounts.
 
 ## Tasks
 
-- [ ] 1. **Web:** `/unduh/apk` redirects to the newest GitHub release; admin APK
+- [x] 1. **Web:** `/unduh/apk` redirects to the newest GitHub release; admin APK
       page, route, `apkAvailable` and size go; 8-character minimum in
       `users.Store` and `passwords.Update`.
-- [ ] 2. **Release build:** Gradle reads env then `local.properties`;
+- [x] 2. **Release build:** Gradle reads env then `local.properties`;
       `WANGKU_VERSION_CODE`; `.github/workflows/android-release.yml`.
-- [ ] 3. **Server address:** `ServerAddress.normalize(input): String?`,
+- [x] 3. **Server address:** `ServerAddress.normalize(input): String?`,
       `ServerCheck.check(url): ServerStatus`, API client rebuilt when the
       address changes.
-- [ ] 4. **Data ownership:** `LocalData` (`pendingCount()`, `erase()`, owner),
+- [x] 4. **Data ownership:** `LocalData` (`pendingCount()`, `erase()`, owner),
       used by `SessionManager` for log out, forced sign-out and sign-in.
-- [ ] 5. **Sync timing:** queue after every save, edit and delete; sync on app
+- [x] 5. **Sync timing:** queue after every save, edit and delete; sync on app
       start and return; cancel the 6-hour job; count of unsent entries on Home.
-- [ ] 6. **Screens:** server row and form on sign-in; server section, status
+- [x] 6. **Screens:** server row and form on sign-in; server section, status
       and dialogs in Settings.
-- [ ] 7. **Prove it:** full suites, emulator against two local servers, docs.
+- [x] 7. **Prove it:** full suites, emulator against two local servers, docs.

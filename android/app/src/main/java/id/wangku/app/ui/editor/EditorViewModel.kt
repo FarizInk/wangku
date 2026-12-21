@@ -136,14 +136,21 @@ class EditorViewModel(
 
     fun addCategory(arah: String, nama: String) {
         viewModelScope.launch {
-            val remoteId = if (sessionToken() != null) createCategoryRemote(arah, nama) else null
+            // the server refuses an entry whose category it doesn't know
+            val id = if (sessionToken() != null) createCategoryRemote(arah, nama) else null
+            if (id == null) {
+                _state.value = _state.value.copy(
+                    errorMessage = "A new category needs a connection. Save without one and add it later.",
+                )
+                return@launch
+            }
             val newCat = CategoryRecord(
-                id = remoteId ?: "local-" + java.util.UUID.randomUUID().toString(),
+                id = id,
                 arah = arah,
                 nama = nama,
                 mine = true,
             )
-            val s = _state.value
+            val s = _state.value.copy(errorMessage = null)
             _state.value = if (arah == "out") {
                 s.copy(categoriesOut = s.categoriesOut + newCat)
             } else {

@@ -11,7 +11,7 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Dev server: run the backend (`cd backend && docker compose up`); from the emulator its address is `http://10.0.2.2:3000/` (the default). A logged-in user can change the server address in **Settings → Server address**; it is stored encrypted on-device.
+Dev server: run the backend (`cd backend && docker compose up`); from the emulator its address is `http://10.0.2.2:3000/` (the default). The server can be changed on the sign-in screen, or from **Settings → Change server**, which signs out first. It has to be `https://` (plain http only for `localhost` and `10.0.2.2`) and answer `/healthz`; it is stored encrypted on-device.
 
 ## Releases
 
@@ -74,7 +74,7 @@ app/src/main/java/id/wangku/app/
 │   ├── remote/   Retrofit contract, DTOs (snake_case aliases), TokenStore
 │   ├── sync/     SyncEngine (push outbox → pull delta → LWW merge),
 │   │             Merge.kt (pure LWW decisions), UseCases (upsert/delete),
-│   │             SyncWorker (one-shot + periodic, backoff)
+│   │             SyncWorker (one-shot when there is a network, backoff)
 │   ├── photo/    PhotoCompressor (≤1600px JPEG q70) + PhotoPipeline
 │   └──           SessionManager (login/logout state machine)
 ├── domain/       Records (Transaction/Item/Category), MonthCursor, TxFactory, ScanDraft mapping
@@ -89,4 +89,7 @@ Manual DI (no framework): `WangkuApp` builds the graph; routes in `AppScaffold.k
 - Push before pull; outbox ops batched ≤ 500; `applied` ops leave, failures requeue.
 - Pull delta `since = serverTime`; merge per row is `updated_at` comparison with the server winning ties (`>=`) — see `Merge.kt` + `SyncLwwTest`.
 - Deleted rows arrive as tombstones and overwrite locally (drops queued ops for that id).
+- When: on opening or returning to the app, and after every save, edit or delete, as soon as there is a network. No periodic job.
+- The local data belongs to one account on one server (`SessionManager`): signing out sends, then erases it, and asks before losing unsent entries. An expired session keeps it for the same account; anyone else signing in erases it, after the same question.
+- A Room schema change needs a real migration: phones may hold unsent entries.
 - Photos travel separately: a record saves locally with `photo = null` + a local JPEG; `SyncEngine` uploads it (`/api/scan`) after push and pull, then pushes the record again with `photo = photoId`, deleting the temp file only on success. A failed upload waits for the next sync.

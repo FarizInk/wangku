@@ -2,6 +2,7 @@ package id.wangku.app.ui.login
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,20 +27,45 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.wangku.app.ui.components.GalaxyButton
+import id.wangku.app.ui.components.GalaxyButtonVariant
+import id.wangku.app.ui.components.GalaxyConfirm
 import id.wangku.app.ui.components.GalaxyTextField
+import id.wangku.app.ui.components.entries
+import id.wangku.app.ui.server.ServerForm
+import id.wangku.app.ui.server.ServerStatusLine
+import id.wangku.app.ui.server.ServerViewModel
+import id.wangku.app.ui.server.shortAddress
 import id.wangku.app.ui.theme.LocalGalaxy
 
 /** Login (design/03+04): logo mark, two fields, primary button, error banner. */
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    baseUrl: String,
+    serverViewModel: ServerViewModel,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val server by serverViewModel.state.collectAsStateWithLifecycle()
     val galaxy = LocalGalaxy.current
+    LifecycleStartEffect(serverViewModel) {
+        serverViewModel.recheck()
+        onStopOrDispose {}
+    }
+
+    if (server.formOpen) ServerForm(serverViewModel, server)
+    state.unsentElsewhere?.let { count ->
+        GalaxyConfirm(
+            title = "${entries(count)} not sent yet",
+            message = "This phone holds changes from another account that its server doesn't have. " +
+                "Signing in here loses them for good.",
+            confirmLabel = "Sign in and lose them",
+            onConfirm = viewModel::onDiscardUnsent,
+            onCancel = viewModel::onKeepUnsent,
+        )
+    }
 
     Surface(modifier = modifier.fillMaxSize(), color = galaxy.void) {
         Column(
@@ -107,12 +133,25 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Server: $baseUrl",
-                style = MaterialTheme.typography.bodySmall,
-                color = galaxy.faint,
+                text = shortAddress(server.address),
+                style = MaterialTheme.typography.bodyMedium,
+                color = galaxy.soft,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ServerStatusLine(server.status, serverViewModel::recheck)
+                GalaxyButton(
+                    text = "Change server",
+                    onClick = serverViewModel::openForm,
+                    enabled = !state.busy,
+                    variant = GalaxyButtonVariant.Ghost,
+                )
+            }
         }
     }
 }

@@ -39,6 +39,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE localPhotoPath IS NOT NULL AND deleted = 0")
     suspend fun pendingPhotoUploads(): List<TransactionEntity>
 
+    @Query("UPDATE transactions SET localPhotoPath = NULL WHERE id = :id")
+    suspend fun forgetLocalPhoto(id: String)
+
     @Upsert
     suspend fun upsertAll(records: List<TransactionEntity>)
 

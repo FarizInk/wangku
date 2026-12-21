@@ -3,15 +3,13 @@ package id.wangku.app.data.sync
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** WorkManager wrapper: manual sync + periodic retry with backoff. */
+/** WorkManager wrapper: one sync, as soon as there is a network, retried with backoff. */
 object SyncWorkerRunner {
 
     fun enqueueNow(context: Context) {
@@ -28,17 +26,14 @@ object SyncWorkerRunner {
         )
     }
 
-    fun schedulePeriodic(context: Context) {
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
-            .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
-            )
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            "wangku-sync",
-            ExistingPeriodicWorkPolicy.KEEP,
-            request,
-        )
+    /** Stops the queued or running sync. */
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("wangku-sync-now")
+    }
+
+    /** Versions before 1.0.2 also synced every 6 hours; the app now syncs on open and on change. */
+    fun cancelPeriodic(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("wangku-sync")
     }
 }
 
@@ -54,7 +49,8 @@ class SyncWorker(
         return when (result) {
             is SyncState.Done -> Result.success()
             is SyncState.Idle -> Result.success()
-            is SyncState.Error -> Result.retry()
+            // signing in again starts the next sync
+            is SyncState.Error -> if (result.expired) Result.failure() else Result.retry()
             is SyncState.Syncing -> Result.retry()
         }
     }

@@ -1,10 +1,12 @@
 package id.wangku.app.data.sync
 
 import id.wangku.app.data.FakeApiForTests
+import id.wangku.app.data.FakeLocalStore
 import id.wangku.app.data.FakeTokenStore
 import id.wangku.app.data.SessionManager
 import id.wangku.app.data.SessionState
 import id.wangku.app.data.local.OutboxDao
+import id.wangku.app.data.local.OutboxEntity
 import id.wangku.app.data.local.SyncDao
 import id.wangku.app.data.local.TransactionDao
 import id.wangku.app.data.remote.ApiClient
@@ -64,6 +66,8 @@ class SignedOutSyncTest {
         session = SessionManager(
             tokenStore = FakeTokenStore(),
             apiProvider = { FakeApiForTests() },
+            server = { "https://a.example/" },
+            local = FakeLocalStore(),
             onSignedIn = { seen.add(session.state.value) },
         )
         assertTrue(session.login("admin", "demo-admin-25").isSuccess)
@@ -76,9 +80,32 @@ class SignedOutSyncTest {
         val session = SessionManager(
             tokenStore = FakeTokenStore(),
             apiProvider = { FakeApiForTests() },
+            server = { "https://a.example/" },
+            local = FakeLocalStore(),
             onSignedIn = { calls++ },
         )
         assertTrue(session.login("admin", "wrong").isFailure)
         assertEquals(0, calls)
+    }
+
+    @Test
+    fun `only a 401 answer means the session expired`() = runBlocking {
+        fun failing(error: Exception) = SyncEngine(
+            api = { throw error },
+            txs = failingDao<TransactionDao>(),
+            outbox = object : OutboxDao by failingDao<OutboxDao>() {
+                override suspend fun take(limit: Int): List<OutboxEntity> = emptyList()
+            },
+            syncDao = object : SyncDao by failingDao<SyncDao>() {
+                override fun getServerTime(): String? = null
+            },
+            adapterFactory = { ApiClient.txAdapter },
+            uploadPhoto = { "unused" },
+        )
+        val refused = retrofit2.HttpException(
+            retrofit2.Response.error<Unit>(401, okhttp3.ResponseBody.create(null, "")),
+        )
+        assertEquals(true, (failing(refused).syncNow() as SyncState.Error).expired)
+        assertEquals(false, (failing(java.io.IOException("port 4010")).syncNow() as SyncState.Error).expired)
     }
 }

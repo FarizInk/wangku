@@ -19,6 +19,8 @@ import com.squareup.moshi.JsonAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 private const val EPOCH_SINCE = "1970-01-01T00:00:00.000Z"
@@ -28,7 +30,9 @@ sealed interface SyncState {
     data object Idle : SyncState
     data object Syncing : SyncState
     data class Done(val pulledCount: Int) : SyncState
-    data class Error(val message: String) : SyncState
+
+    /** [expired]: the server no longer takes the token, so a retry won't help. */
+    data class Error(val message: String, val expired: Boolean = false) : SyncState
 }
 
 /** Helpers for the editor to enqueue outbox ops (payload = TxJson JSON). */
@@ -66,7 +70,14 @@ class SyncEngine(
         _state.value = SyncState.Idle
     }
 
-    suspend fun syncNow(): SyncState {
+    private val running = Mutex()
+
+    /** Runs [block] while no sync runs: one writing into data being erased would mix accounts. */
+    suspend fun exclusively(block: suspend () -> Unit) = running.withLock { block() }
+
+    suspend fun syncNow(): SyncState = running.withLock { sync() }
+
+    private suspend fun sync(): SyncState {
         if (!signedIn()) return SyncState.Idle
         _state.value = SyncState.Syncing
         return try {
@@ -79,9 +90,15 @@ class SyncEngine(
             val state = SyncState.Done(applied)
             _state.value = state
             state
+        } catch (e: CancellationException) {
+            _state.value = SyncState.Idle
+            throw e
         } catch (e: Exception) {
             android.util.Log.w("WangkuSync", "sync error", e)
-            val state = SyncState.Error(e.message ?: "sync failed")
+            val state = SyncState.Error(
+                e.message ?: "sync failed",
+                expired = (e as? retrofit2.HttpException)?.code() == 401,
+            )
             _state.value = state
             state
         }
@@ -116,7 +133,10 @@ class SyncEngine(
         for (row in txs.pendingPhotoUploads()) {
             val path = row.localPhotoPath ?: continue
             val file = File(path)
-            if (!file.exists()) continue
+            if (!file.exists()) {
+                txs.forgetLocalPhoto(row.id)
+                continue
+            }
             try {
                 val photoId = uploadPhoto(file)
                 // the user may have edited, deleted or re-attached meanwhile

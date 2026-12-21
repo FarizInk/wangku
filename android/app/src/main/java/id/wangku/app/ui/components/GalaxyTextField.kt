@@ -29,7 +29,7 @@ import id.wangku.app.ui.theme.LocalGalaxy
 /**
  * GalaxyTextField (design/03): label pinned ABOVE the field (never floating),
  * 48dp box on sunken fill, 16dp radius, 1dp halo border → focused 2dp brand +
- * 20% brand ring. Helper/error text below in faint/expense.
+ * 20% brand ring. The hint is the placeholder; an error sits below in expense.
  */
 @Composable
 fun GalaxyTextField(
@@ -97,13 +97,11 @@ fun GalaxyTextField(
                 )
             }
         }
-        val note = errorMessage ?: hint?.takeIf { errorMessage == null && value.isEmpty() }
-        // helper/error line: always reserve the space only when a message exists
-        if (note != null) {
+        if (errorMessage != null) {
             Text(
-                text = note,
+                text = errorMessage,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (errorMessage != null) galaxy.expense else galaxy.faint,
+                color = galaxy.expense,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }

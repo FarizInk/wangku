@@ -21,7 +21,12 @@ class LoginViewModelTest {
 
 
     private fun manager(api: FakeApiForTests, token: id.wangku.app.data.remote.TokenStoreLike) =
-        SessionManager(tokenStore = token, apiProvider = { api })
+        SessionManager(
+            tokenStore = token,
+            apiProvider = { api },
+            server = { "https://a.example/" },
+            local = id.wangku.app.data.FakeLocalStore(),
+        )
 
     private fun scope(coroutineContext: kotlin.coroutines.CoroutineContext) =
         kotlinx.coroutines.CoroutineScope(coroutineContext)

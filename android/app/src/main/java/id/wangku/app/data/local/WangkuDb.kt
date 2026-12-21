@@ -26,8 +26,15 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox ORDER BY rowId LIMIT :limit")
     suspend fun take(limit: Int): List<OutboxEntity>
 
-    @Query("SELECT COUNT(*) FROM outbox")
-    fun count(): Flow<Int>
+    /** Entries with a queued change or a photo still to upload. */
+    @Query(
+        """SELECT COUNT(*) FROM (
+             SELECT txId FROM outbox
+             UNION
+             SELECT id FROM transactions WHERE localPhotoPath IS NOT NULL AND deleted = 0
+           )"""
+    )
+    fun unsentEntries(): Flow<Int>
 
     @Upsert
     suspend fun put(entries: List<OutboxEntity>)

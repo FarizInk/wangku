@@ -1,23 +1,29 @@
 package id.wangku.app
 
 import android.app.Application
-import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.Room
 import com.squareup.moshi.Moshi
+import id.wangku.app.data.SessionManager
 import id.wangku.app.data.local.CategoryDao
 import id.wangku.app.data.local.OutboxDao
+import id.wangku.app.data.local.RoomLocalStore
 import id.wangku.app.data.local.SyncDao
 import id.wangku.app.data.local.TransactionDao
 import id.wangku.app.data.local.WangkuDb
 import id.wangku.app.data.remote.ApiClient
 import id.wangku.app.data.remote.ApiService
+import id.wangku.app.data.remote.ServerCheck
+import id.wangku.app.data.remote.Servers
 import id.wangku.app.data.remote.TokenStore
 import id.wangku.app.data.remote.TxJson
 import id.wangku.app.data.remote.photoPart
 import id.wangku.app.data.sync.SyncEngine
 import id.wangku.app.data.sync.SyncWorkerRunner
 import id.wangku.app.ui.theme.ThemeController
-import kotlin.system.exitProcess
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 /** Application graph root — manual DI (no framework; see plan architecture). */
 class WangkuApp : Application() {
@@ -26,8 +32,24 @@ class WangkuApp : Application() {
         private set
     lateinit var db: WangkuDb
         private set
-    lateinit var api: ApiService
+    lateinit var servers: Servers
         private set
+    lateinit var serverCheck: ServerCheck
+        private set
+    lateinit var session: SessionManager
+        private set
+
+    private var client: Pair<String, ApiService>? = null
+
+    /** The API of the current server, rebuilt when the address changes. */
+    val api: ApiService
+        @Synchronized get() {
+            val address = servers.address.value
+            client?.let { (built, service) -> if (built == address) return service }
+            return ApiClient.create(address, ApiClient.okHttp(tokenProvider = { tokenStore.token }))
+                .also { client = address to it }
+        }
+
     lateinit var theme: ThemeController
         private set
     lateinit var syncEngine: SyncEngine
@@ -43,12 +65,12 @@ class WangkuApp : Application() {
         if (isUnderRobolectric()) return
         tokenStore = TokenStore(this)
         db = Room.databaseBuilder(this, WangkuDb::class.java, "wangku.db")
-            .fallbackToDestructiveMigration() // no production installs yet — see plan Task 8
+            // version 1 was never released; from 2 on phones hold unsent entries,
+            // so a schema change needs a real migration
+            .fallbackToDestructiveMigrationFrom(1)
             .build()
-        api = ApiClient.create(
-            tokenStore.baseUrl ?: BuildConfig.BASE_URL,
-            ApiClient.okHttp(tokenProvider = { tokenStore.token }),
-        )
+        servers = Servers(tokenStore, BuildConfig.BASE_URL)
+        serverCheck = ServerCheck(hasNetwork = ::hasNetwork)
         theme = ThemeController(this)
         syncEngine = SyncEngine(
             api = { api },
@@ -60,7 +82,36 @@ class WangkuApp : Application() {
             // /api/scan is the server's one photo upload; its draft is ignored here
             uploadPhoto = { file -> api.scan(photoPart(file)).photoId.ifEmpty { error("no photo id") } },
         )
-        SyncWorkerRunner.schedulePeriodic(this)
+        session = SessionManager(
+            tokenStore = tokenStore,
+            apiProvider = { api },
+            server = { servers.address.value },
+            local = RoomLocalStore(db, File(filesDir, "receipts")),
+            sync = {
+                SyncWorkerRunner.cancel(this)
+                withTimeoutOrNull(SIGN_OUT_SYNC_MS) { syncEngine.syncNow() }
+            },
+            exclusively = { block ->
+                SyncWorkerRunner.cancel(this)
+                syncEngine.exclusively(block)
+            },
+            resumeSync = { SyncWorkerRunner.enqueueNow(this) },
+            // a sync that ran while signed out leaves a 401 behind; clear it so
+            // the "401 → sign out" effect doesn't undo this login
+            onSignedIn = { syncEngine.reset() },
+        )
+        SyncWorkerRunner.cancelPeriodic(this)
+    }
+
+    private fun hasNetwork(): Boolean {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val network = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private companion object {
+        /** How long signing out waits for unsent entries to go out. */
+        const val SIGN_OUT_SYNC_MS = 15_000L
     }
 
     private fun isUnderRobolectric(): Boolean = try {

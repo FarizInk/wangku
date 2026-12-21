@@ -57,6 +57,19 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
   Galaxy ease. No default Material ripples on pill/ghost.
 - **Top bar** (brand, Settings): the app draws edge to edge, so the bar adds
   `statusBarsPadding()` and starts below the status bar.
+- **Input hint:** the hint is the placeholder only; the line under a field is
+  for its error.
+- **Server** (sign-in and Settings): the address without `https://`, then a
+  status line: an 8dp dot and the words, 44dp tall, tap to check again.
+  "Online" (`income`), "Can't reach the server" (`expense`), "Checking…" and
+  "You're offline" (`faint`). Settings adds "Default server" / "Custom server".
+- **Change server:** on sign-in it opens a dialog (address, Save, Use default,
+  Cancel). In Settings it asks first, signs out, and that dialog waits on the
+  sign-in screen.
+- **Confirm** (`GalaxyConfirm`): `surface`, 20dp radius, the question, then
+  Cancel (secondary) above the destructive action.
+- **Unsent entries:** signing out, or signing in as someone else, never drops
+  them unasked: "3 entries not sent yet".
 - **Receipt photo** (editor): "Attach photo" opens the system photo picker;
   with a photo the label reads "Receipt photo attached" and the button
   "Replace photo".
@@ -84,6 +97,6 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
 
 - Biometric unlock gate (design: keep the ledger behind one tap — same
   `void` background, centered wallet icon `w-icon-pop`).
-- Offline-first sync affordances: small "syncing…" caption under the month
-  header; conflict resolution stays LWW silently (no UI for it in v1).
+- Offline-first sync affordances: small caption under the month header:
+  "Syncing…", "Sync failed, will retry", "3 entries waiting to be sent"; conflict resolution stays LWW silently (no UI for it in v1).
 - Bottom nav + hardware back — no header duplication.

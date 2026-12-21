@@ -88,6 +88,7 @@ class FakeTokenStore(
     override var token: String? = token
     override var username: String? = username
     override var baseUrl: String? = baseUrl
+    override var dataOwner: String? = null
     var cleared = false
         private set
 
@@ -95,5 +96,18 @@ class FakeTokenStore(
         token = null
         username = null
         cleared = true
+    }
+}
+
+/** Local data as a counter: [unsent] entries, erased or not. */
+class FakeLocalStore(var unsent: Int = 0) : id.wangku.app.data.local.LocalStore {
+    var erased = 0
+        private set
+
+    override suspend fun unsent() = unsent
+
+    override suspend fun erase() {
+        erased++
+        unsent = 0
     }
 }

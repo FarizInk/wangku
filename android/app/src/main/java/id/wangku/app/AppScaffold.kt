@@ -37,7 +37,11 @@ import id.wangku.app.ui.editor.EditorMode
 import id.wangku.app.ui.editor.EditorScreen
 import id.wangku.app.ui.editor.EditorViewModel
 import id.wangku.app.ui.recap.RecapPane
+import id.wangku.app.data.sync.SyncWorkerRunner
+import id.wangku.app.ui.components.entries
+import id.wangku.app.ui.server.ServerViewModel
 import id.wangku.app.ui.settings.SettingsScreen
+import id.wangku.app.ui.settings.SignOutViewModel
 import id.wangku.app.ui.home.HomeScreen
 import id.wangku.app.ui.home.HomeViewModel
 import id.wangku.app.data.local.observeAll
@@ -54,24 +58,25 @@ import id.wangku.app.domain.toDomain
  * Route containers wire the manual DI graph to ViewModels in one place.
  */
 @Composable
-fun AppScaffold(session: SessionManager, app: WangkuApp) {
+fun AppScaffold(session: SessionManager, app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutViewModel) {
     val nav = rememberNavController()
     val galaxy = LocalGalaxy.current
     // sync failures surface as a small caption under the top bar (design/05)
     val syncState by app.syncEngine.state.collectAsStateWithLifecycle()
-    val syncCaption = when (val st = syncState) {
+    val unsentFlow = remember { app.db.outboxDao().unsentEntries() }
+    val unsent by unsentFlow.collectAsStateWithLifecycle(initialValue = 0)
+    val waiting = if (unsent > 0) "${entries(unsent)} waiting to be sent" else null
+    val syncCaption = when (syncState) {
         is id.wangku.app.data.sync.SyncState.Syncing -> "Syncing…"
-        is id.wangku.app.data.sync.SyncState.Error -> "Sync failed — will retry"
-        else -> null
+        is id.wangku.app.data.sync.SyncState.Error ->
+            listOfNotNull("Sync failed, will retry", waiting).joinToString(" · ")
+        else -> waiting
     }
     // 401 (expired token) → sign out instead of failing silently
     androidx.compose.runtime.LaunchedEffect(syncState) {
         val st = syncState
         if (st is id.wangku.app.data.sync.SyncState.Error) {
-            val message = st.message
-            if (message != null && (message.contains("401") || message.contains("unauthorized", ignoreCase = true))) {
-                session.logout()
-            }
+            if (st.expired) session.expire()
         }
     }
     val backStack by nav.currentBackStackEntryAsState()
@@ -91,10 +96,16 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
                     NavigationBarItem(
                         selected = currentRoute == route,
                         onClick = {
-                            if (currentRoute != route) nav.navigate(route) {
-                                popUpTo("home") { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            when {
+                                currentRoute == route -> {}
+                                // home is always at the bottom of the stack; navigating to it
+                                // would restore what was open above it, such as Settings
+                                route == "home" -> nav.popBackStack("home", inclusive = false)
+                                else -> nav.navigate(route) {
+                                    popUpTo("home") { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
                         },
                         icon = { Icon(icon, contentDescription = label) },
@@ -122,7 +133,7 @@ fun AppScaffold(session: SessionManager, app: WangkuApp) {
                 composable("home") { HomeRoute(nav, app, syncCaption) }
                 composable("recap") { RecapRoute(app) }
                 composable("scan") { ScanRoute(app, nav) }
-                composable("settings") { SettingsRoute(session, app) }
+                composable("settings") { SettingsRoute(app, serverVm, signOut) }
                 composable(
                     route = "editor/{modeArg}",
                     arguments = listOf(navArgument("modeArg") { type = NavType.StringType }),
@@ -154,6 +165,7 @@ fun HomeRoute(nav: NavHostController, app: WangkuApp, syncCaption: String? = nul
         onDelete = { rec ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                 deleteCase(rec)
+                SyncWorkerRunner.enqueueNow(app)
             }
         },
         onAdd = { nav.navigate("editor/new") },
@@ -208,20 +220,29 @@ private object Json {
 }
 
 @Composable
-fun SettingsRoute(session: SessionManager, app: WangkuApp) {
+fun SettingsRoute(app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutViewModel) {
     val themeMode by app.theme.mode.collectAsStateWithLifecycle(
         initialValue = id.wangku.app.ui.theme.ThemeMode.SYSTEM,
     )
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val step by signOut.step.collectAsStateWithLifecycle()
+    val server by serverVm.state.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleStartEffect(serverVm) {
+        serverVm.recheck()
+        onStopOrDispose {}
+    }
     SettingsScreen(
         username = app.tokenStore.username ?: "user",
-        baseUrl = app.tokenStore.baseUrl ?: BuildConfig.BASE_URL,
+        server = server,
+        signOut = step,
         themeMode = themeMode,
-        onBaseUrlChange = { app.tokenStore.baseUrl = it },
+        version = BuildConfig.VERSION_NAME,
+        onRecheck = serverVm::recheck,
+        onChangeServer = signOut::changeServer,
         onThemeModeChange = { mode -> scope.launch { app.theme.setMode(mode) } },
-        onSignOut = {
-            session.logout()
-        },
+        onLogOut = signOut::logOut,
+        onConfirm = signOut::confirm,
+        onCancel = signOut::cancel,
     )
 }
 
@@ -293,7 +314,11 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
             EditorMode.New -> "Add transaction"
             is EditorMode.ReviewScan -> "Review receipt"
         },
-        onSaved = { nav.popBackStack() },
+        onSaved = {
+            // goes out now, or as soon as there is a network
+            SyncWorkerRunner.enqueueNow(app)
+            nav.popBackStack()
+        },
         onDelete = {
             (model.record())?.let { rec ->
                 // fire-and-forget: the row disappears and syncs on the next cycle
@@ -302,6 +327,7 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
                         app.db.transactionDao(),
                         app.db.outboxDao(),
                     )(rec)
+                    SyncWorkerRunner.enqueueNow(app)
                 }
                 nav.popBackStack()
             }
