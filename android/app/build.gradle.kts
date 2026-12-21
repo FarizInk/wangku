@@ -1,10 +1,5 @@
 import java.util.Properties
 
-val releaseProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -12,13 +7,23 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Server URL override from local.properties (WANGKU_BASE_URL) — emulator
-// default is localhost-on-host; production installs set the real domain.
+// Build settings: the environment (GitHub Actions) first, then the gitignored
+// local.properties.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val defaultBaseUrl = localProps.getProperty("WANGKU_BASE_URL", "http://10.0.2.2:3000/")
+
+fun setting(name: String): String? =
+    (System.getenv(name) ?: localProps.getProperty(name))?.takeIf { it.isNotBlank() }
+
+// The default server. The emulator's address for the host's dev server unless
+// set; a release sets the real domain.
+val defaultBaseUrl = setting("WANGKU_BASE_URL") ?: "http://10.0.2.2:3000/"
+
+// Set by the release workflow, higher each time: Android refuses an update
+// whose code is not above the installed one.
+val releaseNumber = setting("WANGKU_VERSION_CODE")?.toInt()
 
 android {
     namespace = "id.wangku.app"
@@ -28,20 +33,20 @@ android {
         applicationId = "id.wangku.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = releaseNumber ?: 1
+        versionName = "1.0.${releaseNumber ?: 0}"
         buildConfigField("String", "BASE_URL", "\"$defaultBaseUrl\"")
         vectorDrawables { useSupportLibrary = true }
     }
 
     signingConfigs {
         create("release") {
-            val storeFile = releaseProps.getProperty("WANGKU_STORE_FILE")
+            val storeFile = setting("WANGKU_STORE_FILE")
             if (storeFile != null) {
                 this.storeFile = file(storeFile)
-                storePassword = releaseProps.getProperty("WANGKU_STORE_PASSWORD")
-                keyAlias = releaseProps.getProperty("WANGKU_KEY_ALIAS")
-                keyPassword = releaseProps.getProperty("WANGKU_KEY_PASSWORD")
+                storePassword = setting("WANGKU_STORE_PASSWORD")
+                keyAlias = setting("WANGKU_KEY_ALIAS")
+                keyPassword = setting("WANGKU_KEY_PASSWORD")
             }
         }
     }

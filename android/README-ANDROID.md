@@ -13,39 +13,49 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Dev server: run the backend (`cd backend && docker compose up`); from the emulator its address is `http://10.0.2.2:3000/` (the default). A logged-in user can change the server address in **Settings → Server address**; it is stored encrypted on-device.
 
-## Release APK (distribution)
+## Releases
 
-1. Generate a keystore (once, keep it private — it must never be committed):
+Every push to `main` that changes `android/` runs
+`.github/workflows/android-release.yml`: unit tests, a signed APK, and a GitHub
+release `android-v1.0.<n>` with `wangku.apk`. The web's "Download for Android"
+(`/unduh/apk`) always leads to the newest one. It can also be started by hand:
+Actions → Android release → Run workflow.
 
-   ```bash
-   cd android
-   keytool -genkeypair -v -keystore wangku-release.jks \
-     -storepass <storepass> -keypass <keypass> \
-     -alias wangku -keyalg RSA -keysize 2048 -validity 10000 \
-     -dname "CN=Wangku, O=Wangku, L=Jakarta, C=ID"
-   ```
+### Set up once
 
-2. Point `android/local.properties` (gitignored) at it:
+Repository → Settings → Secrets and variables → Actions:
 
-   ```properties
-   WANGKU_STORE_FILE=../wangku-release.jks
-   WANGKU_STORE_PASSWORD=<storepass>
-   WANGKU_KEY_ALIAS=wangku
-   WANGKU_KEY_PASSWORD=<keypass>
-   # production server, baked into the APK:
-   WANGKU_BASE_URL=https://wangku.example.com/
-   ```
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `WANGKU_KEYSTORE_BASE64` | `base64 -i wangku-release.jks` (from `android/`; on a Mac add `\| pbcopy`) |
+| Secret | `WANGKU_STORE_PASSWORD` | the keystore's password |
+| Secret | `WANGKU_KEY_ALIAS` | the key's alias |
+| Secret | `WANGKU_KEY_PASSWORD` | the key's password |
+| Variable | `WANGKU_BASE_URL` | the default server, `https://…/` |
 
-3. Build and upload through the admin panel:
+Android installs an update only when it is signed with the same key. Keep a
+backup of the `.jks` file and its passwords: without them every user has to
+uninstall and start over. The keystore is never committed.
 
-   ```bash
-   ./gradlew :app:assembleRelease
-   # → app/build/outputs/apk/release/app-release.apk (~2.8 MB with R8)
-   ```
+The first release has to exist before the web version that links to it is
+deployed; until then the link is a 404 on GitHub.
 
-   Upload via **Admin panel → APK**; users download it from the landing page ("Download for Android") at `<base-url>/unduh/apk`.
+### A fork, or a new key
 
-4. Install on a phone: copy the APK, open it, allow "install unknown apps" for the file manager, install, sign in with the admin-provisioned account.
+```bash
+cd android
+keytool -genkeypair -v -keystore wangku-release.jks \
+  -alias wangku -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Wangku, O=Wangku, L=Jakarta, C=ID"
+```
+
+### Build one locally
+
+The same names are read from the environment or from `android/local.properties`
+(gitignored), with `WANGKU_STORE_FILE` as the path to the keystore, relative to
+`android/app`. Then `./gradlew :app:assembleRelease` writes
+`app/build/outputs/apk/release/app-release.apk`. Its version code is 1 unless
+`WANGKU_VERSION_CODE` is set, so it does not install over a published release.
 
 ## Tests
 

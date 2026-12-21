@@ -1,0 +1,102 @@
+# Builds, signs and publishes the APK for every Android change on main. The web's
+# /unduh/apk leads to the newest release. Setup: android/README-ANDROID.md.
+name: Android release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, in order; a running one is never cut short.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android
+    env:
+      WANGKU_BASE_URL: ${{ vars.WANGKU_BASE_URL }}
+    steps:
+      - name: Number this release
+        working-directory: .
+        # Builds made by hand were version code 1.
+        run: echo "WANGKU_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
+
+      - name: Check the settings
+        working-directory: .
+        env:
+          WANGKU_KEYSTORE_BASE64: ${{ secrets.WANGKU_KEYSTORE_BASE64 }}
+          WANGKU_STORE_PASSWORD: ${{ secrets.WANGKU_STORE_PASSWORD }}
+          WANGKU_KEY_ALIAS: ${{ secrets.WANGKU_KEY_ALIAS }}
+          WANGKU_KEY_PASSWORD: ${{ secrets.WANGKU_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in WANGKU_KEYSTORE_BASE64 WANGKU_STORE_PASSWORD WANGKU_KEY_ALIAS WANGKU_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set (Settings > Secrets and variables > Actions > Secrets)."
+              missing=1
+            fi
+          done
+          case "$WANGKU_BASE_URL" in
+            https://?*) ;;
+            *)
+              echo "::error::Variable WANGKU_BASE_URL must be the server's https:// address (Settings > Secrets and variables > Actions > Variables)."
+              missing=1
+              ;;
+          esac
+          exit "$missing"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build the signed APK
+        env:
+          WANGKU_KEYSTORE_BASE64: ${{ secrets.WANGKU_KEYSTORE_BASE64 }}
+          WANGKU_STORE_FILE: ${{ runner.temp }}/release.jks
+          WANGKU_STORE_PASSWORD: ${{ secrets.WANGKU_STORE_PASSWORD }}
+          WANGKU_KEY_ALIAS: ${{ secrets.WANGKU_KEY_ALIAS }}
+          WANGKU_KEY_PASSWORD: ${{ secrets.WANGKU_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$WANGKU_STORE_FILE"' EXIT
+          printf '%s' "$WANGKU_KEYSTORE_BASE64" | base64 --decode > "$WANGKU_STORE_FILE"
+          ./gradlew :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/wangku.apk"
+
+      - name: Check the signature
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/wangku.apk"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-v1.0.$WANGKU_VERSION_CODE" "$RUNNER_TEMP/wangku.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Wangku for Android 1.0.$WANGKU_VERSION_CODE" \
+            --notes "Download \`wangku.apk\` on the phone and open it. It installs over the previous version."
