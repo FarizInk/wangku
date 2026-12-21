@@ -80,6 +80,22 @@ pushes the unsent ones to that account. Server switching would make it worse.
 - An installed app that is signed in when it updates adopts the current server
   and account as the owner.
 
+### Offline and sync
+
+Already true: every transaction is in the phone's database, so Home, Recap,
+adding, editing and deleting work without a connection, and changes wait in an
+outbox. Fariz's rules for when it syncs:
+
+- **Send:** saving, editing or deleting queues a sync that runs as soon as there
+  is a connection. Today the change waits for the next app open or the 6-hour
+  job.
+- **Fetch:** changes made elsewhere come in when the app is opened, including a
+  return from the background (today only a fresh start). The 6-hour background
+  job goes, and is cancelled on phones that already have it.
+- Home shows how many entries still wait to be sent.
+- Reading a receipt with AI and creating a category need a connection. Offline, a
+  receipt opens the form with its photo attached, as today.
+
 ## Part 3: account passwords
 
 The admin's "add user" and "reset password" refuse passwords under 8 characters,
@@ -98,7 +114,8 @@ the limit the API already has for changing one. Existing passwords still work.
 ## Tests
 
 - Android unit: address normalising, health answers, owner rules (same, other
-  account, other server), erase and keep, warning count, client follows address.
+  account, other server), erase and keep, warning count, client follows address,
+  a save queues a sync, the 6-hour job is cancelled.
 - Go: `/unduh/apk` redirect, the admin APK route is gone, short passwords are
   refused. The contract goldens stay untouched.
 - By hand on the emulator: switch between two local servers; server down.
