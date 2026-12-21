@@ -164,7 +164,7 @@
     }
 
     .trend :global(.month:hover) {
-        background: var(--w-sheet);
+        background: var(--w-ground);
     }
 
     .trend :global(.month.on) {

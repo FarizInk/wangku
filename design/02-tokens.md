@@ -136,8 +136,7 @@ the banknote look and are kept (`--w-cover`).
 | `--w-button` / `--w-button-hover` | `#3A1E86` / `#2D1769` | `#6D3FD4` / `#7C4FE0` | Primary pill (the cover violet would vanish on the dark ground) |
 | `--w-out` / `--w-in` | `#C13A63` / `#1E7A6C` | `#F093B1` / `#57C7B4` | Money out / in as text, borders, bars |
 | `--w-out-fill` / `--w-in-fill` | `#C13A63` / `#1E7A6C` | `#C13A63` / `#1E7A6C` | Direction fills that carry white text (5.2:1 in both modes) |
-| `--w-brand` / `--w-brand-strong` | `#6D3FD4` / `#5B32B4` | `#6D3FD4` / `#7C4FE0` | Selected trend bar, upload progress |
-| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand |
+| `--w-brand` | `#6D3FD4` | `#6D3FD4` | Selected trend bar, upload progress |
 | `--w-link` | `#6D3FD4` | `#B79CFF` | Links, global focus ring |
 | `--w-selection` | `#DDD2F8` | `#4A3A85` | Text selection |
 | `--w-chip-0…6` | the light hues | the light hues | Category chip fills, the same in both modes; a chip darkens them by a fifth, so white text is at least 4.5:1 |
