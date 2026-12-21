@@ -1,6 +1,7 @@
 <script lang="ts">
     import { inertia, useForm } from '@inertiajs/svelte';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Button from '../components/Button.svelte';
 
     let { username = '' }: { username?: string } = $props();
 
@@ -21,10 +22,10 @@
         <form class="holder" onsubmit={submit} novalidate>
             <h1>Account holder</h1>
             <div class="field">
-                <label for="username">Username</label>
+                <label class="field-label" for="username">Username</label>
                 <input
                     id="username"
-                    class="control"
+                    class="field-input"
                     name="username"
                     autocomplete="username"
                     autocapitalize="none"
@@ -35,10 +36,10 @@
                 />
             </div>
             <div class="field">
-                <label for="password">Password</label>
+                <label class="field-label" for="password">Password</label>
                 <input
                     id="password"
-                    class="control"
+                    class="field-input"
                     type="password"
                     name="password"
                     autocomplete="current-password"
@@ -48,11 +49,11 @@
                 />
             </div>
             {#if form.errors.username}
-                <p class="error" id="login-error" role="alert">{form.errors.username}</p>
+                <p class="field-error" id="login-error" role="alert">{form.errors.username}</p>
             {/if}
-            <button class="submit" type="submit" disabled={form.processing}>
+            <Button variant="primary" size="lg" type="submit" disabled={form.processing}>
                 {form.processing ? 'Signing in…' : 'Sign in'}<ChevronRight strokeWidth={2} />
-            </button>
+            </Button>
         </form>
     </div>
 </main>
@@ -111,14 +112,14 @@
         letter-spacing: -0.03em;
     }
 
-    /* The block is a sheet laid on the cover: ruled fields, a baseline of 16. */
+    /* The block is a sheet laid on the cover, holding the shared pill fields. */
     .holder {
         display: grid;
         gap: 16px;
         width: 100%;
         padding: 24px;
         border: var(--w-hair) solid var(--w-rule);
-        border-radius: var(--w-radius-sheet);
+        border-radius: var(--w-radius-panel);
         background: var(--w-sheet);
         color: var(--w-ink);
     }
@@ -131,72 +132,6 @@
         line-height: 16px;
         letter-spacing: 0.16em;
         text-transform: uppercase;
-    }
-
-    label {
-        display: block;
-        margin-bottom: 4px;
-        color: var(--w-soft);
-        font-size: 13px;
-        line-height: 16px;
-    }
-
-    .control {
-        display: block;
-        width: 100%;
-        min-height: var(--w-tap);
-        padding: 10px 12px;
-        border: 0;
-        border-bottom: var(--w-hair) solid var(--w-soft);
-        border-radius: 0;
-        background: var(--w-sunken);
-        color: var(--w-ink);
-        font: inherit;
-        transition: border-color var(--w-fast) var(--w-ease);
-    }
-
-    .control:focus {
-        border-bottom-color: var(--w-brand);
-    }
-
-    .control[aria-invalid='true'] {
-        border-bottom-color: var(--w-out);
-    }
-
-    .error {
-        color: var(--w-out);
-        font-size: 13px;
-        line-height: 16px;
-    }
-
-    .submit {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: var(--w-tap);
-        border: var(--w-hair) solid var(--w-brand);
-        border-radius: var(--w-radius);
-        background: var(--w-brand);
-        color: var(--w-on-brand);
-        font: inherit;
-        font-weight: 600;
-        transition: background-color var(--w-fast) var(--w-ease);
-    }
-
-    .submit:hover {
-        border-color: var(--w-brand-strong);
-        background: var(--w-brand-strong);
-    }
-
-    .submit:disabled {
-        cursor: not-allowed;
-        opacity: 0.55;
-    }
-
-    .submit :global(svg) {
-        width: 18px;
-        height: 18px;
     }
 
     @keyframes rise {

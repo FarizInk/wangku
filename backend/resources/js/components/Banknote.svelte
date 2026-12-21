@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Rosette from './Rosette.svelte';
+
     // The page's banknote panel: kicker, the narrow amount, a serial line and a
     // column of side figures, over a rosette. The amount is the server's label;
     // the "Rp" prefix is only moved into a small unit.
@@ -17,14 +19,7 @@
 </script>
 
 <section class="note" aria-label={kicker}>
-    <svg class="rosette" viewBox="-100 -100 200 200" aria-hidden="true">
-        <g fill="none" stroke="currentColor" stroke-width="0.5">
-            {#each { length: 12 } as _, i}<ellipse rx="90" ry="34" transform="rotate({i * 15})" />{/each}
-            {#each { length: 6 } as _, i}<ellipse rx="60" ry="22" transform="rotate({7 + i * 30})" />{/each}
-            <circle r="96" />
-            <circle r="99" />
-        </g>
-    </svg>
+    <div class="rosette" aria-hidden="true"><Rosette stroke={0.5} /></div>
     <div class="frame" aria-hidden="true"></div>
 
     <div class="main">
@@ -150,6 +145,20 @@
         overflow-wrap: anywhere;
     }
 
+    /* Wide: the rosette is the note's medallion, whole, between the amount and
+       the side figures. */
+    @container (min-width: 1000px) {
+        .rosette {
+            top: 50%;
+            right: auto;
+            left: 58%;
+            width: 330px;
+            height: 330px;
+            transform: translate(-50%, -50%);
+            mask-image: none;
+        }
+    }
+
     /* Phone: the side column stacks below the amount. */
     @media (max-width: 899.98px) {
         .note {
@@ -167,6 +176,8 @@
             top: -110px;
             right: -110px;
             mask-image: none;
+            /* Runs under the text here, so fainter. */
+            opacity: 0.25;
         }
     }
 </style>

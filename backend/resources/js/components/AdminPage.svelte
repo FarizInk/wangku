@@ -15,6 +15,14 @@
         { href: '/admin/apk', label: 'APK' },
     ];
 
+    let nav: HTMLElement | undefined = $state();
+
+    // On a phone the track is wider than the screen: bring the open tab in.
+    $effect(() => {
+        const open = nav?.querySelector<HTMLElement>('[aria-current]');
+        if (nav && open) nav.scrollLeft = open.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2;
+    });
+
     const path = $derived(new URL(page.url, 'http://wangku.local').pathname.replace(/\/$/, ''));
 </script>
 
@@ -23,7 +31,7 @@
         <h1>{title}</h1>
         <p>{desc}</p>
     </header>
-    <nav class="seg" aria-label="Admin sections">
+    <nav bind:this={nav} class="seg" aria-label="Admin sections">
         {#each tabs as tab (tab.href)}
             <Link
                 href={tab.href}
@@ -61,6 +69,7 @@
 
     /* The tab track scrolls sideways on a phone rather than wrapping. */
     nav {
+        position: relative;
         display: flex;
         width: max-content;
         max-width: 100%;
@@ -97,8 +106,10 @@
         text-transform: uppercase;
     }
 
-    /* A wide ledger scrolls inside its own panel, never the page. */
+    /* A wide ledger scrolls inside its own panel, never the page; positioned,
+       so the rows' .sr-only labels are clipped with it. */
     .admin :global(.scroll) {
+        position: relative;
         overflow-x: auto;
     }
 

@@ -86,8 +86,8 @@
     }
 
     .file {
-        padding: 0 8px;
-        line-height: 44px;
+        padding: 6px 8px;
+        line-height: 32px;
         color: var(--w-soft);
     }
 

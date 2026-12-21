@@ -37,11 +37,13 @@ dark theme leans on 800–950.
 `400 #8B5CF6` · `500 #7A4DE0` · `600 #6539C7` · `700 #5B32B4` · `800 #4A2595`
 · `950 #241649`
 
-### Category hues (chips/bars only — 7 slots, hash by name)
+### Category hues (chips/bars only — 7 slots, in order of age)
 
 Chip: `bg: <hue>-50 (dark: <hue>-950/40)`, `text: <hue>-700 (dark: <hue>-300)`.
-Bar: `<hue>-600`. Slot order after hash: emerald (reserved for income),
-sky, amber, rose, violet, teal, orange.
+Bar: `<hue>-600`. A category's slot is its place
+in its direction by age (`categories.Hues`), modulo 7, so the first seven never
+share a colour and a rename or a new category recolours no other. Slot order:
+emerald, sky, amber, rose, violet, teal, orange.
 
 ### Contrast floor
 
@@ -134,13 +136,12 @@ the banknote look and are kept (`--w-cover`).
 | `--w-button` / `--w-button-hover` | `#3A1E86` / `#2D1769` | `#6D3FD4` / `#7C4FE0` | Primary pill (the cover violet would vanish on the dark ground) |
 | `--w-out` / `--w-in` | `#C13A63` / `#1E7A6C` | `#F093B1` / `#57C7B4` | Money out / in as text, borders, bars |
 | `--w-out-fill` / `--w-in-fill` | `#C13A63` / `#1E7A6C` | `#C13A63` / `#1E7A6C` | Direction fills that carry white text (5.2:1 in both modes) |
-| `--w-brand` / `--w-brand-strong` | `#6D3FD4` / `#5B32B4` | `#6D3FD4` / `#7C4FE0` | Selected trend bar, upload progress, Login's button (hover `brand-strong`) |
-| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand (Login) |
+| `--w-brand` / `--w-brand-strong` | `#6D3FD4` / `#5B32B4` | `#6D3FD4` / `#7C4FE0` | Selected trend bar, upload progress |
+| `--w-on-brand` | `#FFFFFF` | `#FFFFFF` | Text on brand |
 | `--w-link` | `#6D3FD4` | `#B79CFF` | Links, global focus ring |
 | `--w-selection` | `#DDD2F8` | `#4A3A85` | Text selection |
-| `--w-sunken` | `#ECE7F7` | `#120E22` | Legacy: only Login still fills its inputs with it |
 | `--w-chip-mix` | `80%` | `55%` | Share of the hue kept when a chip mixes it with black, so white text is at least 4.5:1 |
-| `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category hues (chips, bars), slot by name hash |
+| `--w-hue-0…6` | emerald, sky, amber, rose, violet, teal, orange 600 | the same hues at 400 | Category hues (chips, bars), slot by the category's age |
 
 The cover is the same violet in both modes, so everything on it (sidebar,
 banknote, toast, selected segment) is also the same in both modes.
@@ -159,7 +160,7 @@ one display figure: `clamp(48px, 8.5cqi, 68px)` 800 at width 78%, with a
 
 ### Form
 
-`--w-hair` 1px (0.5px at ≥ 2dppx) · `--w-radius` 8 · `--w-radius-sheet` 4 ·
+`--w-hair` 1px (0.5px at ≥ 2dppx) · `--w-radius` 8 ·
 `--w-radius-pill` 999 · `--w-radius-panel` 24 · `--w-tap` 44 · `--w-rail`
 232 · `--w-band` 56 · 4px baseline · no shadows. White panels (statement,
 category lists, admin ledgers, Download, Error) are 16px; the Slip sheet is 18.

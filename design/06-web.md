@@ -84,8 +84,8 @@ category it takes its hue slot (`hue` 0–6) mixed with black by
 `--w-chip-mix` (80% light, 55% dark) so white text keeps at least 4.5:1. With
 no category it shows `OUT` or `IN` on `--w-out-fill` / `--w-in-fill`. Chips
 are decorative (`aria-hidden`); the name is always beside them. The two
-letters come from the category name (`initials`), the slot from the server's
-name hash (`hueOf`, the same slot as the Recap bars).
+letters come from the category name (`initials`), the slot from the server
+(`hue`, the same on Home, Recap and the admin list).
 
 ### Button (`Button.svelte`)
 
@@ -103,7 +103,8 @@ The violet panel at the top of Home and Recap: 24px radius, `cover` fill, a
 `cover-rule` border and an inner `cover-rule` frame inset 10px (16px radius),
 min height 216px, a faint rosette (`cover-soft` at 50%, masked out before the
 side figures). Two columns: the main block and a right-aligned side column
-(200–250px). The main block holds:
+(200–250px). When the panel is at least 1000px wide the rosette is whole
+(330px), the note's medallion, centred at 58% between the two. The main block holds:
 
 - the **kicker**: 13px / 700 caps, +0.14em, `cover-soft` ("Spent · December
   2026");
@@ -114,12 +115,12 @@ side figures). Two columns: the main block and a right-aligned side column
 
 The side column lists label / value pairs (13px caps label, 22px / 700 value,
 `.money` width) aligned to the bottom. On phones it stacks under the amount,
-left-aligned, and the rosette moves to the corner with no mask.
+left-aligned, and the rosette moves to the corner with no mask, at 25%.
 
 `Rosette.svelte` is the same figure on its own: twelve and six concentric
 rotated ellipses plus two circles in `currentColor`, sized and tinted by its
 wrapper (the Slip's amount pill uses it at 12% opacity). The banknote draws
-its own copy inline.
+it larger with a thinner `stroke` (0.5 for 0.8).
 
 ## Shell (sidebar and phone chrome)
 
@@ -152,7 +153,8 @@ error page) get the bare page.
 
 Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
 `prev`/`next`, `entries[]`, `closing`, `categoriesOut[]` / `categoriesIn[]`
-(`share` 0–1 of the largest, 0 when all are 0; `hue` 0–6), `trend[]`.
+(`share` 0–1 of the largest, 0 when all are 0; `hue` 0–6, null for
+"Uncategorized"), `trend[]`. Each entry carries `category` and `hue` too.
 
 - **Top row (44px):** `MonthStepper` left, Record (primary `Button`) right.
   On phones Record lives in the tab bar only.
@@ -161,10 +163,10 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
   "Kept this month" / "Overspent this month" / "Net this month"). A one-line
   `soft` summary follows ("Spent … of … earned.", "Spent …, no income yet.",
   "No entries this month yet.").
-- **Grid:** `1fr 360px`, gap 48 (300px / 32 between 900 and 1200px), max
-  width 1312px. Main column: the statement and the trend strip, 40px apart.
-  Margin column: the two `CategoryList` panels. Phone: one column with the
-  margin column first.
+- **Grid:** `1fr 360px`, gap 48, max width 1312px. Main column: the statement and the trend strip, 40px apart.
+  Margin column: the two `CategoryList` panels. Below 1200px: one
+  column, gap 32, the two `CategoryList` panels side by side above the
+  statement (stacked on phones).
 - **Statement** (`Statement`): see below, with the Balance column, the
   closing line and the note "The balance runs from Rp 0 on the first of the
   month.".
@@ -179,7 +181,7 @@ Props (`handlers/web/rekap`): `month`, `monthLabel` ("December 2026"),
 
 A white panel per direction ("Where it went", "Where it came from"). Each row:
 a `Chip`, the name (600), the total (`.money`) and a 4px bar in the category
-hue on a `rule` track, as a share of the largest category (wipes in once,
+hue ("Uncategorized" takes the direction's chip and fill) on a `rule` track, as a share of the largest category (wipes in once,
 `--w-base`).
 
 ### MonthStepper
@@ -276,7 +278,8 @@ a margin column (360px; 300px between 900 and 1200px).
   3. Pairs of fields, 24px apart: Date | Wallet (datalist of the user's
      wallets), Category | New category, Store (From whom when In) | Title;
      then Note (2 rows). Changing direction swaps the category list and
-     keeps the pick when it still exists.
+     keeps the pick when it still exists, else falls back to "No category", the
+     first option and the default.
   4. **Items:** "Items" in the section heading style with "Add item" at the
      right of a hairline. Rows are 40px `.field-input.dense` inputs: name,
      Qty, Price, Subtotal (right-aligned) and a 44px remove button; column
@@ -354,7 +357,7 @@ Props: `apkAvailable` (an APK is uploaded) besides the shared ones; no Shell.
     is not uploaded yet".
 - The plate rises 8px in once (`--w-base`, `--w-ease`).
 - **Web differs from the rest of the web:** the two buttons here keep the
-  earlier 8px-radius cover treatment, not the pill. See "Known gaps".
+  8px-radius plates, not the pill. See "Known gaps".
 
 ## Login (`/login`, `Login.svelte`)
 
@@ -363,11 +366,9 @@ no Shell.
 
 - The same `cover` violet, guilloche and inset hairline frame as Landing. A
   40px "Wangku" mark (links home) sits above one sheet block, 380px max.
-- The block is a `sheet` panel on a `rule` hairline with a 4px radius, an
-  "ACCOUNT HOLDER" caption (13px, `soft`, caps), then two ruled fields
-  (Username, Password) on `--w-sunken` and a full-width primary Sign in
-  button (44px, `brand`, 8px radius). It has not moved to the pill field
-  recipe: Login is the one page that still reads `--w-sunken`.
+- The block is a `sheet` panel on a `rule` hairline with a 24px radius, an
+  "ACCOUNT HOLDER" caption (13px, `soft`, caps), then two pill fields
+  (Username, Password) and a full-width primary 52px `Button`, Sign in.
 - A rejection (wrong password, inactive user, throttle) goes back through
   `web.Invalid` and shows its message under the fields in `out`, on
   `errors.username`; the username stays, the password is cleared.
@@ -448,26 +449,14 @@ the shared panel styles.
 What ships differs from the rules above in these places. The code is the
 record; these are candidates for a later pass, not licences.
 
-- **Recap's statement rows use OUT / IN chips.** Recap entries carry no
-  category prop, so unlike Home they cannot show the category chip. Fixing it
-  needs the server to send the category with each Recap entry.
-- **Category hue slots collide.** The slot is a server hash of the name, so
-  Food, Shopping and Transport all land on slot 4 (violet). Chips and bars
-  for them look alike; a stable per-category slot (stored, or assigned in
-  order) would fix it.
-- **Rosette geometry is duplicated.** `Banknote.svelte` draws its own
-  rosette inline (stroke 0.5) next to `Rosette.svelte` (stroke 0.8); a change
-  to the figure must be made in both.
+- **More than seven categories share hues.** An eighth category in a direction
+  wraps back to the first slot; the chip's letters and the name tell them
+  apart.
 - **Two money widths.** `.money` uses width 90%, the banknote amount 78%.
   Both are intentional (narrow display figure, readable body figure) but they
   are separate constants.
-- **Wide screens (≥ 1280px).** The banknote stretches to the 1312px content
-  width, leaving a large empty middle between the amount and the side
-  figures.
-- **Login and Landing are not re-themed.** Login still fills its inputs with
-  `--w-sunken`, uses the square ruled-field recipe and an 8px-radius button;
-  Landing's two buttons are 8px-radius too. Both keep the cover violet,
-  guilloche and frame.
+- **Landing keeps its own buttons.** 8px-radius plates, not pills: the
+  maintainer likes the page as it is.
 - **Admin Dashboard** uses three type sizes in one region: the 32px activity
   count, the 15px section title and the 13px descriptions and count labels.
 - **Contrast** (≥ 4.5:1 text, ≥ 3:1 non-text) is documented for the cover
