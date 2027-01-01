@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -258,15 +259,32 @@ fun SettingsRoute(app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutVie
         serverVm.recheck()
         onStopOrDispose {}
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reminderOn by app.reminders.enabled.collectAsStateWithLifecycle(initialValue = true)
+    var notificationsAllowed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    // checked again on every return: the user may have just changed it in system settings
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        notificationsAllowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose {}
+    }
     SettingsScreen(
         username = app.tokenStore.username ?: "user",
         server = server,
         signOut = step,
         themeMode = themeMode,
+        reminderOn = reminderOn,
+        notificationsAllowed = notificationsAllowed,
         version = BuildConfig.VERSION_NAME,
         onRecheck = serverVm::recheck,
         onChangeServer = signOut::changeServer,
         onThemeModeChange = { mode -> scope.launch { app.theme.setMode(mode) } },
+        onReminderChange = { on -> scope.launch { app.reminders.setEnabled(on) } },
+        onOpenNotificationSettings = {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+            )
+        },
         onLogOut = signOut::logOut,
         onConfirm = signOut::confirm,
         onCancel = signOut::cancel,

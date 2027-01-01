@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,17 +28,21 @@ import id.wangku.app.ui.server.shortAddress
 import id.wangku.app.ui.theme.LocalGalaxy
 import id.wangku.app.ui.theme.ThemeMode
 
-/** Settings (design/05): the server and its health, theme, log out. */
+/** Settings (design/05): the server and its health, theme, the monthly reminder, log out. */
 @Composable
 fun SettingsScreen(
     username: String,
     server: ServerUiState,
     signOut: SignOutStep,
     themeMode: ThemeMode,
+    reminderOn: Boolean,
+    notificationsAllowed: Boolean,
     version: String,
     onRecheck: () -> Unit,
     onChangeServer: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onReminderChange: (Boolean) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onLogOut: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -79,6 +86,49 @@ fun SettingsScreen(
                     RadioButton(selected = themeMode == mode, onClick = { onThemeModeChange(mode) })
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = galaxy.ink)
                 }
+            }
+        }
+
+        Column {
+            Text("Reminders", style = MaterialTheme.typography.bodyMedium, color = galaxy.soft)
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Monthly summary reminder",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = galaxy.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = reminderOn,
+                    onCheckedChange = onReminderChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = galaxy.brand,
+                        uncheckedTrackColor = galaxy.sunken,
+                        uncheckedBorderColor = galaxy.halo,
+                        uncheckedThumbColor = galaxy.soft,
+                    ),
+                )
+            }
+            Text(
+                "On the 1st, a note that last month's summary is ready.",
+                style = MaterialTheme.typography.bodySmall,
+                color = galaxy.soft,
+            )
+            if (reminderOn && !notificationsAllowed) {
+                Text(
+                    "Notifications are off for Wangku",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = galaxy.expense,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                GalaxyButton(
+                    text = "Open settings",
+                    onClick = onOpenNotificationSettings,
+                    variant = GalaxyButtonVariant.Secondary,
+                )
             }
         }
 

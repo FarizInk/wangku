@@ -84,6 +84,15 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
   columns, each ≥ 44dp wide and tappable to open that month, bar in `halo`,
   the selected month's bar and label in `brand`, amount above in
   `labelSmall`, 3-letter month below.
+- **Monthly summary reminder** (Settings, "Reminders"): a 44dp row with
+  the switch "Monthly summary reminder" (track `brand` when on), a `soft`
+  line "On the 1st, a note that last month's summary is ready.", and, when
+  Android has notifications off, "Notifications are off for Wangku" in
+  `expense` with a secondary "Open settings" button. The reminder itself:
+  channel "Monthly summary", title "Your November summary is ready", body
+  "Tap to see what went out and what came in." — never amounts, since the
+  phone may not have the web's latest entries until it syncs. Android 13+
+  asks for the permission once, after the first sign-in.
 - **FAB** → `FloatingActionButton(shape = RoundedCornerShape(20.dp))`,
   containerColor brand, glow via `shadow(elevation, shape, ambientColor =
   nebula600, spotColor = nebula600)`.

@@ -22,6 +22,7 @@ import id.wangku.app.ui.settings.SignOutViewModel
 import id.wangku.app.ui.theme.LocalGalaxy
 import id.wangku.app.ui.theme.ThemeMode
 import id.wangku.app.ui.theme.WangkuTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         )
 
                         is SessionState.SignedIn -> {
+                            AskForNotificationsOnce(app.reminders)
                             // on every open, and every return to the app: send, pull
                             // what other devices changed, refresh the categories
                             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -102,4 +104,18 @@ class MainActivity : ComponentActivity() {
         (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+}
+
+/** Android 13 and up: ask once, after the first sign-in, whatever the answer. */
+@androidx.compose.runtime.Composable
+private fun AskForNotificationsOnce(reminders: id.wangku.app.reminder.ReminderPrefs) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    val asked by reminders.asked.collectAsStateWithLifecycle(initialValue = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { _ -> scope.launch { reminders.markAsked() } }
+    androidx.compose.runtime.LaunchedEffect(asked) {
+        if (!asked) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
