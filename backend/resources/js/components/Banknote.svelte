@@ -96,12 +96,11 @@
     .amount {
         margin-top: 12px;
         /* Shrinks to keep a long figure on one line: 52px for the unit, then
-           0.5em a character (digits and dots at this width and tracking). */
-        font-size: min(clamp(48px, 8.5cqi, 68px), (var(--room) - 52px) / (var(--chars) * 0.5));
+           0.6em a character (a tabular Jakarta 800 digit; dots are narrower). */
+        font-size: min(clamp(48px, 8.5cqi, 68px), (var(--room) - 52px) / (var(--chars) * 0.6));
         font-weight: 800;
-        font-stretch: 78%;
         line-height: 1.1;
-        letter-spacing: 0.02em;
+        letter-spacing: 0;
         font-variant-numeric: tabular-nums;
         overflow-wrap: anywhere;
     }
@@ -109,7 +108,6 @@
     .amount small {
         margin-right: 10px;
         font-size: 26px;
-        font-stretch: 100%;
         letter-spacing: 0;
     }
 
@@ -142,7 +140,6 @@
         margin: 0;
         font-size: 22px;
         font-weight: 700;
-        font-stretch: 90%;
         line-height: 28px;
         font-variant-numeric: tabular-nums;
         overflow-wrap: anywhere;

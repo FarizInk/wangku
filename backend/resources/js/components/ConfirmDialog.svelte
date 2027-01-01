@@ -77,7 +77,6 @@
     h2 {
         font-size: 22px;
         font-weight: 800;
-        font-stretch: 108%;
         line-height: 28px;
     }
 

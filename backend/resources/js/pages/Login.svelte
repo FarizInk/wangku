@@ -107,7 +107,6 @@
         min-height: var(--w-tap);
         font-size: 40px;
         font-weight: 800;
-        font-stretch: 112%;
         line-height: 1;
         letter-spacing: -0.03em;
     }
@@ -128,7 +127,6 @@
         color: var(--w-soft);
         font-size: 13px;
         font-weight: 800;
-        font-stretch: 80%;
         line-height: 16px;
         letter-spacing: 0.16em;
         text-transform: uppercase;

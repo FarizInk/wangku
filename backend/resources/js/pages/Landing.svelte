@@ -66,7 +66,6 @@
     h1 {
         font-size: clamp(64px, 12vw, 160px);
         font-weight: 800;
-        font-stretch: 112%;
         line-height: 1;
         letter-spacing: -0.03em;
     }

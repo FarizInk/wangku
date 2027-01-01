@@ -17,8 +17,8 @@ no shadows, and pills for anything you tap. Tokens are listed in
 | Piece | Implementation |
 |---|---|
 | tokens | `--w-*` custom properties in `backend/resources/css/tokens.css` (`:root` + `:root.dark`) — **every colour comes from a token**; category hues are `--w-hue-0…6` |
-| base | `backend/resources/css/base.css`: the font face, reset, body type (Archivo 15/20, `tabular-nums`), focus ring, `::selection`, `.sr-only`, reduced motion, and the shared classes `.money`, `.field*` and `.seg*` below |
-| font | one self-hosted file, Archivo Variable (Latin, `wdth` + `wght`), through Vite. Never a CDN |
+| base | `backend/resources/css/base.css`: the font face, reset, body type (Plus Jakarta Sans 15/20, `tabular-nums`), focus ring, `::selection`, `.sr-only`, reduced motion, and the shared classes `.money`, `.field*` and `.seg*` below |
+| font | one self-hosted file, Plus Jakarta Sans Variable (Latin, `wght` 200–800), through Vite — the Android app's family. Never a CDN |
 | components | `backend/resources/js/components/` — `Banknote`, `Rosette`, `Chip`, `Statement`, `CategoryList`, `MonthStepper`, `Button`, `Slip`, `ConfirmDialog`, plus the admin pieces (`AdminPage`, `AdminUserRow`, `AdminCategoryRow`) |
 | layout | `backend/resources/js/layouts/Shell.svelte`, the default layout for every page whose `auth.user` is set (`app.ts` `layout` callback) |
 | styles | component-scoped `<style>` in each `.svelte` file, reading tokens; no utility classes |
@@ -35,9 +35,9 @@ Form rules (all pages):
 - Rules are one device pixel: `--w-hair` is `1px`, `0.5px` at ≥ 2dppx.
 - Section headings: 13px / 700, uppercase, +0.12em. No kicker labels above
   headings; the banknote's kicker is part of the panel.
-- Type: Archivo only. Body 15, small text 13, page title 28 (24 on phones).
+- Type: Plus Jakarta Sans only. Body 15, small text 13, page title 28 (24 on phones).
   The banknote amount is the one display figure on a page; other money is
-  15px `.money` (Archivo at width 90%, 700, tabular).
+  15px `.money` (700, tabular).
 - Money labels always come from the server (`rupiah.Format`); the client
   never formats Rupiah, except amount inputs, which group digits as they are
   typed (`lib/amount.ts`) and post them bare. The banknote only moves the label's `Rp` into a small
@@ -75,7 +75,7 @@ stores the explicit choice. The cover violet does not change between modes.
   label) fills with `--w-button` and white text; `.out` / `.in` options fill
   with `--w-out-fill` / `--w-in-fill` instead. Used by the Slip's Out | In and
   the admin tabs.
-- **`.money`.** The money face: Archivo 700 at width 90%, tabular, +0.01em,
+- **`.money`.** The money face: 700, tabular, +0.01em,
   no wrapping.
 
 ### Chip (`Chip.svelte`)
@@ -110,9 +110,9 @@ between the two. The main block holds:
 
 - the **kicker**: 13px / 700 caps, +0.14em, `cover-soft` ("Spent · December
   2026");
-- the **amount**: the server's label, `clamp(48px, 8.5cqi, 68px)` / 800 at
-  width 78%, with `Rp` split into a 26px unit; a long figure shrinks to stay
-  on one line;
+- the **amount**: the server's label, `clamp(48px, 8.5cqi, 68px)` / 800,
+  with `Rp` split into a 26px unit; a long figure shrinks (0.6em a character)
+  to stay on one line;
 - the **serial**: `WKU yyyy · mm · nnnn` (year, month, the month's entry
   count padded to four digits), 13px, +0.3em, `cover-soft`.
 
@@ -133,7 +133,7 @@ error page) get the bare page.
 - **Desktop (≥ 900px):** a 232px sidebar, sticky full height, `cover` violet
   with a faint guilloche (two repeating radial gradients in `cover-ink` at
   16% opacity, masked to fade out by 70% of the height — CSS only, no
-  request). Wordmark "Wangku" (24px / 800, width 112%). Nav rows are 44px
+  request). Wordmark "Wangku" (24px / 800). Nav rows are 44px
   pills, 15px / 600, 18px Lucide icons: Home `/`, Record `/baru`, Scan
   receipt `/scan`, Recap `/rekap`, Get the app `/unduh`; admins also get
   Admin `/admin` below a hairline. The active row (path prefix; `/` only
@@ -193,7 +193,7 @@ hue ("Uncategorized" takes the direction's chip and fill) on a `rule` track, as 
 The month title at the left page edge and, at the right, two 44px round
 buttons (prev, next; 1.5px `field-edge` border on `sheet`,
 hover border `ink`, disabled at half opacity with `aria-disabled`). The
-title is the page title (28px / 800, width 108%; 24px on phones, 20px below
+title is the page title (28px / 800; 24px on phones, 20px below
 360px). Links keep the scroll.
 
 ## Statement
@@ -267,7 +267,7 @@ Edit adds `id`. Validation errors arrive in `errors.<field>` (`tanggal`,
 save redirects Home with the toast "Entry saved.". The scan page reuses
 `Slip` with its own `heading`.
 
-Page title 28px / 800 at width 108% (24px on phones) over a 32px gap; then a two-column
+Page title 28px / 800 (24px on phones) over a 32px gap; then a two-column
 grid: the white form sheet (hairline border, 18px radius, 28px padding, fields 24px apart) and
 a margin column (360px; 300px between 900 and 1200px).
 
@@ -338,7 +338,7 @@ photo, over 10MB) goes back with `errors.photo`.
 A native `<dialog>` opened with `showModal()`: focus is trapped, the page is
 inert, Esc closes, a click on the backdrop closes. Width 420px (full width
 minus 32px on phones), `sheet` fill, 24px radius, no border and no shadow;
-the backdrop is `ink` at 45%. The title is 22px / 800 (width 108%), the
+the backdrop is `ink` at 45%. The title is 22px / 800, the
 question in `soft`, then Cancel (takes the initial focus, so Enter never
 deletes) and the danger action side by side as equal pills. Rises 8px in once
 (`--w-base`, `--w-ease`). Used by Home, the edit slip and admin deactivation.
@@ -351,7 +351,7 @@ Props: only the shared ones; no Shell.
   sit at the edges (radial mask, clear centre), and a `cover-rule` hairline
   frame inset 24px (12px on phones), 8px radius.
 - Centred plate: the wordmark "Wangku" (h1, `clamp(64px, 12vw, 160px)`, 800,
-  width 112%, `cover-ink`), one line "Type less. Snap receipts. Know your
+  `cover-ink`), one line "Type less. Snap receipts. Know your
   money." (15px `cover-soft`, 6.6:1 on cover), then the two ways in, 44px,
   wrapping and centred:
   - Sign in (`Button` to `/login`, with a chevron) as a `cover-ink` plate
@@ -455,9 +455,8 @@ record; these are candidates for a later pass, not licences.
   tell them apart). An eighth category in a direction
   wraps back to the first slot; the chip's letters and the name tell them
   apart.
-- **Two money widths.** `.money` uses width 90%, the banknote amount 78%.
-  Both are intentional (narrow display figure, readable body figure) but they
-  are separate constants.
+- **No width axis.** Plus Jakarta Sans has only weight, so the banknote
+  amount and `.money` differ by size and weight alone.
 - **Landing keeps its own buttons.** 8px-radius plates, not pills: the
   maintainer likes the page as it is.
 - **Admin Dashboard** uses three type sizes in one region: the 32px activity

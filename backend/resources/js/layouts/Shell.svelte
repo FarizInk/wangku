@@ -198,7 +198,6 @@
         color: var(--w-on-cover);
         font-size: 24px;
         font-weight: 800;
-        font-stretch: 112%;
         line-height: 28px;
         letter-spacing: -0.02em;
     }

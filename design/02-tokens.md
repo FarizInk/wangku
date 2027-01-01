@@ -147,16 +147,17 @@ banknote, toast, selected segment) is also the same in both modes.
 
 ### Type
 
-Archivo Variable only (self-hosted, Latin, `wdth` + `wght` axes). Body 15/20,
-small 13/16. Section heading 13/16 700, caps, +0.12em. Page and month title
-28/32 800 at width 108%, -0.01em (24/28 on phones); narrow widths are for
-money. Wordmark 24/28 800 at width 112%
-(20 on phones). Dialog title 22/28 800 at width 108%. Tabular numerals
-everywhere.
+Plus Jakarta Sans Variable only (self-hosted, Latin, `wght` axis 200–800),
+the same family as the Android app. Body 15/20, small 13/16. Section heading
+13/16 700, caps, +0.12em. Page and month title 28/32 800, -0.01em (24/28 on
+phones). Wordmark 24/28 800 (20 on phones). Dialog title 22/28 800.
+Tabular numerals everywhere. There is no width axis: hierarchy comes from
+size and weight only.
 
-Money (`.money`): 700, width 90%, tabular, +0.01em. The banknote amount is the
-one display figure: `clamp(48px, 8.5cqi, 68px)` 800 at width 78%, with a
-26px `Rp` unit; its side figures are 22/28 700 at width 90%.
+Money (`.money`): 700, tabular, +0.01em. The banknote amount is the one
+display figure: `clamp(48px, 8.5cqi, 68px)` 800, no tracking, with a 26px
+`Rp` unit; it shrinks at 0.6em a character to stay on one line. Its side
+figures are 22/28 700.
 
 ### Form
 
