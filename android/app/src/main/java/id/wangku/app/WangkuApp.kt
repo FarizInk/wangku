@@ -22,6 +22,11 @@ import id.wangku.app.data.remote.photoPart
 import id.wangku.app.data.sync.SyncEngine
 import id.wangku.app.data.sync.SyncWorkerRunner
 import id.wangku.app.ui.theme.ThemeController
+import id.wangku.app.data.SessionState
+import id.wangku.app.reminder.MonthlyReminder
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -54,6 +59,11 @@ class WangkuApp : Application() {
         private set
     lateinit var syncEngine: SyncEngine
         private set
+
+    lateinit var reminders: id.wangku.app.reminder.ReminderPrefs
+        private set
+
+    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     private fun transactionDao(): TransactionDao = db.transactionDao()
     private fun categoryDao(): CategoryDao = db.categoryDao()
@@ -101,6 +111,15 @@ class WangkuApp : Application() {
             onSignedIn = { syncEngine.reset() },
         )
         SyncWorkerRunner.cancelPeriodic(this)
+        reminders = id.wangku.app.reminder.ReminderPrefs(this)
+        // the monthly reminder is set while someone is signed in with the switch on
+        appScope.launch {
+            combine(session.state, reminders.enabled) { state, on -> state is SessionState.SignedIn && on }
+                .distinctUntilChanged()
+                .collect { wanted ->
+                    if (wanted) MonthlyReminder.schedule(this@WangkuApp) else MonthlyReminder.cancel(this@WangkuApp)
+                }
+        }
     }
 
     private fun hasNetwork(): Boolean {

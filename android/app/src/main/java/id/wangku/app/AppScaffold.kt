@@ -59,8 +59,23 @@ import id.wangku.app.domain.toDomain
  * Route containers wire the manual DI graph to ViewModels in one place.
  */
 @Composable
-fun AppScaffold(session: SessionManager, app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutViewModel) {
+fun AppScaffold(
+    session: SessionManager,
+    app: WangkuApp,
+    serverVm: ServerViewModel,
+    signOut: SignOutViewModel,
+    openMonth: kotlinx.coroutines.flow.MutableStateFlow<String?>,
+) {
     val nav = rememberNavController()
+    val monthToOpen by openMonth.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(monthToOpen) {
+        val month = monthToOpen ?: return@LaunchedEffect
+        nav.navigate("recap?month=$month") {
+            popUpTo("home")
+            launchSingleTop = true
+        }
+        openMonth.value = null
+    }
     val galaxy = LocalGalaxy.current
     // sync failures surface as a small caption under the top bar (design/05)
     val syncState by app.syncEngine.state.collectAsStateWithLifecycle()

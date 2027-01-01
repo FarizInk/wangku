@@ -28,11 +28,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var session: SessionManager
     private lateinit var app: WangkuApp
 
+    /** The month a tapped reminder asks to open; AppScaffold clears it once shown. */
+    private val openMonth = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         app = application as WangkuApp
         session = app.session
+        // once: after a rotation the same intent would open the month again
+        if (savedInstanceState == null) openMonth.value = id.wangku.app.reminder.monthFrom(intent)
 
         setContent {
             val sessionState by session.state.collectAsStateWithLifecycle()
@@ -78,13 +83,19 @@ class MainActivity : ComponentActivity() {
                                 }
                                 }
                             }
-                            AppScaffold(session = session, app = app, serverVm = serverVm, signOut = signOutVm)
+                            AppScaffold(session = session, app = app, serverVm = serverVm, signOut = signOutVm, openMonth = openMonth)
                         }
                     }
                 }
             }
             }
         }
+    }
+
+    // singleTop: a reminder tapped while the app is open lands here
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        id.wangku.app.reminder.monthFrom(intent)?.let { openMonth.value = it }
     }
 
     private fun buildDarkDefault(): Boolean =
