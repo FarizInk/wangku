@@ -50,6 +50,7 @@ moshi-kotlin-codegen = { module = "com.squareup.moshi:moshi-kotlin-codegen", ver
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 coil-okhttp = { module = "io.coil-kt:coil", version.ref = "coil" }
 workmanager = { module = "androidx.work:work-runtime-ktx", version.ref = "workmanager" }
+workmanager-testing = { module = "androidx.work:work-testing", version.ref = "workmanager" }
 security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }

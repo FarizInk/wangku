@@ -45,7 +45,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 .build()
             notifications.notify(NOTIFICATION_ID, notification)
         }
-        MonthlyReminder.schedule(applicationContext)
+        MonthlyReminder.scheduleNext(applicationContext)
         return Result.success()
     }
 
