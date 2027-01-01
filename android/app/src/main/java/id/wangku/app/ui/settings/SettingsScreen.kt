@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import id.wangku.app.ui.components.GalaxyButton
 import id.wangku.app.ui.components.GalaxyButtonVariant
@@ -92,7 +94,11 @@ fun SettingsScreen(
         Column {
             Text("Reminders", style = MaterialTheme.typography.bodyMedium, color = galaxy.soft)
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                // the whole row toggles, not just the switch
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .toggleable(value = reminderOn, role = Role.Switch, onValueChange = onReminderChange),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -103,7 +109,7 @@ fun SettingsScreen(
                 )
                 Switch(
                     checked = reminderOn,
-                    onCheckedChange = onReminderChange,
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = galaxy.brand,
                         uncheckedTrackColor = galaxy.sunken,

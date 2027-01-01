@@ -140,7 +140,14 @@ fun AppScaffold(
             ) {
                 Text("Wangku", modifier = Modifier.padding(16.dp), color = galaxy.brand)
                 Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = { nav.navigate("settings") }) {
+                IconButton(onClick = {
+                    // straight above home: opened from a tab, Settings would be saved into
+                    // that tab's state and come back each time the tab is tapped
+                    nav.navigate("settings") {
+                        popUpTo("home") { saveState = true }
+                        launchSingleTop = true
+                    }
+                }) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = galaxy.soft)
                 }
             }
