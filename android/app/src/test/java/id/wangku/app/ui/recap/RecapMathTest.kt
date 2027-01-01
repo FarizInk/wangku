@@ -38,4 +38,66 @@ class RecapMathTest {
     }
 
     private fun katColor(name: String): Int = RecapMath.katChipIndex(name)
+
+    private fun tx(arah: String, amount: Long, kat: String? = null, deleted: Boolean = false, month: String = "2026-11") =
+        id.wangku.app.domain.TransactionRecord(
+            id = "t$amount$arah$kat", arah = arah, tanggal = "$month-05", amount = amount, title = null,
+            kategoriId = kat, pihak = null, dompet = null, catatan = null, photo = null, localPhotoPath = null,
+            source = "manual", items = emptyList(), needsPush = false, deleted = deleted,
+            createdAt = "", updatedAt = "",
+        )
+
+    @Test
+    fun `totals ignore deleted rows`() {
+        val totals = RecapMath.totals(listOf(tx("out", 10000), tx("out", 5000, deleted = true), tx("in", 20000)))
+        assertEquals(MonthTotals(10000, 20000), totals)
+        assertEquals(10000L, totals.net)
+    }
+
+    @Test
+    fun `category rows for one direction, largest first`() {
+        val names = mapOf("f" to "Food", "u" to "Fuel")
+        val rows = RecapMath.categoryRows(
+            listOf(tx("out", 3000, "f"), tx("out", 2000, "f"), tx("out", 1000, "u"), tx("in", 9000, "f")),
+            "out", names,
+        )
+        assertEquals(listOf(CategoryRow("Food", 5000, 83), CategoryRow("Fuel", 1000, 17)), rows)
+    }
+
+    @Test
+    fun `category rows skip deleted rows`() {
+        val rows = RecapMath.categoryRows(listOf(tx("out", 3000, "f", deleted = true)), "out", mapOf("f" to "Food"))
+        assertEquals(emptyList<CategoryRow>(), rows)
+    }
+
+    @Test
+    fun `category without a known name is Uncategorized`() {
+        val rows = RecapMath.categoryRows(listOf(tx("out", 100, null), tx("out", 50, "gone")), "out", emptyMap())
+        assertEquals(listOf(CategoryRow("Uncategorized", 150, 100)), rows)
+    }
+
+    @Test
+    fun `trend bars scale to the largest month`() {
+        val bars = RecapMath.trendBars(
+            listOf("2026-10", "2026-11", "2026-12"),
+            mapOf("2026-11" to 5000L, "2026-12" to 10000L),
+            "2026-11",
+        )
+        assertEquals(listOf(0, 50, 100), bars.map { it.heightPercent })
+        assertEquals(listOf(false, true, false), bars.map { it.selected })
+        assertEquals(listOf("Oct", "Nov", "Dec"), bars.map { it.label })
+        assertEquals(listOf(0L, 5000L, 10000L), bars.map { it.amount })
+    }
+
+    @Test
+    fun `trend bars with no spending are all zero height`() {
+        val bars = RecapMath.trendBars(listOf("2026-10", "2026-11"), emptyMap(), "2026-11")
+        assertEquals(listOf(0, 0), bars.map { it.heightPercent })
+    }
+
+    @Test
+    fun `month name`() {
+        assertEquals("November", RecapMath.monthName("2026-11"))
+        assertEquals("January", RecapMath.monthName("2027-01"))
+    }
 }
