@@ -93,3 +93,19 @@ Manual DI (no framework): `WangkuApp` builds the graph; routes in `AppScaffold.k
 - The local data belongs to one account on one server (`SessionManager`): signing out sends, then erases it, and asks before losing unsent entries. An expired session keeps it for the same account; anyone else signing in erases it, after the same question.
 - A Room schema change needs a real migration: phones may hold unsent entries.
 - Photos travel separately: a record saves locally with `photo = null` + a local JPEG; `SyncEngine` uploads it (`/api/scan`) after push and pull, then pushes the record again with `photo = photoId`, deleting the temp file only on success. A failed upload waits for the next sync.
+
+## Monthly summary reminder
+
+On the 1st at 08:00 phone time, `reminder/ReminderWorker` posts "Your
+<Month> summary is ready" for the month that just ended. It has no amounts,
+reads nothing and makes no network call. Tapping it opens the Recap on that
+month, and the app syncs as on any open, so the figures include entries
+made on the web. One WorkManager job (`monthly-reminder`) is set while
+someone is signed in with the Settings switch on (the default). Signing
+out or turning the switch off cancels it. The app start never replaces a
+job already set: the job's own process start runs that code. Android 13
+and up asks for the notification permission once, after the first sign-in.
+Force-stopping the app clears its jobs until it is opened again (Android
+rule). To try it on an emulator, run
+`adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler <package> <job id>`;
+`adb shell dumpsys jobscheduler <package>` lists the job id.

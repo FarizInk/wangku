@@ -1,6 +1,6 @@
 # Monthly summary and reminder (Android) — design
 
-Status: approved 2027-01-01.
+Status: built 2027-01-01 (branch feat/monthly-summary).
 
 ## Why
 

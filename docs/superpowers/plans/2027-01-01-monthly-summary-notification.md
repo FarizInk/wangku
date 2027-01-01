@@ -94,7 +94,7 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - `RecapMath.monthName(month: String): String` returns `"November"` for
     `"2026-11"`.
 
-- [ ] **Step 1: Write the failing tests** in `RecapMathTest.kt`:
+- [x] **Step 1: Write the failing tests** in `RecapMathTest.kt`:
   - `totals ignore deleted rows`: out 10000 + out 5000 (deleted) + in 20000
     gives `MonthTotals(10000, 20000)`, with `net == 10000`.
   - `category rows for one direction, largest first`: two "Food" rows
@@ -108,12 +108,12 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - `trend bars with no spending are all zero height`.
   - `month name`: `monthName("2026-11") == "November"` and
     `monthName("2027-01") == "January"`.
-- [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests '*RecapMathTest*'`.
+- [x] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests '*RecapMathTest*'`.
   Expected: FAIL (unresolved references).
-- [ ] **Step 3: Implement** the Interfaces above in `RecapMath.kt`. Keep
+- [x] **Step 3: Implement** the Interfaces above in `RecapMath.kt`. Keep
   `percents`, `katChipIndex` and `lastMonths` unchanged.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(android): recap totals, category rows and trend math`.
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** `feat(android): recap totals, category rows and trend math`.
 
 ### Task 2: Recap screen with month stepper, totals and trend
 
@@ -142,7 +142,7 @@ Preferences, JUnit 5 and Robolectric (already in the project).
     defaults to `MonthCursor.current()`. A bottom-bar tap navigates to
     plain `recap`.
 
-- [ ] **Step 1: Write the failing tests** (`RecapViewModelTest`, fake flows
+- [x] **Step 1: Write the failing tests** (`RecapViewModelTest`, fake flows
   backed by a `Map<String, List<TransactionRecord>>`, `runTest` with a test
   dispatcher like the existing ViewModel tests):
   - `starts on the given month`: `start = "2026-11"` gives
@@ -154,10 +154,10 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - `totals and categories follow the selected month`: the data for
     `2026-11` produces the expected `totals` and `out` rows. After
     `nextMonth()` they reflect `2026-12`.
-- [ ] **Step 2: Run** `--tests '*RecapViewModelTest*'`. Expected: FAIL.
-- [ ] **Step 3: Implement** `RecapViewModel`. Combine `observeMonth` for the
+- [x] **Step 2: Run** `--tests '*RecapViewModelTest*'`. Expected: FAIL.
+- [x] **Step 3: Implement** `RecapViewModel`. Combine `observeMonth` for the
   6 trend months with `names` using `flatMapLatest` on the selected month.
-- [ ] **Step 4: Rewrite `RecapScreen(state: RecapUi, onPrevious, onNext, onShow)`**:
+- [x] **Step 4: Rewrite `RecapScreen(state: RecapUi, onPrevious, onNext, onShow)`**:
   - The month stepper, with the same look as Home: chevrons, 44dp
     `IconButton`s, and "Previous month" / "Next month" descriptions.
   - The totals block: `Spent` in large type, then `Received` and `Kept` (net,
@@ -167,12 +167,12 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - "Six months of spending": tappable columns of at least 44dp, the
     selected one in `galaxy.brand`. Tapping a column calls `onShow`.
   - Keep the existing bar wipe and reduced-motion handling.
-- [ ] **Step 5: Wire `RecapRoute(app, month: String?)`** in `AppScaffold.kt`.
+- [x] **Step 5: Wire `RecapRoute(app, month: String?)`** in `AppScaffold.kt`.
   Use `viewModel(key = "recap")` with `dao.observeMonth` and the category
   names flow, and call `show(month)` when the `month` argument changes.
-- [ ] **Step 6: Run** the full `./gradlew :app:testDebugUnitTest`. Expected:
+- [x] **Step 6: Run** the full `./gradlew :app:testDebugUnitTest`. Expected:
   PASS.
-- [ ] **Step 7: Commit** `feat(android): recap by month with totals and trend`.
+- [x] **Step 7: Commit** `feat(android): recap by month with totals and trend`.
 
 ### Task 3: Reminder schedule math
 
@@ -192,7 +192,7 @@ Preferences, JUnit 5 and Robolectric (already in the project).
     `"Your ${RecapMath.monthName(month)} summary is ready"`.
   - `const val BODY = "Tap to see what went out and what came in."`
 
-- [ ] **Step 1: Write the failing tests.** Zone `Asia/Jakarta`.
+- [x] **Step 1: Write the failing tests.** Zone `Asia/Jakarta`.
   - From 2026-11-15 10:00 → 2026-12-01 08:00.
   - From 2026-12-20 → 2027-01-01 08:00 (year wrap).
   - From 2027-01-01 07:59 → 2027-01-01 08:00.
@@ -201,11 +201,11 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - `reminderMonth` at 2027-01-01 08:00 is `"2026-12"`. At 2027-01-03 it is
     also `"2026-12"`. At 2026-03-01 it is `"2026-02"`.
   - `title("2026-12") == "Your December summary is ready"`.
-- [ ] **Step 2: Run** `--tests '*ReminderScheduleTest*'`. Expected: FAIL.
-- [ ] **Step 3: Implement** with `java.time` (`YearMonth`, `atDay(1)`,
+- [x] **Step 2: Run** `--tests '*ReminderScheduleTest*'`. Expected: FAIL.
+- [x] **Step 3: Implement** with `java.time` (`YearMonth`, `atDay(1)`,
   `atTime(8, 0)`, `atZone`).
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(android): work out when the monthly reminder fires`.
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** `feat(android): work out when the monthly reminder fires`.
 
 ### Task 4: Reminder job, notification and opening the Recap
 
@@ -251,13 +251,13 @@ Preferences, JUnit 5 and Robolectric (already in the project).
   - `"2026-11"` is accepted.
   - `"2026-13"`, `"abc"`, a missing extra and a null intent give null.
 
-- [ ] **Step 1: Write the failing `OpenMonthTest`.** Run it. Expected: FAIL.
-- [ ] **Step 2: Implement** `OpenMonth.kt`. Run it. Expected: PASS.
-- [ ] **Step 3: Implement** `ReminderPrefs`, `MonthlyReminder`,
+- [x] **Step 1: Write the failing `OpenMonthTest`.** Run it. Expected: FAIL.
+- [x] **Step 2: Implement** `OpenMonth.kt`. Run it. Expected: PASS.
+- [x] **Step 3: Implement** `ReminderPrefs`, `MonthlyReminder`,
   `ReminderWorker`, and the manifest, WangkuApp and MainActivity wiring.
-- [ ] **Step 4: Run** `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
+- [x] **Step 4: Run** `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
   Expected: PASS and BUILD SUCCESSFUL.
-- [ ] **Step 5: Commit** `feat(android): monthly summary reminder`.
+- [x] **Step 5: Commit** `feat(android): monthly summary reminder`.
 
 ### Task 5: Settings switch and permission prompt
 
@@ -279,14 +279,14 @@ Preferences, JUnit 5 and Robolectric (already in the project).
 - Modify: `design/05-android.md`. Add the Settings Reminders row and the
   reminder copy.
 
-- [ ] **Step 1: Implement** the above.
-- [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
+- [x] **Step 1: Implement** the above.
+- [x] **Step 2: Run** `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
   Expected: PASS.
-- [ ] **Step 3: Commit** `feat(android): switch for the monthly reminder`.
+- [x] **Step 3: Commit** `feat(android): switch for the monthly reminder`.
 
 ### Task 6: Emulator check and docs
 
-- [ ] **Step 1: Install a `.dev` build on AVD `wangku-test`** using the
+- [x] **Step 1: Install a `.dev` build on AVD `wangku-test`** using the
   scratchpad `dev.init.gradle`. Never uninstall `id.wangku.app`.
   - The permission prompt appears once after sign-in. Deny it: Settings
     shows the off notice, and `Open settings` works.
@@ -294,14 +294,14 @@ Preferences, JUnit 5 and Robolectric (already in the project).
     web `/rekap` for the same month. Tapping a trend column switches the
     month.
   - Empty month and dark mode.
-- [ ] **Step 2: Force the job** with `adb shell cmd jobscheduler run -f`, or
+- [x] **Step 2: Force the job** with `adb shell cmd jobscheduler run -f`, or
   use a debug `schedule(now = <07:59:50 on the 1st>)` temporarily, never
   committed.
   - The notification reads "Your December summary is ready".
   - Tapping it with the app closed opens Recap December. Tapping it with
     the app open does the same.
   - Signed out → no notification. Switch off → no notification.
-- [ ] **Step 3: Update docs.** Update `android/README-ANDROID.md` (reminder
+- [x] **Step 3: Update docs.** Update `android/README-ANDROID.md` (reminder
   behavior in one paragraph) and the spec status ("built").
-- [ ] **Step 4: Commit** `docs: monthly summary reminder built`. Uninstall
+- [x] **Step 4: Commit** `docs: monthly summary reminder built`. Uninstall
   `.dev`, then stop the emulator.
