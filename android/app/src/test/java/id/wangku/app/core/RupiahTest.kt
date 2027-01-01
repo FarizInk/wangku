@@ -28,4 +28,17 @@ class RupiahTest {
         assertNull(Rupiah.parse("abc"))
         assertNull(Rupiah.parse("-5"))
     }
+
+    @Test
+    fun `negative amounts put the minus before Rp, like the backend`() {
+        assertEquals("-Rp 100.000", Rupiah.format(-100000))
+        assertEquals("-Rp 10.000", Rupiah.format(-10000))
+    }
+
+    @Test
+    fun `compact shows thousands like the web trend`() {
+        assertEquals("413k", Rupiah.compact(412500))
+        assertEquals("1.235k", Rupiah.compact(1234567))
+        assertEquals("0k", Rupiah.compact(400))
+    }
 }

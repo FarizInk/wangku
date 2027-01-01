@@ -73,6 +73,17 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
 - **Receipt photo** (editor): "Attach photo" opens the system photo picker;
   with a photo the label reads "Receipt photo attached" and the button
   "Replace photo".
+- **Recap** (the month summary, same figures as web `/rekap`): the Home
+  month stepper on top (chevrons in 44dp `IconButton`s, "Previous month" /
+  "Next month"), then the totals: "Spent" in `headlineMedium`, and below it
+  "Received" and "Kept" (the net, `+` when the month kept money) in
+  `bodyLarge`, each label in `soft`. Then "Expenses by category" and
+  "Income by category" as cards of bar rows (hue chip, amount, percent, 6dp
+  `sunken` track with the hue bar and the bar-wipe); empty copy "No
+  expenses yet." / "No income yet.". Last, "Six months of spending": six
+  columns, each ≥ 44dp wide and tappable to open that month, bar in `halo`,
+  the selected month's bar and label in `brand`, amount above in
+  `labelSmall`, 3-letter month below.
 - **FAB** → `FloatingActionButton(shape = RoundedCornerShape(20.dp))`,
   containerColor brand, glow via `shadow(elevation, shape, ambientColor =
   nebula600, spotColor = nebula600)`.

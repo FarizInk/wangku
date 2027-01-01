@@ -36,7 +36,8 @@ import id.wangku.app.data.SessionManager
 import id.wangku.app.ui.editor.EditorMode
 import id.wangku.app.ui.editor.EditorScreen
 import id.wangku.app.ui.editor.EditorViewModel
-import id.wangku.app.ui.recap.RecapPane
+import id.wangku.app.ui.recap.RecapScreen
+import id.wangku.app.ui.recap.RecapViewModel
 import id.wangku.app.data.sync.SyncWorkerRunner
 import id.wangku.app.ui.components.entries
 import id.wangku.app.ui.server.ServerViewModel
@@ -80,7 +81,8 @@ fun AppScaffold(session: SessionManager, app: WangkuApp, serverVm: ServerViewMod
         }
     }
     val backStack by nav.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route
+    // "recap?month={month}" is still the Recap tab
+    val currentRoute = backStack?.destination?.route?.substringBefore("?")
 
     val destinations = listOf(
         Triple("home", Icons.Filled.Home, "Home"),
@@ -131,7 +133,10 @@ fun AppScaffold(session: SessionManager, app: WangkuApp, serverVm: ServerViewMod
         Box(modifier = Modifier.padding(padding)) {
             NavHost(nav, startDestination = "home") {
                 composable("home") { HomeRoute(nav, app, syncCaption) }
-                composable("recap") { RecapRoute(app) }
+                composable(
+                    route = "recap?month={month}",
+                    arguments = listOf(navArgument("month") { type = NavType.StringType; nullable = true }),
+                ) { entry -> RecapRoute(app, entry.arguments?.getString("month")) }
                 composable("scan") { ScanRoute(app, nav) }
                 composable("settings") { SettingsRoute(app, serverVm, signOut) }
                 composable(
@@ -173,16 +178,23 @@ fun HomeRoute(nav: NavHostController, app: WangkuApp, syncCaption: String? = nul
 }
 
 @Composable
-fun RecapRoute(app: WangkuApp) {
+fun RecapRoute(app: WangkuApp, month: String?) {
     val dao = app.db.transactionDao()
-    val categoryDao = app.db.categoryDao()
-    // observe 6 months
-    val months = remember { id.wangku.app.ui.recap.RecapMath.lastMonths(id.wangku.app.domain.MonthCursor.current(), 6) }
-    RecapPane(
-        months = months,
-        observeMonth = { m -> dao.observeSummary(m) },
-        observeTransactions = { m -> dao.observeMonth(m) },
-        categoryNamesFlow = categoryDao.observeAllRows().map { list -> list.map { row -> row.id to row.nama }.toMap() },
+    val viewModel = androidx.lifecycle.viewmodel.compose.viewModel(key = "recap") {
+        RecapViewModel(
+            start = month ?: id.wangku.app.domain.MonthCursor.current(),
+            observeMonth = { m -> dao.observeMonth(m) },
+            names = app.db.categoryDao().observeAllRows().map { list -> list.associate { it.id to it.nama } },
+        )
+    }
+    // a reminder opens the Recap on its month, also when the Recap is already there
+    androidx.compose.runtime.LaunchedEffect(month) { month?.let(viewModel::show) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    RecapScreen(
+        state = state,
+        onPrevious = viewModel::previousMonth,
+        onNext = viewModel::nextMonth,
+        onShow = viewModel::show,
     )
 }
 
