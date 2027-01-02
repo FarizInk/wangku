@@ -65,8 +65,13 @@ object ApiClient {
     val txAdapter: com.squareup.moshi.JsonAdapter<TxJson> =
         Moshi.Builder().build().adapter(TxJson::class.java).serializeNulls()
 
-    fun okHttp(tokenProvider: () -> String?): OkHttpClient =
+    fun okHttp(
+        tokenProvider: () -> String?,
+        version: String,
+        onUpdateRequired: (minAndroid: String) -> Unit,
+    ): OkHttpClient =
         OkHttpClient.Builder()
+            .addInterceptor(id.wangku.app.compat.VersionInterceptor(version, onUpdateRequired))
             .addInterceptor(AuthInterceptor(tokenProvider))
             // /api/scan answers after up to two 25s AI reads (backend/scan)
             .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)

@@ -113,9 +113,9 @@ for that release before it publishes anything.
   per server address.
 - The pure rule `evaluate(app, minServer, answer) → Compat`:
   - Answer `Unknown` (never reached this server) → `Ok`.
+  - App below `min_android` → `AppTooOld(min, apkUrl)`, checked first, also for a `dev` server (its API refuses such apps all the same).
   - Server `dev` → `Ok`: no banner and no server check (local development).
   - No `/api/version` (404, an old server) → `ServerTooOld(null)`.
-  - App below `min_android` → `AppTooOld(min, apkUrl)`.
   - Server below `MIN_SERVER` → `ServerTooOld(version)`.
   - Server above the app → `UpdateAvailable(version, apkUrl)`.
   - Anything else → `Ok`.

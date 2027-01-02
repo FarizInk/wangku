@@ -43,6 +43,8 @@ class WangkuApp : Application() {
         private set
     lateinit var session: SessionManager
         private set
+    lateinit var compat: id.wangku.app.compat.CompatMonitor
+        private set
 
     private var client: Pair<String, ApiService>? = null
 
@@ -51,7 +53,12 @@ class WangkuApp : Application() {
         @Synchronized get() {
             val address = servers.address.value
             client?.let { (built, service) -> if (built == address) return service }
-            return ApiClient.create(address, ApiClient.okHttp(tokenProvider = { tokenStore.token }))
+            val http = ApiClient.okHttp(
+                tokenProvider = { tokenStore.token },
+                version = BuildConfig.VERSION_NAME,
+                onUpdateRequired = { min -> compat.updateRequired(address, min) },
+            )
+            return ApiClient.create(address, http)
                 .also { client = address to it }
         }
 
@@ -81,6 +88,17 @@ class WangkuApp : Application() {
             .build()
         servers = Servers(tokenStore, BuildConfig.BASE_URL)
         serverCheck = ServerCheck(hasNetwork = ::hasNetwork)
+        val versionClient = id.wangku.app.compat.versionClient()
+        compat = id.wangku.app.compat.CompatMonitor(
+            appVersion = BuildConfig.VERSION_NAME,
+            minServer = id.wangku.app.compat.MIN_SERVER,
+            address = servers.address,
+            fetch = { address -> id.wangku.app.compat.fetchServerAnswer(versionClient, address) },
+            store = id.wangku.app.compat.CompatStore(this),
+            scope = appScope,
+        )
+        // a new server is asked at once; MainActivity asks again on every open
+        appScope.launch { servers.address.collect { compat.refresh() } }
         theme = ThemeController(this)
         syncEngine = SyncEngine(
             api = { api },

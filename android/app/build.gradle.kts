@@ -21,9 +21,17 @@ fun setting(name: String): String? =
 // set; a release sets the real domain.
 val defaultBaseUrl = setting("WANGKU_BASE_URL") ?: "http://10.0.2.2:3000/"
 
-// Set by the release workflow, higher each time: Android refuses an update
-// whose code is not above the installed one.
-val releaseNumber = setting("WANGKU_VERSION_CODE")?.toInt()
+// The repo's VERSION (MAJOR.MINOR.PATCH, see CLAUDE.md "Versioning"). The code
+// must rise with every release, or Android refuses the update: 1.2.3 is 10203,
+// so minor and patch stay below 100. Releases before this scheme were 1..3.
+val appVersion: String = rootProject.file("../VERSION").readText().trim()
+val appVersionCode: Int = run {
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)?.groupValues?.drop(1)?.map(String::toInt)
+        ?: error("VERSION must be MAJOR.MINOR.PATCH, not \"$appVersion\"")
+    val (major, minor, patch) = parts
+    require(minor < 100 && patch < 100) { "VERSION minor and patch must stay below 100" }
+    major * 10_000 + minor * 100 + patch
+}
 
 android {
     namespace = "id.wangku.app"
@@ -33,8 +41,8 @@ android {
         applicationId = "id.wangku.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = releaseNumber ?: 1
-        versionName = "1.0.${releaseNumber ?: 0}"
+        versionCode = appVersionCode
+        versionName = appVersion
         buildConfigField("String", "BASE_URL", "\"$defaultBaseUrl\"")
         vectorDrawables { useSupportLibrary = true }
     }
