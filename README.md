@@ -94,11 +94,12 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
      reverse_proxy 127.0.0.1:3000
    }
    ```
-2. Clone the repo and follow `backend/README.md` → "First deploy": build
-   the image, write `backend/.env.production` (`APP_KEY` from the image,
-   `APP_URL`), then `docker compose -f compose.prod.yaml up -d`. Change the
-   printed admin password right after the first sign-in. Later deploys:
-   `docker compose -f compose.prod.yaml up -d --build`.
+2. Clone the repo and follow `backend/README.md` → "First deploy": pull
+   the image GitHub Actions publishes (`ghcr.io/farizink/wangku`), write
+   `backend/.env.production` (`APP_KEY` from the image, `APP_URL`), then
+   `docker compose -f compose.prod.yaml up -d`. Change the printed admin
+   password right after the first sign-in. Later deploys: `git pull`, then
+   `docker compose -f compose.prod.yaml pull` and `… up -d`.
    Each `up` migrates and seeds (idempotent) before the app serves. Data
    lives in the `wangku-data` volume; the container restarts
    `unless-stopped` and has a `/healthz` healthcheck.

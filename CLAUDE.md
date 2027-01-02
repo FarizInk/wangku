@@ -78,8 +78,10 @@ style without updating the spec — implementations may not drift from
   recorded from the retired Bun backend (`tests/feature/testdata/contract/`).
   They must stay green — a diff there is a break for the Android client.
   Bun is gone, so edit a golden only on purpose, with the Android client.
-- Production: `docker compose -f compose.prod.yaml up -d --build`
-  (distroless, migrate + seed before serving); see `backend/README.md`.
+- Production: `.github/workflows/web-image.yml` tests and publishes
+  `ghcr.io/farizink/wangku` on every backend push to main; the server runs
+  `docker compose -f compose.prod.yaml pull && … up -d` (distroless,
+  migrate + seed before serving); see `backend/README.md`.
 - TDD is the default: write the failing test first (see the superpowers
   skills), keep the suite green.
 

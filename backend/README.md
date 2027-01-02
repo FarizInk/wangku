@@ -56,16 +56,30 @@ The `prod` image is distroless (`static-debian12:nonroot`): the static binary
 and `public/`, running as uid 65532, which owns `/data` in the `wangku-data`
 volume. It sits behind a TLS reverse proxy (e.g. Caddy) on the same host.
 
+### The image
+
+`.github/workflows/web-image.yml` runs gofmt, `go vet` and the tests on every
+backend change pushed to `main`, then publishes the `prod` image to
+`ghcr.io/farizink/wangku`, tagged `latest` and `sha-<7 chars>` (linux/amd64).
+The image holds no secrets: `APP_KEY` and `APP_URL` live in
+`.env.production` on the server.
+
+One-time setup, after the first run: GitHub → your profile → Packages →
+`wangku` → Package settings → Change visibility → **Public**, so the server
+pulls without a login. (A package stays private by default, even for a
+public repo. To keep it private, run `docker login ghcr.io` on the server
+with a token that has only `read:packages`.)
+
 ### First deploy (fresh clone)
 
 Run from `backend/`. `.env.production` (never committed) is required by
-`compose.prod.yaml`, and its `APP_KEY` comes from the image, so build the
+`compose.prod.yaml`, and its `APP_KEY` comes from the image, so pull the
 image first:
 
 ```sh
-docker build -f docker/Dockerfile --target prod -t wangku-go .
+docker pull ghcr.io/farizink/wangku
 printf 'APP_KEY=%s\nAPP_URL=%s\n' \
-  "$(docker run --rm wangku-go key:generate --show)" \
+  "$(docker run --rm ghcr.io/farizink/wangku key:generate --show)" \
   "https://wangku.example.com" > .env.production
 chmod 600 .env.production
 docker compose -f compose.prod.yaml up -d
@@ -80,7 +94,21 @@ until you remove that container (`docker compose -f compose.prod.yaml rm -f
 migrate`; the next deploy recreates it without a password, because the seeder
 only creates the admin on an empty database).
 
-Later deploys: `git pull && docker compose -f compose.prod.yaml up -d --build`.
+Later deploys, once the "Web image" run for your push is green:
+
+```sh
+git pull   # compose.prod.yaml and scripts/ come from the checkout
+docker compose -f compose.prod.yaml pull
+docker compose -f compose.prod.yaml up -d
+docker image prune -f   # drop the replaced image
+```
+
+Rollback: pick an older tag from the package page and
+`WANGKU_IMAGE=ghcr.io/farizink/wangku:sha-<7 chars> docker compose -f
+compose.prod.yaml up -d`. Migrations only move forward, so roll back only
+past commits that added none. Without GitHub (or on an arm64 server),
+`docker compose -f compose.prod.yaml up -d --build` builds the image on the
+server from the checkout.
 
 Each `up` runs the one-shot `migrate` service first (`migrate --force
 --seed`: migrations, then the idempotent seeder, which creates the admin and

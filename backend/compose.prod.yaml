@@ -1,10 +1,15 @@
 # Production: the minimal runtime image behind a TLS reverse proxy.
-#   docker compose -f compose.prod.yaml up -d --build
+#   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 #   docker compose -f compose.prod.yaml logs migrate   # first boot: admin password
+#
+# The image is published by .github/workflows/web-image.yml on every backend
+# change on main. WANGKU_IMAGE picks another tag (a rollback to
+# ghcr.io/farizink/wangku:sha-<7 chars>); `up -d --build` builds it here
+# instead, from this checkout.
 #
 # Secrets and per-host settings live in .env.production (never committed, see
 # backend/README.md "Production" for the first-deploy order). It sets:
-#   APP_KEY  docker run --rm wangku-go key:generate --show
+#   APP_KEY  docker run --rm ghcr.io/farizink/wangku key:generate --show
 #   APP_URL  the public https URL; production answers only its host
 #
 # The reverse proxy runs on the host and reaches the app through the published
@@ -24,7 +29,7 @@ x-app: &app
     context: .
     dockerfile: docker/Dockerfile
     target: prod
-  image: wangku-go
+  image: ${WANGKU_IMAGE:-ghcr.io/farizink/wangku:latest}
   env_file:
     - path: .env.production
       required: true

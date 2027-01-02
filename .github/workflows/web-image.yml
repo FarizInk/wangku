@@ -1,0 +1,86 @@
+# Tests the backend and publishes its production image for every backend change
+# on main, so the server pulls a ready image instead of building one.
+# Image: ghcr.io/<owner>/wangku, tagged `latest` and `sha-<7 chars>`.
+# Setup and deploy: backend/README.md "Production".
+name: Web image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/web-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time, in order, so `latest` always ends on the newest commit.
+concurrency:
+  group: web-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Name the image
+        # Registry names must be lower case; the owner is "FarizInk".
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The Dockerfile's `build` stage has the Go toolchain, node_modules and
+      # the Vite build the tests read, so the tests run on exactly what ships.
+      - name: Build the test image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/docker/Dockerfile
+          target: build
+          load: true
+          tags: wangku-build
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Tests
+        # The tests open the database the same way dev compose.yaml does.
+        run: |
+          docker run --rm -e DATA_DIR=/tmp/data -e DATABASE_URL=sqlite:///tmp/data/wangku.sqlite \
+            wangku-build sh -c '
+            mkdir -p "$DATA_DIR"
+            unformatted=$(gofmt -l .)
+            if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
+            go vet ./... && go test -count=1 ./...'
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publish the image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/docker/Dockerfile
+          target: prod
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
