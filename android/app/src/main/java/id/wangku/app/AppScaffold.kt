@@ -186,9 +186,27 @@ fun HomeRoute(nav: NavHostController, app: WangkuApp, syncCaption: String? = nul
         )
     }
     val deleteCase = remember { id.wangku.app.data.sync.SoftDeleteUseCase(dao, app.db.outboxDao()) }
+    val compat by app.compat.state.collectAsStateWithLifecycle()
+    val dismissed by app.compat.dismissed.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val update = (compat as? id.wangku.app.compat.Compat.UpdateAvailable)?.takeIf { it.version != dismissed }
     HomeScreen(
         viewModel = model,
         syncCaption = syncCaption,
+        banner = update?.let { offer ->
+            {
+                id.wangku.app.ui.compat.UpdateBanner(
+                    version = offer.version,
+                    current = BuildConfig.VERSION_NAME,
+                    onDownload = {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(offer.apkUrl)),
+                        )
+                    },
+                    onDismiss = { app.compat.dismiss(offer.version) },
+                )
+            }
+        },
         onEdit = { id -> nav.navigate("editor/$id") },
         onDelete = { rec ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
@@ -266,6 +284,9 @@ fun SettingsRoute(app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutVie
         serverVm.recheck()
         onStopOrDispose {}
     }
+    val answer by app.compat.answer.collectAsStateWithLifecycle()
+    val serverVersion = (answer as? id.wangku.app.compat.ServerAnswer.Known)?.version
+    val unsent = rememberUnsentRows(app)
     val context = androidx.compose.ui.platform.LocalContext.current
     val reminderOn by app.reminders.enabled.collectAsStateWithLifecycle(initialValue = true)
     var notificationsAllowed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -282,6 +303,8 @@ fun SettingsRoute(app: WangkuApp, serverVm: ServerViewModel, signOut: SignOutVie
         reminderOn = reminderOn,
         notificationsAllowed = notificationsAllowed,
         version = BuildConfig.VERSION_NAME,
+        serverVersion = serverVersion,
+        unsent = unsent,
         onRecheck = serverVm::recheck,
         onChangeServer = signOut::changeServer,
         onThemeModeChange = { mode -> scope.launch { app.theme.setMode(mode) } },
@@ -393,4 +416,17 @@ fun EditorRoute(app: WangkuApp, nav: NavHostController, modeArg: String) {
             )
         },
     )
+}
+
+/** The entries the server doesn't have yet, for the sign-out and lock screens. */
+@Composable
+fun rememberUnsentRows(app: WangkuApp): List<id.wangku.app.ui.compat.UnsentRow> {
+    val rows = remember {
+        kotlinx.coroutines.flow.combine(
+            app.db.outboxDao().unsentRows(),
+            app.db.categoryDao().observeAllRows().map { list -> list.associate { it.id to it.nama } },
+        ) { entities, names -> id.wangku.app.ui.compat.unsentRows(entities, names) }
+    }
+    val list by rows.collectAsStateWithLifecycle(initialValue = emptyList())
+    return list
 }

@@ -54,14 +54,22 @@ class MainActivity : ComponentActivity() {
             id.wangku.app.ui.motion.ProvideReducedMotion {
             WangkuTheme(dark = dark) {
                 val galaxy = LocalGalaxy.current
+                val compat by app.compat.state.collectAsStateWithLifecycle()
+                // on every open and every return to the app: does this app still fit its server?
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    repeatOnLifecycle(Lifecycle.State.STARTED) { app.compat.refresh() }
+                }
                 Surface(modifier = Modifier.fillMaxSize(), color = galaxy.void) {
-                    when (sessionState) {
-                        is SessionState.SignedOut -> LoginScreen(
+                    when {
+                        // before sign-in too: an app the server refuses can't sign in
+                        compat.locked -> Locked(compat, sessionState is SessionState.SignedIn, serverVm, signOutVm)
+
+                        sessionState is SessionState.SignedOut -> LoginScreen(
                             viewModel = viewModel(key = "login") { LoginViewModel(session) },
                             serverViewModel = serverVm,
                         )
 
-                        is SessionState.SignedIn -> {
+                        else -> {
                             AskForNotificationsOnce(app.reminders)
                             // on every open, and every return to the app: send, pull
                             // what other devices changed, refresh the categories
@@ -92,6 +100,31 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
+    }
+
+    /** The lock screen, with the sign-out questions and (signed out) the server dialog. */
+    @androidx.compose.runtime.Composable
+    private fun Locked(compat: id.wangku.app.compat.Compat, signedIn: Boolean, serverVm: ServerViewModel, signOutVm: SignOutViewModel) {
+        val server by serverVm.state.collectAsStateWithLifecycle()
+        val step by signOutVm.step.collectAsStateWithLifecycle()
+        val unsent = rememberUnsentRows(app)
+        id.wangku.app.ui.compat.LockScreen(
+            compat = compat,
+            host = id.wangku.app.ui.server.shortAddress(server.address),
+            current = BuildConfig.VERSION_NAME,
+            signedIn = signedIn,
+            unsent = unsent,
+            working = step == id.wangku.app.ui.settings.SignOutStep.Working,
+            onDownload = { url -> openLink(url) },
+            onChangeServer = { if (signedIn) signOutVm.changeServer() else serverVm.openForm() },
+            onLogOut = signOutVm::logOut,
+        )
+        id.wangku.app.ui.settings.SignOutDialogs(step, server.address, unsent, signOutVm::confirm, signOutVm::cancel)
+        if (server.formOpen) id.wangku.app.ui.server.ServerForm(serverVm, server)
+    }
+
+    private fun openLink(url: String) {
+        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     }
 
     // singleTop: a reminder tapped while the app is open lands here

@@ -93,6 +93,31 @@ Tabular figures for amounts: `fontFeatureSettings = "tnum"` in
   "Tap to see what went out and what came in." — never amounts, since the
   phone may not have the web's latest entries until it syncs. Android 13+
   asks for the permission once, after the first sign-in.
+- **Update banner** (Home, above the month stepper, only when the server
+  was released with a newer app): a card (`surface`, 16dp radius, 1dp
+  `halo` border, 16dp padding) with "Wangku 1.4.0 is available" in
+  `bodyLarge` `ink`, "You have 1.3.0." in `bodySmall` `soft`, a primary
+  "Download" button (opens the server's APK link in the browser) and a 44dp
+  close `IconButton` ("Not now"), which hides it until a newer version.
+- **Lock screen** (replaces everything, signed in or out, when the app and
+  its server don't work together): centred column, 24dp padding, a 48dp
+  `brand` icon, the title in `headlineSmall` `ink`, the reason in
+  `bodyMedium` `soft`:
+  - app too old: "Update Wangku to keep going" / "wangku.example.com
+    needs Wangku 2.0.0 or newer. You have 1.4.0.", primary "Download the
+    update", and under it "Updating keeps everything on this phone." in
+    `bodySmall` `faint`;
+  - server too old: "Your server needs an update" / "This app needs a
+    server on Wangku 1.1.0 or newer, and wangku.example.com runs 1.0.5
+    (or: an older version). Ask whoever runs it to update it." No download.
+  Signed in, below: a card "3 entries not sent yet" (tap to expand: each
+  entry's title, date and amount, deleted ones marked "Deleted"), and the
+  line "They stay on this phone until they can be sent.", then "Change
+  server" and "Log out" (secondary), through the sign-out confirmations.
+  Signed out: only "Change server", which opens the server dialog. Offline
+  never locks: the app goes by the last answer it got.
+- **Losing unsent entries** (the sign-out confirmation): lists the entries
+  (title, date, amount) under the message, at most 5 and "and 3 more".
 - **FAB** → `FloatingActionButton(shape = RoundedCornerShape(20.dp))`,
   containerColor brand, glow via `shadow(elevation, shape, ambientColor =
   nebula600, spotColor = nebula600)`.

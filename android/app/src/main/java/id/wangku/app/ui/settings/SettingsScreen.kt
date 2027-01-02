@@ -22,8 +22,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import id.wangku.app.ui.components.GalaxyButton
 import id.wangku.app.ui.components.GalaxyButtonVariant
-import id.wangku.app.ui.components.GalaxyConfirm
-import id.wangku.app.ui.components.entries
 import id.wangku.app.ui.server.ServerStatusLine
 import id.wangku.app.ui.server.ServerUiState
 import id.wangku.app.ui.server.shortAddress
@@ -40,6 +38,9 @@ fun SettingsScreen(
     reminderOn: Boolean,
     notificationsAllowed: Boolean,
     version: String,
+    /** The server's version, once known. */
+    serverVersion: String?,
+    unsent: List<id.wangku.app.ui.compat.UnsentRow>,
     onRecheck: () -> Unit,
     onChangeServer: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -144,25 +145,12 @@ fun SettingsScreen(
             enabled = !working,
             variant = GalaxyButtonVariant.Secondary,
         )
-        Text("Version $version", style = MaterialTheme.typography.bodySmall, color = galaxy.soft)
+        Text(
+            listOfNotNull("Version $version", serverVersion?.let { "Server $it" }).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = galaxy.soft,
+        )
     }
 
-    when (signOut) {
-        SignOutStep.ConfirmServerChange -> GalaxyConfirm(
-            title = "Change server?",
-            message = "You'll be signed out, and this phone's copy of your entries is removed. " +
-                "They stay on ${shortAddress(server.address)}.",
-            confirmLabel = "Sign out and change",
-            onConfirm = onConfirm,
-            onCancel = onCancel,
-        )
-        is SignOutStep.ConfirmLoss -> GalaxyConfirm(
-            title = "${entries(signOut.unsent)} not sent yet",
-            message = "The server doesn't have your latest changes. Signing out now loses them for good.",
-            confirmLabel = "Sign out and lose them",
-            onConfirm = onConfirm,
-            onCancel = onCancel,
-        )
-        else -> {}
-    }
+    SignOutDialogs(signOut, server.address, unsent, onConfirm, onCancel)
 }

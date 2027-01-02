@@ -53,6 +53,8 @@ fun HomeScreen(
     onDelete: (TransactionRecord) -> Unit,
     onAdd: () -> Unit,
     syncCaption: String? = null,
+    /** The update banner (design/05), above everything else when there is one. */
+    banner: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -66,6 +68,7 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (banner != null) item(key = "update") { banner() }
             item(key = "month") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

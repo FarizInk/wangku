@@ -36,6 +36,14 @@ interface OutboxDao {
     )
     fun unsentEntries(): Flow<Int>
 
+    /** The entries [unsentEntries] counts, newest day first. */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE id IN (SELECT txId FROM outbox) OR (localPhotoPath IS NOT NULL AND deleted = 0)
+           ORDER BY tanggal DESC, createdAt DESC"""
+    )
+    fun unsentRows(): Flow<List<TransactionEntity>>
+
     @Upsert
     suspend fun put(entries: List<OutboxEntity>)
 
