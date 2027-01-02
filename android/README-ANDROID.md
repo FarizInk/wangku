@@ -15,11 +15,41 @@ Dev server: run the backend (`cd backend && docker compose up`); from the emulat
 
 ## Releases
 
-Every push to `main` that changes `android/` runs
+The app's version is the repo's `VERSION` file (`MAJOR.MINOR.PATCH`; rules in
+the root `CLAUDE.md` "Versioning"). `versionName` is that text and
+`versionCode` follows from it (`1.2.3` → 10203), so a new version always
+installs over the old one.
+
+A push to `main` that changes `VERSION` runs
 `.github/workflows/android-release.yml`: unit tests, a signed APK, and a GitHub
-release `android-v1.0.<n>` with `wangku.apk`. The web's "Download for Android"
-(`/unduh/apk`) always leads to the newest one. It can also be started by hand:
-Actions → Android release → Run workflow.
+release `android-v<VERSION>` with `wangku.apk`. A push that changes the app
+(`android/app`, the Gradle files) without a new `VERSION` fails with "Bump
+VERSION", so two different APKs never share a number; other `android/`
+changes (this file) publish nothing. It can also be started by hand: Actions
+→ Android release → Run workflow.
+
+Each server hands out the APK released with its own version (`/unduh/apk`,
+`/api/version`), so a server that lags behind never offers an app too new
+for it.
+
+### The version check
+
+On every open, and on every return to the app, it asks its server's
+`/api/version` (no token) and remembers the answer per server address;
+offline it goes by the last one. Every request also sends
+`X-Wangku-Version`, and a `426` answer locks the app at once.
+
+- Server released with a newer app: a banner on Home ("Wangku 1.4.0 is
+  available"), closed per version.
+- App older than the server's `min_android` (`backend/version.MinAndroid`):
+  the lock screen, "Update Wangku to keep going".
+- Server older than the app's `MIN_SERVER` (`compat/Compat.kt`), or without
+  `/api/version`: the lock screen, "Your server needs an update".
+
+Locked, nothing is deleted: unsent entries stay on the phone and go out once
+the app or the server is updated. "Change server" and "Log out" list them
+before they would be lost. A `dev` server (no version of its own) never
+offers updates nor counts as too old.
 
 ### Set up once
 
@@ -37,8 +67,8 @@ Android installs an update only when it is signed with the same key. Keep a
 backup of the `.jks` file and its passwords: without them every user has to
 uninstall and start over. The keystore is never committed.
 
-The first release has to exist before the web version that links to it is
-deployed; until then the link is a 404 on GitHub.
+The web image workflow waits for `android-v<VERSION>` before it publishes, so
+a server never links to an APK that isn't released yet.
 
 ### A fork, or a new key
 
@@ -54,8 +84,7 @@ keytool -genkeypair -v -keystore wangku-release.jks \
 The same names are read from the environment or from `android/local.properties`
 (gitignored), with `WANGKU_STORE_FILE` as the path to the keystore, relative to
 `android/app`. Then `./gradlew :app:assembleRelease` writes
-`app/build/outputs/apk/release/app-release.apk`. Its version code is 1 unless
-`WANGKU_VERSION_CODE` is set, so it does not install over a published release.
+`app/build/outputs/apk/release/app-release.apk`, with the version in `VERSION`.
 
 ## Tests
 

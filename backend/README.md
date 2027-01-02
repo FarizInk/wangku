@@ -59,8 +59,21 @@ volume. It sits behind a TLS reverse proxy (e.g. Caddy) on the same host.
 ### The image
 
 `.github/workflows/web-image.yml` runs gofmt, `go vet` and the tests on every
-backend change pushed to `main`, then publishes the `prod` image to
-`ghcr.io/farizink/wangku`, tagged `latest` and `sha-<7 chars>` (linux/amd64).
+push to `main` that changes `backend/` or `VERSION`, then publishes the
+`prod` image to `ghcr.io/farizink/wangku` (linux/amd64):
+
+| Tag | When | For |
+|---|---|---|
+| `latest` | every such push (it moves) | following along, as the maintainer does |
+| `1.2.0` (the `VERSION`) | the first push after `VERSION` changed, never again | pinning a release: it pairs with the APK `android-v1.2.0` |
+
+Before publishing it waits (up to 30 minutes) for the release
+`android-v<VERSION>`, and it refuses a `MinAndroid` above `VERSION`, so a
+server never links to, or asks for, an app that isn't released.
+`.github/workflows/image-cleanup.yml` deletes the untagged images `latest`
+leaves behind every Monday (the newest 5 stay). The server reports its
+version on `/api/version`; a build without one (dev, tests) says `dev`.
+
 The image holds no secrets: `APP_KEY` and `APP_URL` live in
 `.env.production` on the server.
 
@@ -103,12 +116,13 @@ docker compose -f compose.prod.yaml up -d
 docker image prune -f   # drop the replaced image
 ```
 
-Rollback: pick an older tag from the package page and
-`WANGKU_IMAGE=ghcr.io/farizink/wangku:sha-<7 chars> docker compose -f
-compose.prod.yaml up -d`. Migrations only move forward, so roll back only
-past commits that added none. Without GitHub (or on an arm64 server),
-`docker compose -f compose.prod.yaml up -d --build` builds the image on the
-server from the checkout.
+To follow releases instead of every push, pin a version in the shell or in
+`backend/.env` (compose reads it; `.env.production` is for the app):
+`WANGKU_IMAGE=ghcr.io/farizink/wangku:1.2.0`. Rollback works the same way,
+to an older version tag. Migrations only move forward, so roll back only
+past versions that added none. Without GitHub (or on an arm64 server),
+`WANGKU_VERSION=$(cat ../VERSION) docker compose -f compose.prod.yaml up -d
+--build` builds the image on the server from the checkout.
 
 Each `up` runs the one-shot `migrate` service first (`migrate --force
 --seed`: migrations, then the idempotent seeder, which creates the admin and

@@ -80,7 +80,13 @@ timeout) keep the framework's own JSON shape. Field names are Indonesian and con
 | GET | `/api/sync/pull?since=<iso>` | changes since; `serverTime` is the next `since` |
 | POST | `/api/sync/push` | ≤ 500 upsert/delete ops, LWW on `updated_at`, tombstones |
 | GET | `/photo/{id}` | receipt photo (bearer or web session) |
+| GET | `/api/version` | `{version, min_android, apk_url}`, no token |
 | GET | `/healthz` | `{"ok":true}`, no session |
+
+The app sends `X-Wangku-Version: <its VERSION>` with every request; one
+older than the server's `min_android` (or not `MAJOR.MINOR.PATCH`) gets
+`426 {"error":"update_required","min_android":"…"}` on every route but
+`/api/version`. Requests without the header pass (apps before 1.1.0).
 
 API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
 `created_at`/`updated_at` are client-owned strings, compared as strings
@@ -99,7 +105,9 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
    `backend/.env.production` (`APP_KEY` from the image, `APP_URL`), then
    `docker compose -f compose.prod.yaml up -d`. Change the printed admin
    password right after the first sign-in. Later deploys: `git pull`, then
-   `docker compose -f compose.prod.yaml pull` and `… up -d`.
+   `docker compose -f compose.prod.yaml pull` and `… up -d`. `latest`
+   follows every push; `WANGKU_IMAGE=ghcr.io/farizink/wangku:<version>`
+   pins a release (see "Versions").
    Each `up` migrates and seeds (idempotent) before the app serves. Data
    lives in the `wangku-data` volume; the container restarts
    `unless-stopped` and has a `/healthz` healthcheck.
@@ -107,6 +115,16 @@ API timestamps are `YYYY-MM-DDTHH:mm:ss.sssZ` (UTC). Transaction
    `backup/wangku-<stamp>.sqlite` + `backup/uploads-<stamp>.tar.gz`, 14 days
    kept. Restore: `scripts/restore.sh <wangku-*.sqlite> [uploads-*.tar.gz]`
    (see `backend/README.md` → "Backup and restore").
+
+## Versions
+
+One number for the whole repo: the root `VERSION` (`MAJOR.MINOR.PATCH`).
+Raising it releases the APK `android-v<VERSION>` and the image tag
+`<VERSION>`; pushes that leave it alone only move the image's `latest`.
+When to raise which part: `CLAUDE.md` "Versioning". The server reports its
+version and the oldest app it works with (`/api/version`); the app checks
+it on every open (Home banner for a newer app, lock screen when either side
+is too old; `android/README-ANDROID.md` "The version check").
 
 ## Notes for the Android app
 

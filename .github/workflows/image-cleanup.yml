@@ -1,0 +1,26 @@
+# Deletes the web images that lost their tag: every push moves `latest`, and
+# the image it left behind stays in the registry untagged. Version tags
+# (1.2.0, …) are never touched. Keeps the newest 5 untagged ones as a margin.
+name: Image cleanup
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: wangku
+          package-type: container
+          min-versions-to-keep: 5
+          delete-only-untagged-versions: true

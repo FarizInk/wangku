@@ -39,6 +39,7 @@ android/    Kotlin + Compose client (side-loaded APK)
 design/     Galaxy design language — the source of truth for look & feel
 docs/       superpowers specs, plans and notes
 scripts/    ops helpers (backup.sh, restore.sh — see backend/README.md)
+VERSION     the repo's one version (see "Versioning")
 ```
 
 ## Design language
@@ -79,7 +80,8 @@ style without updating the spec — implementations may not drift from
   They must stay green — a diff there is a break for the Android client.
   Bun is gone, so edit a golden only on purpose, with the Android client.
 - Production: `.github/workflows/web-image.yml` tests and publishes
-  `ghcr.io/farizink/wangku` on every backend push to main; the server runs
+  `ghcr.io/farizink/wangku` (`latest` on every backend push to main, plus
+  `<VERSION>` once per version, see "Versioning"); the server runs
   `docker compose -f compose.prod.yaml pull && … up -d` (distroless,
   migrate + seed before serving); see `backend/README.md`.
 - TDD is the default: write the failing test first (see the superpowers
@@ -103,6 +105,59 @@ style without updating the spec — implementations may not drift from
   (`.field` / `.field-input`, `.dense` for 40px): 48px, fully rounded, 1.5px
   border on all four sides, `--w-sheet` fill. Never a sunken fill or a
   bottom-only rule — that look was rejected (see `design/06-web.md`).
+
+## Versioning
+
+One number for the whole repo: the root **`VERSION`** file, `MAJOR.MINOR.PATCH`
+(minor and patch below 100). Android's `versionName`/`versionCode` come from
+it; the server image is built with it and reports it on `/api/version`. The
+web has no version of its own: the server serves it, so it always matches.
+
+Two more numbers say what works with what; raise them only on purpose:
+
+- `backend/version/version.go` `MinAndroid`: the oldest app this server's
+  API still works with. Older apps get `426` and a lock screen.
+- `android/.../compat/Compat.kt` `MIN_SERVER`: the oldest server this app
+  works with. Older servers get the app's "Your server needs an update"
+  lock screen.
+
+Decide the bump **in the same change** as the work, from what the change
+does to the app and its API:
+
+| The change | `VERSION` | Also |
+|---|---|---|
+| Web/admin UI, server internals, docs, CI, tests: nothing the app sees | unchanged | — |
+| An Android fix or small tweak | patch `1.3.0 → 1.3.1` | — |
+| A new Android feature, or the API gains something (backwards compatible) the app now uses | minor `1.3.1 → 1.4.0` | `MIN_SERVER` to the version that added that API, if the app relies on it |
+| The API changes so that older apps break (renamed/removed field or route, new required input) | major `1.4.0 → 2.0.0` | `MinAndroid` to the first app that copes (≤ `VERSION`) |
+
+Bumping resets the parts below it. Prefer a backwards-compatible API change
+(new optional field, new route) over a major bump: every major one locks
+everyone out until they install the new APK. Never change `VERSION` twice
+for one unreleased change, and never lower it. The Android release workflow
+fails when `android/app` or the Gradle files changed since the last release
+without a new `VERSION`.
+
+What a push to `main` publishes:
+
+- `VERSION` changed → the APK release `android-v<VERSION>` and the image tag
+  `<VERSION>` (plus `latest`). The image waits for the APK.
+- only `backend/` changed → the image `latest` moves; no release, no tag.
+- only `android/` docs → nothing.
+
+At the end of a piece of work, tell Fariz (in the reply, not in a file):
+`VERSION 1.3.0 → 1.4.0 (why)` or `VERSION unchanged (why)`, any
+`MinAndroid`/`MIN_SERVER` change, and what his push will publish.
+
+## Git (agents)
+
+- Work on a branch. Committing is fine; after committing, **stop** and show
+  the hash, subject and author, then wait for Fariz's review and his next
+  instruction.
+- **Never push** (no `git push` of any kind, no tags to a remote) and
+  **never merge into `main`** unless Fariz says so for that change. Pushing
+  is always his: it publishes releases and images.
+- No AI attribution in commits (no `Co-Authored-By`, no "Generated with").
 
 ## Pitfalls (learned the hard way)
 

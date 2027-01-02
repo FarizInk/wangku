@@ -1,7 +1,10 @@
 # Tests the backend and publishes its production image for every backend change
 # on main, so the server pulls a ready image instead of building one.
-# Image: ghcr.io/<owner>/wangku, tagged `latest` and `sha-<7 chars>`.
-# Setup and deploy: backend/README.md "Production".
+# Image: ghcr.io/<owner>/wangku, tagged
+#   latest     every run (it moves)
+#   <VERSION>  the first run after VERSION changed (it never moves), paired with
+#              the APK release android-v<VERSION>
+# Versioning rules: CLAUDE.md "Versioning". Deploy: backend/README.md "Production".
 name: Web image
 
 on:
@@ -9,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "VERSION"
       - ".github/workflows/web-image.yml"
   workflow_dispatch:
 
@@ -24,7 +28,8 @@ jobs:
   image:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # up to 30 minutes of it may be waiting for the APK release
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -33,11 +38,26 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Name the image
+      - name: Read the versions
         # Registry names must be lower case; the owner is "FarizInk".
         run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error file=VERSION::VERSION must be MAJOR.MINOR.PATCH, not \"$version\"."
+            exit 1
+          fi
+          min=$(sed -n 's/^const MinAndroid = "\(.*\)"$/\1/p' backend/version/version.go)
+          if [ -z "$min" ]; then
+            echo "::error file=backend/version/version.go::No MinAndroid constant found."
+            exit 1
+          fi
+          # a server may not ask for an app that this push doesn't release
+          if [ "$(printf '%s\n%s\n' "$min" "$version" | sort -V | tail -1)" != "$version" ]; then
+            echo "::error file=backend/version/version.go::MinAndroid $min is above VERSION $version: no such app is released."
+            exit 1
+          fi
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
-          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -49,6 +69,7 @@ jobs:
           context: backend
           file: backend/docker/Dockerfile
           target: build
+          build-args: WANGKU_VERSION=${{ env.VERSION }}
           load: true
           tags: wangku-build
           cache-from: type=gha
@@ -64,11 +85,44 @@ jobs:
             if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
             go vet ./... && go test -count=1 ./...'
 
+      # The server hands phones the APK android-v<VERSION>; publishing before it
+      # exists would send them to a missing file (or lock them out with nothing
+      # to download). A push that bumps VERSION starts the Android release too.
+      - name: Wait for the APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 60); do
+            if gh release view "android-v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "android-v$VERSION is released."
+              exit 0
+            fi
+            echo "Waiting for the release android-v$VERSION ($attempt/60)…"
+            sleep 30
+          done
+          echo "::error::No release android-v$VERSION after 30 minutes. Check the Android release run, then re-run this one."
+          exit 1
+
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+
+      - name: Choose the tags
+        id: tags
+        # a version tag is written once: later server-only pushes move `latest` only
+        run: |
+          {
+            echo "list<<EOF"
+            echo "$IMAGE:latest"
+            if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+              echo "::notice::$IMAGE:$VERSION exists; only latest moves." >&2
+            else
+              echo "$IMAGE:$VERSION"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Publish the image
         uses: docker/build-push-action@v6
@@ -76,11 +130,11 @@ jobs:
           context: backend
           file: backend/docker/Dockerfile
           target: prod
+          build-args: WANGKU_VERSION=${{ env.VERSION }}
           push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
+          tags: ${{ steps.tags.outputs.list }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.VERSION }}
           cache-from: type=gha

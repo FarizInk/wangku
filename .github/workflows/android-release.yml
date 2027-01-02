@@ -1,5 +1,8 @@
-# Builds, signs and publishes the APK for every Android change on main. The web's
-# /unduh/apk leads to the newest release. Setup: android/README-ANDROID.md.
+# Builds, signs and publishes the APK when VERSION changes (CLAUDE.md
+# "Versioning"), as the release android-v<VERSION>. A change to the app without
+# a new VERSION fails, so two different APKs never share a number. Servers hand
+# phones the APK paired with their version (backend/version). Setup:
+# android/README-ANDROID.md.
 name: Android release
 
 on:
@@ -7,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "VERSION"
       - ".github/workflows/android-release.yml"
   workflow_dispatch:
 
@@ -19,8 +23,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the release tags, to compare the APK's sources with the last one
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read VERSION
+        id: read
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9]?[0-9])\.(0|[1-9]?[0-9])$ ]]; then
+            echo "::error file=VERSION::VERSION must be MAJOR.MINOR.PATCH with minor and patch below 100, not \"$version\"."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tag="android-v$version"
+          if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # already released: only a change that doesn't touch the APK may pass
+          if git diff --quiet "$tag" HEAD -- android/app android/build.gradle.kts android/settings.gradle.kts \
+            android/gradle android/gradle.properties VERSION; then
+            echo "::notice::$tag is already released and the app is unchanged since; nothing to publish."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error file=VERSION::The app changed since $tag. Bump VERSION (CLAUDE.md \"Versioning\") so the new APK gets its own number."
+            git diff --stat "$tag" HEAD -- android/app android/build.gradle.kts android/settings.gradle.kts android/gradle android/gradle.properties
+            exit 1
+          fi
+
+  release:
+    needs: version
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -30,12 +74,8 @@ jobs:
         working-directory: android
     env:
       WANGKU_BASE_URL: ${{ vars.WANGKU_BASE_URL }}
+      WANGKU_VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - name: Number this release
-        working-directory: .
-        # Builds made by hand were version code 1.
-        run: echo "WANGKU_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
-
       - name: Check the settings
         working-directory: .
         env:
@@ -96,7 +136,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-v1.0.$WANGKU_VERSION_CODE" "$RUNNER_TEMP/wangku.apk" \
+          gh release create "android-v$WANGKU_VERSION" "$RUNNER_TEMP/wangku.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Wangku for Android 1.0.$WANGKU_VERSION_CODE" \
+            --title "Wangku for Android $WANGKU_VERSION" \
             --notes "Download \`wangku.apk\` on the phone and open it. It installs over the previous version."
