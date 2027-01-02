@@ -157,5 +157,8 @@ stay identical tokens.
 | log out | Log out | menu |
 | scan | Scan receipt | page + button "Read receipt" |
 | empty list | "No … yet." | pattern |
+| changes the server lacks | "N entries not sent yet" | Android: sync caption, sign-out, lock screen |
+| newer app released | "Wangku 1.4.0 is available" / Download | Android Home banner; the forced case is "Download the update" |
+| app or server too old | "Update Wangku to keep going" / "Your server needs an update" | Android lock screen |
 
 Errors never apologize; empty states never scold.

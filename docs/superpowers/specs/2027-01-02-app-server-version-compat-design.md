@@ -1,6 +1,6 @@
 # App ↔ server version compatibility — design
 
-Status: approved 2027-01-02 (conversation with Fariz).
+Status: approved and built 2027-01-02 (conversation with Fariz).
 
 ## Why
 
@@ -135,7 +135,7 @@ for that release before it publishes anything.
     the existing sign-out flow. Its loss confirmation now lists the entries that
     would be lost, not just their count.
   - Signed out: "Change server" opens the existing server form.
-- Sync isn't started while locked. A request that does go out gets 426.
+- A sync first refreshes the check (up to 6 s, else the last answer) and sends nothing while locked: otherwise the sync that starts on open could reach a too-old server before the lock screen shows. A request that does go out from a too-old app gets 426.
 - Settings shows "Version X · Server Y".
 
 ### GitHub Actions
