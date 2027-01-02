@@ -58,6 +58,8 @@ class SyncEngine(
     private val adapterFactory: () -> JsonAdapter<TxJson>,
     /** False while signed out: a sync then would only earn a 401. */
     private val signedIn: () -> Boolean = { true },
+    /** False while the app and its server don't work together (compat lock): nothing goes out. */
+    private val compatible: suspend () -> Boolean = { true },
     /** Uploads a receipt JPEG and returns the server's photo id. */
     private val uploadPhoto: suspend (File) -> String,
 ) {
@@ -78,7 +80,7 @@ class SyncEngine(
     suspend fun syncNow(): SyncState = running.withLock { sync() }
 
     private suspend fun sync(): SyncState {
-        if (!signedIn()) return SyncState.Idle
+        if (!signedIn() || !compatible()) return SyncState.Idle
         _state.value = SyncState.Syncing
         return try {
             pushOutbox()

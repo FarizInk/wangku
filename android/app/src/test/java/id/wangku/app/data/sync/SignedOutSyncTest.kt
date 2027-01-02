@@ -32,15 +32,25 @@ class SignedOutSyncTest {
             throw IllegalStateException("401 unauthorized (dao ${method.name})")
         } as T
 
-    private fun engine(api: FakeApiForTests, signedIn: () -> Boolean) = SyncEngine(
+    private fun engine(api: FakeApiForTests, signedIn: () -> Boolean, compatible: suspend () -> Boolean = { true }) = SyncEngine(
         api = { api },
         txs = failingDao<TransactionDao>(),
         outbox = failingDao<OutboxDao>(),
         syncDao = failingDao<SyncDao>(),
         adapterFactory = { ApiClient.txAdapter },
         signedIn = signedIn,
+        compatible = compatible,
         uploadPhoto = { "unused" },
     )
+
+    @Test
+    fun `sync with a server the app doesn't fit sends nothing`() = runBlocking {
+        val api = FakeApiForTests()
+        val result = engine(api, signedIn = { true }, compatible = { false }).syncNow()
+        assertEquals(SyncState.Idle, result)
+        assertEquals(0, api.pullCalls)
+        assertEquals(0, api.pushCalls)
+    }
 
     @Test
     fun `sync without a session does nothing and stays idle`() = runBlocking {

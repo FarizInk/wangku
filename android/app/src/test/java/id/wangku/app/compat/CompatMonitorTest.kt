@@ -74,6 +74,15 @@ class CompatMonitorTest {
         assertEquals(Compat.AppTooOld("1.3.0", CompatMonitor.LATEST_APK), monitor.state.value)
     }
 
+    @Test fun currentReflectsARefreshAtOnce() = runTest(UnconfinedTestDispatcher()) {
+        val monitor = CompatMonitor(
+            "1.1.0", "1.1.0", MutableStateFlow(a), { ServerAnswer.Known("1.0.5", "1.0.0", apk) }, FakeStore(), backgroundScope,
+        )
+        assertEquals(Compat.Ok, monitor.current())
+        monitor.refresh()
+        assertEquals(Compat.ServerTooOld("1.0.5"), monitor.current())
+    }
+
     @Test fun dismissingHidesOnlyThatVersion() = runTest(UnconfinedTestDispatcher()) {
         val store = FakeStore()
         val monitor = CompatMonitor("1.1.0", "1.1.0", MutableStateFlow(a), { null }, store, backgroundScope)

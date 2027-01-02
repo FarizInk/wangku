@@ -34,6 +34,9 @@ class CompatMonitor(
     val state: StateFlow<Compat> = combine(address, answers) { at, known -> evaluate(appVersion, minServer, answerFor(at, known)) }
         .stateIn(scope, SharingStarted.Eagerly, evaluate(appVersion, minServer, answerFor(address.value)))
 
+    /** The rule on the latest answer, without waiting for [state] to catch up. */
+    fun current(): Compat = evaluate(appVersion, minServer, answerFor(address.value))
+
     private val _dismissed = MutableStateFlow(store.dismissed)
 
     /** The update whose banner was closed; a newer one shows again. */

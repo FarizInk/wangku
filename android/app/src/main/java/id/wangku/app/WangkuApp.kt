@@ -107,6 +107,11 @@ class WangkuApp : Application() {
             syncDao = db.syncDao(),
             adapterFactory = { ApiClient.txAdapter },
             signedIn = { tokenStore.token != null },
+            // ask first: pushing to a server the app doesn't fit (or that refuses it) does harm or nothing
+            compatible = {
+                withTimeoutOrNull(COMPAT_CHECK_MS) { compat.refresh() }
+                !compat.current().locked
+            },
             // /api/scan is the server's one photo upload; its draft is ignored here
             uploadPhoto = { file -> api.scan(photoPart(file)).photoId.ifEmpty { error("no photo id") } },
         )
@@ -149,6 +154,9 @@ class WangkuApp : Application() {
     private companion object {
         /** How long signing out waits for unsent entries to go out. */
         const val SIGN_OUT_SYNC_MS = 15_000L
+
+        /** How long a sync waits for the version check before going by the last answer. */
+        const val COMPAT_CHECK_MS = 6_000L
     }
 
     private fun isUnderRobolectric(): Boolean = try {
