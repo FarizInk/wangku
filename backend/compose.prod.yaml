@@ -29,6 +29,9 @@ x-app: &app
     context: .
     dockerfile: docker/Dockerfile
     target: prod
+    args:
+      # WANGKU_VERSION=$(cat ../VERSION) docker compose -f compose.prod.yaml up -d --build
+      WANGKU_VERSION: ${WANGKU_VERSION:-dev}
   image: ${WANGKU_IMAGE:-ghcr.io/farizink/wangku:latest}
   env_file:
     - path: .env.production

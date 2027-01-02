@@ -6,11 +6,9 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
-)
 
-// latestAPK is the newest release's file: .github/workflows/android-release.yml
-// publishes one for every Android change on main.
-const latestAPK = "https://github.com/FarizInk/wangku/releases/latest/download/wangku.apk"
+	"app/version"
+)
 
 // Props are the Download page's props: where to get the APK (a plain file
 // link, not an Inertia visit).
@@ -27,6 +25,8 @@ func Show(r *web.Request) *web.Response {
 	return inertia.RenderPage(Props{URL: "/unduh/apk"})
 }
 
-// Download leads to the newest APK. The address stays ours, so links handed
-// out before the releases moved to GitHub keep working.
-func Download(*web.Request) *web.Response { return web.Redirect(latestAPK) }
+// Download leads to the APK released with this server's version (the newest
+// one on a dev build), so a server that lags behind never hands out an app
+// too new for it. The address stays ours, so links handed out before the
+// releases moved to GitHub keep working.
+func Download(*web.Request) *web.Response { return web.Redirect(version.APKURL()) }

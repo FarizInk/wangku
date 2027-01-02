@@ -353,8 +353,8 @@ func TestSettingsNeverSendsTheAPIKey(t *testing.T) {
 		AssertDontSee("sk-RAHASIA-123")
 }
 
-// The APK is built and published by GitHub Actions; the public link always
-// leads to the newest release.
+// The APK is built and published by GitHub Actions; on a dev build (no
+// version of its own) the public link leads to the newest release.
 func TestAPKDownloadLeadsToTheNewestRelease(t *testing.T) {
 	client, _ := adminClient(t)
 	for name, dl := range map[string]*laraveltest.Client{"admin": client, "guest": client.NewBrowser()} {

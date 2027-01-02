@@ -31,13 +31,16 @@ WORKDIR /app
 # build: compile the static binary and the Vite build.
 # ---------------------------------------------------------------------------
 FROM dev AS build
+# The repo's VERSION (web-image.yml passes it); the server reports it on
+# /api/version. Without it the build says "dev".
+ARG WANGKU_VERSION=dev
 COPY go.mod go.sum ./
 RUN go mod download
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build \
- && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/wangku . \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X app/version.Current=${WANGKU_VERSION}" -o /out/wangku . \
  && mkdir -p /out/public /out/data \
  && cp -r public/. /out/public/
 

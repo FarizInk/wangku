@@ -14,15 +14,21 @@ import (
 	scanapi "app/handlers/api/scan"
 	syncapi "app/handlers/api/sync"
 	transactionsapi "app/handlers/api/transactions"
+	versionapi "app/handlers/api/version"
 	"app/scan"
+	"app/version"
 )
 
 // API registers the Android/REST routes (served under /api). Routes behind
 // auth.Via(apitokens.User) answer guests 401 {"error":"unauthorized"} through
 // apierr.Render, wired in bootstrap. A malformed JSON body reaches handlers
-// as null (apiinput.LenientJSON), as Bun's handlers saw it.
+// as null (apiinput.LenientJSON), as Bun's handlers saw it. An app older than
+// version.MinAndroid gets 426 everywhere but /api/version, the one route it
+// needs to learn that.
 func API(route *routing.Router, cfg *config.Config) {
-	route.Middleware(apiinput.LenientJSON{}).Group(func(route *routing.Router) {
+	route.Get("/version", versionapi.Show)
+
+	route.Middleware(version.Gate{}, apiinput.LenientJSON{}).Group(func(route *routing.Router) {
 		route.Post("/auth/login", authapi.Login)
 
 		route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
